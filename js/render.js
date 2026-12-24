@@ -1,0 +1,331 @@
+// Canvas 2D renderer for the Hunter-Gatherer AI world.
+// Uses manifest-driven sprite sizes & anchors, Y-sorted overhanging sprites (trees, fire, actors),
+// dynamic water edges, weather particles, firelight glow, and code-driven day/night tint.
+
+import { TILE, isWater } from './world.js';
+
+export function renderWorld(canvas, sim, art, timeSec) {
+  const ctx = canvas.getContext('2d');
+  const T = sim.tuning;
+  const tilePx = T.sim.tileSize; // 16 native px
+  const scale = 2;               // 32 CSS px per tile at 1x
+  const step = tilePx * scale;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cssW = canvas.clientWidth || 360;
+  const cssH = canvas.clientHeight || 280;
+  const targetW = Math.round(cssW * dpr);
+  const targetH = Math.round(cssH * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.imageSmoothingEnabled = false;
+
+  const world = sim.world;
+  const worldPxW = world.width * step;
+  const worldPxH = world.height * step;
+
+  // Camera centered on human, clamped to map edges
+  let camX = sim.human.x * step - cssW / 2;
+  let camY = sim.human.y * step - cssH / 2;
+  camX = worldPxW <= cssW ? -(cssW - worldPxW) / 2 : clamp(camX, 0, worldPxW - cssW);
+  camY = worldPxH <= cssH ? -(cssH - worldPxH) / 2 : clamp(camY, 0, worldPxH - cssH);
+
+  ctx.fillStyle = '#15241c';
+  ctx.fillRect(0, 0, cssW, cssH);
+
+  ctx.save();
+  ctx.translate(-Math.round(camX), -Math.round(camY));
+
+  const minTx = Math.max(0, Math.floor(camX / step) - 1);
+  const maxTx = Math.min(world.width - 1, Math.ceil((camX + cssW) / step) + 1);
+  const minTy = Math.max(0, Math.floor(camY / step) - 1);
+  const maxTy = Math.min(world.height - 1, Math.ceil((camY + cssH) / step) + 2);
+
+  // 1. Ground tiles
+  const snowOverlay = sim.weather === 'snow';
+  for (let ty = minTy; ty <= maxTy; ty++) {
+    for (let tx = minTx; tx <= maxTx; tx++) {
+      const idx = ty * world.width + tx;
+      const t = world.tiles[idx];
+      const v = world.variants[idx];
+      const px = tx * step;
+      const py = ty * step;
+
+      if (t === TILE.WATER) {
+        const sp = art.getAnim('tile_water', timeSec);
+        if (sp) ctx.drawImage(sp.img, px, py, sp.width * scale, sp.height * scale);
+        else { ctx.fillStyle = '#2563c9'; ctx.fillRect(px, py, step, step); }
+        // Water shore edge overlays where adjacent to land
+        if (!isWater(world, tx, ty - 1)) drawTileOverlay(ctx, art, 'tile_water_edge_n', px, py, scale);
+        if (!isWater(world, tx, ty + 1)) drawTileOverlay(ctx, art, 'tile_water_edge_s', px, py, scale);
+        if (!isWater(world, tx - 1, ty)) drawTileOverlay(ctx, art, 'tile_water_edge_w', px, py, scale);
+        if (!isWater(world, tx + 1, ty)) drawTileOverlay(ctx, art, 'tile_water_edge_e', px, py, scale);
+      } else {
+        const isSnow = t === TILE.SNOW || (snowOverlay && v === 2);
+        const key = isSnow
+          ? (v % 2 === 0 ? 'tile_snow' : 'tile_snow_v1')
+          : (v === 0 ? 'tile_grass' : (v === 1 ? 'tile_grass_v1' : 'tile_grass_v2'));
+        const sp = art.getSprite(key) || art.getSprite('tile_grass');
+        if (sp) ctx.drawImage(sp.img, px, py, sp.width * scale, sp.height * scale);
+        else { ctx.fillStyle = isSnow ? '#d6d6e6' : '#3f9448'; ctx.fillRect(px, py, step, step); }
+      }
+    }
+  }
+
+  // 2. Ground items & plants
+  for (const p of world.plants) {
+    const key = p.available ? `plant_${p.kind}` : (p.kind.startsWith('berry') ? `plant_${p.kind}_empty` : null);
+    if (!key) continue;
+    const sp = art.getSprite(key);
+    if (sp) drawAnchored(ctx, sp, p.x * step, p.y * step + 4, scale);
+  }
+
+  for (const it of world.items) {
+    const artKey = itemArtKey(it.kind);
+    const sp = art.getSprite(artKey);
+    if (sp) drawAnchored(ctx, sp, it.x * step, it.y * step + 3, scale);
+  }
+
+  // 3. Y-sorted overhanging objects (trees, rocks, fires, animals, human)
+  const drawList = [];
+
+  for (let ty = minTy; ty <= maxTy; ty++) {
+    for (let tx = minTx; tx <= maxTx; tx++) {
+      const t = world.tiles[ty * world.width + tx];
+      if (t === TILE.TREE) {
+        drawList.push({
+          y: (ty + 1) * step,
+          draw() {
+            const sp = art.getSprite('tile_tree');
+            if (sp) {
+              // 16x24 tree overhangs 8 native px above its tile
+              ctx.drawImage(sp.img, tx * step, (ty + 1) * step - sp.height * scale, sp.width * scale, sp.height * scale);
+            }
+          }
+        });
+      } else if (t === TILE.ROCK) {
+        drawList.push({
+          y: (ty + 0.9) * step,
+          draw() {
+            const sp = art.getSprite('tile_rock');
+            if (sp) ctx.drawImage(sp.img, tx * step, ty * step, sp.width * scale, sp.height * scale);
+          }
+        });
+      }
+    }
+  }
+
+  // Fires
+  for (const f of world.fires) {
+    drawList.push({
+      y: f.y * step,
+      draw() {
+        // Warm glow under fire
+        const grad = ctx.createRadialGradient(f.x * step, f.y * step - 6, 4, f.x * step, f.y * step - 6, T.sim.fireWarmthRadius * step * 0.7);
+        grad.addColorStop(0, 'rgba(255, 170, 50, 0.34)');
+        grad.addColorStop(1, 'rgba(255, 120, 20, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(f.x * step, f.y * step - 6, T.sim.fireWarmthRadius * step * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+
+        const sp = art.getAnim('item_fire', timeSec);
+        if (sp) drawAnchored(ctx, sp, f.x * step, f.y * step + 4, scale);
+      }
+    });
+  }
+
+  // Animals
+  for (const a of world.animals) {
+    drawList.push({
+      y: a.y * step,
+      draw() {
+        const sp = resolveAnimalSprite(art, a, timeSec);
+        if (sp) drawAnchored(ctx, sp, a.x * step, a.y * step + 4, scale);
+      }
+    });
+  }
+
+  // Human
+  drawList.push({
+    y: sim.human.y * step,
+    draw() {
+      const h = sim.human;
+      // Ground shadow
+      ctx.fillStyle = 'rgba(20, 14, 36, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(h.x * step, h.y * step + 3, 10, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const sp = resolveHumanSprite(art, h, timeSec);
+      if (sp) drawAnchored(ctx, sp, h.x * step, h.y * step + 4, scale);
+
+    }
+  });
+
+  drawList.sort((a, b) => a.y - b.y);
+  for (const item of drawList) item.draw();
+
+  // 4. Floating belief/thought popups
+  ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textAlign = 'center';
+  for (const p of sim.popups) {
+    const alpha = Math.min(1, p.ttl / 10);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#1a1030';
+    ctx.fillText(p.text, p.x * step + 1, p.y * step + 1);
+    ctx.fillStyle = p.color;
+    ctx.fillText(p.text, p.x * step, p.y * step);
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.restore(); // end camera transform
+
+  // 5. Code-driven day/night/dusk/dawn tint
+  const tint = art.manifestInfo ? art.manifestInfo().nightTint : null;
+  const nightAlpha = computeNightAlpha(sim.dayProgress, tint ? tint.max_alpha : 0.55);
+  if (nightAlpha > 0.01) {
+    ctx.fillStyle = hexToRgba(tint ? tint.color : '#101636', nightAlpha);
+    ctx.fillRect(0, 0, cssW, cssH);
+
+    // Punch warm firelight glow through night tint
+    for (const f of world.fires) {
+      const fx = f.x * step - camX;
+      const fy = f.y * step - camY - 8;
+      const r = T.sim.fireWarmthRadius * step * 0.85;
+      const grad = ctx.createRadialGradient(fx, fy, 4, fx, fy, r);
+      grad.addColorStop(0, 'rgba(255, 188, 84, 0.35)');
+      grad.addColorStop(1, 'rgba(255, 150, 40, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(fx, fy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 6. Weather particles (rain / snow)
+  if (sim.weather === 'rain' || sim.weather === 'snow') {
+    drawWeatherOverlay(ctx, art, cssW, cssH, sim.weather, timeSec, scale);
+  }
+
+  ctx.restore();
+}
+
+function drawTileOverlay(ctx, art, key, px, py, scale) {
+  const sp = art.getSprite(key);
+  if (sp) ctx.drawImage(sp.img, px, py, sp.width * scale, sp.height * scale);
+}
+
+function drawAnchored(ctx, sp, x, y, scale) {
+  const ax = sp.anchor ? sp.anchor[0] : sp.width / 2;
+  const ay = sp.anchor ? sp.anchor[1] : sp.height - 1;
+  ctx.drawImage(
+    sp.img,
+    Math.round(x - ax * scale),
+    Math.round(y - ay * scale),
+    sp.width * scale,
+    sp.height * scale
+  );
+}
+
+function resolveHumanSprite(art, h, timeSec) {
+  const sp = resolveHumanSpriteBase(art, h, timeSec);
+  if (!h.wearingClothing || !sp) return sp;
+  // Dressed twins: human_<...> -> human_dress_<...>, same frames and anchors.
+  const dressed = art.getSprite(sp.key.replace(/^human_/, 'human_dress_'));
+  return dressed && !dressed.placeholder ? dressed : sp;
+}
+
+function resolveHumanSpriteBase(art, h, timeSec) {
+  if (!h.alive || h.pose === 'sleep') {
+    return art.getAnim('human_sleep', timeSec);
+  }
+  const dir = h.facing === 'right' ? 'side' : h.facing; // side, left, down, up
+  if (h.pose === 'hunt') {
+    const huntDir = h.facing === 'left' ? 'left' : 'side';
+    return art.getAnim(`human_hunt_${huntDir}`, timeSec);
+  }
+  if (h.pose === 'eat') {
+    const eatDir = dir === 'up' ? 'side' : dir;
+    return art.getAnim(`human_eat_${eatDir}`, timeSec) || art.getAnim('human_eat_side', timeSec);
+  }
+  if (h.pose === 'walk') {
+    return art.getAnim(`human_walk_${dir}`, timeSec) || art.getAnim('human_walk_side', timeSec);
+  }
+  return art.getAnim(`human_idle_${dir}`, timeSec) || art.getAnim('human_idle_side', timeSec);
+}
+
+function resolveAnimalSprite(art, a, timeSec) {
+  const left = a.facing === 'left';
+  if (!a.alive) {
+    return art.getSprite(`animal_${a.kind}_dead${left ? '_left' : ''}`) || art.getSprite(`animal_${a.kind}_dead`);
+  }
+  let action = 'idle';
+  if ((a.state === 'attack' || a.state === 'hunt') && (a.kind === 'boar' || a.kind === 'wolf' || a.kind === 'bear')) {
+    action = 'attack';
+  } else if (a.state !== 'idle') {
+    action = 'walk';
+  }
+  const animKey = `animal_${a.kind}_${action}${left ? '_left' : ''}`;
+  return art.getAnim(animKey, timeSec) || art.getAnim(`animal_${a.kind}_idle`, timeSec);
+}
+
+export function itemArtKey(kind) {
+  if (kind === 'knife') return 'item_knife_stone';
+  if (kind === 'clothing') return 'item_clothing_hide';
+  return `item_${kind}`;
+}
+
+function computeNightAlpha(dayProgress, maxAlpha = 0.55) {
+  // 0.0 = midnight, 0.25 = dawn, 0.5 = noon, 0.75 = dusk
+  const sun = Math.sin((dayProgress - 0.25) * Math.PI * 2);
+  if (sun >= 0.15) return 0;
+  if (sun <= -0.35) return maxAlpha;
+  return ((0.15 - sun) / 0.5) * maxAlpha;
+}
+
+function hexToRgba(hex, alpha) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha.toFixed(3)})`;
+}
+
+// Tileable 64x64 weather overlays (fx_rain_f0-3, fx_snow_f0-3), scrolled over time; falls back to
+// simple code particles only if the overlay art is missing.
+function drawWeatherOverlay(ctx, art, w, h, weather, timeSec, scale) {
+  const sp = art.getAnim(`fx_${weather}`, timeSec);
+  if (!sp || sp.placeholder) { drawWeatherParticles(ctx, w, h, weather, timeSec); return; }
+  const tile = sp.width * scale;
+  const speed = weather === 'rain' ? 260 : 46;
+  const drift = weather === 'rain' ? -40 : Math.sin(timeSec * 0.6) * 14;
+  const ox = -(((timeSec * drift) % tile) + tile) % tile;
+  const oy = ((timeSec * speed) % tile);
+  ctx.save();
+  ctx.globalAlpha = weather === 'rain' ? 0.85 : 0.95;
+  for (let y = oy - tile; y < h; y += tile) {
+    for (let x = ox - tile; x < w + tile; x += tile) {
+      ctx.drawImage(sp.img, Math.round(x), Math.round(y), tile, tile);
+    }
+  }
+  ctx.restore();
+  if (weather === 'rain') {
+    // Small splashes on the ground, fixed pseudo-random spots that cycle through fx_splash_f0-2.
+    for (let i = 0; i < 7; i++) {
+      const phase = (timeSec * 1.6 + i * 0.37) % 1;
+      const f = Math.min(2, Math.floor(phase * 3));
+      const s = art.getSprite(`fx_splash_f${f}`);
+      if (!s) break;
+      const sx = ((i * 149.3 + Math.floor(timeSec * 1.6 + i * 0.37) * 53.7) % w + w) % w;
+      const sy = ((i * 211.7 + Math.floor(timeSec * 1.6 + i * 0.37) * 97.1) % h + h) % h;
+      ctx.drawImage(s.img, Math.round(sx), Math.round(sy), s.width * scale, s.height * scale);
+    }
+  }
+}
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}

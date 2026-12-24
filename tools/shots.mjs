@@ -1,0 +1,130 @@
+// Captures first-playable screenshots at phone360, phone390, and desktop,
+// and verifies zero console errors and zero horizontal overflow.
+// Usage: node tools/shots.mjs [outDir]
+
+import { chromium } from 'playwright-core';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(here, '..');
+const OUT = process.argv[2] || '/workspace/hunter-game/screenshots/first-playable';
+fs.mkdirSync(OUT, { recursive: true });
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png'
+};
+
+// Lightweight static server following symlinks (for ./assets/pack)
+const server = http.createServer((req, res) => {
+  const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+  const full = path.join(ROOT, rel);
+  if (!full.startsWith(ROOT)) { res.writeHead(403); res.end('Forbidden'); return; }
+  fs.readFile(full, (err, data) => {
+    if (err) { res.writeHead(404); res.end('Not found: ' + rel); return; }
+    const ext = path.extname(full);
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+    res.end(data);
+  });
+});
+
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const { port } = server.address();
+const BASE = `http://127.0.0.1:${port}/`;
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME || '/opt/google/chrome/chrome',
+  args: ['--no-sandbox']
+});
+
+const sizes = {
+  phone360: { viewport: { width: 360, height: 800 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  phone390: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  desktop:  { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 }
+};
+
+const errs = [];
+let artSummary = null;
+
+try {
+  for (const [name, opt] of Object.entries(sizes)) {
+    const ctx = await browser.newContext(opt);
+    const p = await ctx.newPage();
+    p.on('console', m => {
+      if (m.type() === 'error') errs.push(`${name} console.error: ${m.text()}`);
+    });
+    p.on('pageerror', e => errs.push(`${name} pageerror: ${e.message}`));
+
+    const checkOverflow = async (label) => {
+      const r = await p.evaluate(() => ({
+        sw: document.documentElement.scrollWidth,
+        iw: window.innerWidth
+      }));
+      if (r.sw > r.iw + 1) errs.push(`${name} ${label}: horizontal overflow ${r.sw} > ${r.iw}`);
+    };
+
+    const snap = async (file, label, fullPage = true) => {
+      await p.waitForTimeout(250);
+      await checkOverflow(label);
+      await p.screenshot({ path: path.join(OUT, `${name}-${file}`), fullPage });
+      console.log('shot', `${name}-${file}`);
+    };
+
+    // 1. Gene setup screen
+    await p.goto(BASE, { waitUntil: 'networkidle' });
+    await p.waitForSelector('.setup-wrap');
+    if (!artSummary) {
+      artSummary = await p.evaluate(() => ({
+        realCount: window.__game.art.listRealKeys().length,
+        placeholders: window.__game.art.listPlaceholderKeys()
+      }));
+    }
+    await snap('01-setup.png', 'setup');
+
+    // 2. World by day (temperate, fast-forwarded so it has spear & learned beliefs)
+    await p.goto(`${BASE}?autostart=1&climate=temperate&seed=1037&ff=3600&noevents=1&pause=1&tab=knowledge`, { waitUntil: 'networkidle' });
+    await p.waitForSelector('#world-canvas');
+    await snap('02-day-world.png', 'day-world');
+
+    // 3. Cold climate in snow at night with campfire glowing
+    await p.goto(`${BASE}?autostart=1&climate=cold&seed=1000&ff=1400&weather=snow&night=1&noevents=1&pause=1&tab=nudges`, { waitUntil: 'networkidle' });
+    await p.waitForSelector('#world-canvas');
+    await snap('03-cold-snow-night.png', 'cold-snow-night');
+
+    // 4. Knowledge panel focused (after ~2.5 days of learning)
+    await p.goto(`${BASE}?autostart=1&climate=temperate&seed=1074&ff=4200&noevents=1&pause=1&tab=knowledge`, { waitUntil: 'networkidle' });
+    await p.waitForSelector('.belief-card');
+    await snap('04-knowledge.png', 'knowledge');
+
+    // 5. Multiple-choice event modal
+    await p.goto(`${BASE}?autostart=1&climate=temperate&seed=1037&ff=1800&event=1&pause=1`, { waitUntil: 'networkidle' });
+    await p.waitForSelector('.modal-card');
+    await snap('05-event.png', 'event', false);
+
+    // 6. Death summary modal
+    await p.goto(`${BASE}?autostart=1&climate=cold&seed=1037&kill=1&noevents=1&pause=1`, { waitUntil: 'networkidle' });
+    await p.waitForSelector('.death-card');
+    await snap('06-death.png', 'death', false);
+
+    await ctx.close();
+  }
+} finally {
+  await browser.close();
+  server.close();
+}
+
+console.log('\n=== ART SUMMARY ===');
+console.log(JSON.stringify(artSummary, null, 2));
+if (errs.length) {
+  console.error('\n=== ERRORS ===');
+  for (const e of errs) console.error(' ', e);
+  process.exit(1);
+}
+console.log('\nAll screenshots captured cleanly with 0 errors and 0 horizontal overflow.');

@@ -1,0 +1,497 @@
+// Mobile-first DOM UI for Gene Setup, Live HUD, Knowledge/Log/Nudges panels,
+// Multiple-Choice Event modal, and Death Summary modal.
+
+import { formatBelief, confidenceLabel, listLearnedBeliefs } from './memory.js';
+import { itemArtKey } from './render.js';
+
+const NEED_META = [
+  { key: 'hunger',  label: 'Hunger',  icon: 'icon_need_hunger',  color: '#e65a5a' },
+  { key: 'thirst',  label: 'Thirst',  icon: 'icon_need_thirst',  color: '#52a9f5' },
+  { key: 'health',  label: 'Health',  icon: 'icon_need_health',  color: '#e65a5a' },
+  { key: 'stamina', label: 'Stamina', icon: 'icon_need_stamina', color: '#f2c14e' },
+  { key: 'sleep',   label: 'Sleep',   icon: 'icon_need_sleep',   color: '#a67ef2' },
+  { key: 'temp',    label: 'Warmth',  icon: 'icon_need_temp',    color: '#f09d51' }
+];
+
+const GENE_PRESETS = {
+  balanced: { label: 'Balanced', genes: { strength: 5, stamina: 5, intelligence: 5, speed: 5, size: 5 } },
+  clever:   { label: 'Clever Forager', genes: { strength: 3, stamina: 5, intelligence: 9, speed: 5, size: 3 } },
+  hardy:    { label: 'Hardy Hunter', genes: { strength: 7, stamina: 6, intelligence: 3, speed: 4, size: 5 } }
+};
+
+export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEventChoice, onRestart, onToggleHC }) {
+  let screen = 'setup';
+  let setupState = {
+    climate: 'temperate',
+    genes: { ...tuning.genes.defaults },
+    seed: 1000
+  };
+  let activeTab = 'knowledge';
+  let speed = 1;
+  let canvasEl = null;
+
+  function pointsUsed() {
+    return Object.values(setupState.genes).reduce((s, v) => s + v, 0);
+  }
+
+  function renderSetup() {
+    screen = 'setup';
+    canvasEl = null;
+    const budget = tuning.genes.pointBudget;
+    const left = budget - pointsUsed();
+
+    root.innerHTML = `
+      <div class="setup-wrap">
+        <div class="setup-header">
+          <h1>Hunter-Gatherer AI</h1>
+          <p>Starts with instincts only. Tune its genes, pick a climate, and watch its mind learn.</p>
+        </div>
+
+        <div class="card">
+          <h2>1. Climate</h2>
+          <div class="climate-row">
+            ${Object.values(tuning.climates).map(c => `
+              <button class="climate-btn ${setupState.climate === c.id ? 'active' : ''}" data-climate="${c.id}">
+                <strong>${c.label}</strong>
+                <span>${c.description}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="budget-row">
+            <h2 style="margin:0">2. Genes Before Birth</h2>
+            <span class="budget-pill">Points left: ${left} / ${budget}</span>
+          </div>
+          <div class="preset-row">
+            ${Object.entries(GENE_PRESETS).map(([id, p]) => `
+              <button data-preset="${id}">${p.label}</button>
+            `).join('')}
+          </div>
+          ${Object.keys(tuning.genes.defaults).map(k => {
+            const val = setupState.genes[k];
+            const src = art.getIconSrc(`icon_stat_${k}`);
+            return `
+              <div class="gene-row">
+                ${src ? `<img class="px" src="${src}" width="24" height="24" alt="${k}" />` : '<span></span>'}
+                <div class="gene-meta">
+                  <strong>${tuning.genes.labels[k]}</strong>
+                  <small>${tuning.genes.descriptions[k]}</small>
+                </div>
+                <div class="gene-ctrl">
+                  <button data-gene="${k}" data-delta="-1" ${val <= tuning.genes.min ? 'disabled' : ''}>−</button>
+                  <span class="gene-val">${val}</span>
+                  <button data-gene="${k}" data-delta="1" ${(val >= tuning.genes.max || left <= 0) ? 'disabled' : ''}>+</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+          <div class="seed-row">
+            <label for="seed-input" style="color:var(--muted);font-size:12px;">World Seed</label>
+            <input id="seed-input" type="number" value="${setupState.seed}" />
+          </div>
+        </div>
+
+        <button class="primary birth-btn" data-act="birth">Birth Human &amp; Begin</button>
+      </div>
+    `;
+
+    root.querySelectorAll('[data-climate]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setupState.climate = btn.dataset.climate;
+        renderSetup();
+      });
+    });
+    root.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setupState.genes = { ...GENE_PRESETS[btn.dataset.preset].genes };
+        renderSetup();
+      });
+    });
+    root.querySelectorAll('[data-gene]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.gene;
+        const delta = Number(btn.dataset.delta);
+        const next = setupState.genes[k] + delta;
+        if (next < tuning.genes.min || next > tuning.genes.max) return;
+        if (delta > 0 && pointsUsed() >= tuning.genes.pointBudget) return;
+        setupState.genes[k] = next;
+        renderSetup();
+      });
+    });
+    const seedIn = root.querySelector('#seed-input');
+    seedIn.addEventListener('change', () => {
+      setupState.seed = Number(seedIn.value) || 1000;
+    });
+    root.querySelector('[data-act="birth"]').addEventListener('click', () => {
+      onStart({
+        climate: setupState.climate,
+        genes: { ...setupState.genes },
+        seed: Number(seedIn.value) || 1000
+      });
+    });
+  }
+
+  function mountGame(sim) {
+    screen = 'game';
+    root.innerHTML = `
+      <div class="game-shell">
+        <div class="topbar">
+          <div class="status-chips" id="status-chips"></div>
+          <div class="speed-group">
+            <button data-spd="0" title="Pause">⏸</button>
+            <button data-spd="1">1×</button>
+            <button data-spd="4">4×</button>
+            <button data-spd="16">16×</button>
+            <button data-act="hc" title="High Contrast">HC</button>
+            <button data-act="new" title="New Life">New</button>
+          </div>
+        </div>
+
+        <div class="main-grid">
+          <div class="world-col">
+            <div class="canvas-box">
+              <canvas id="world-canvas"></canvas>
+              <div class="thought-pill" id="thought-pill"></div>
+            </div>
+            <div class="needs-grid" id="needs-grid"></div>
+            <div class="inv-strip" id="inv-strip"></div>
+          </div>
+
+          <div class="panel-col">
+            <div class="tab-bar">
+              <button data-tab="knowledge">Knowledge</button>
+              <button data-tab="log">Log</button>
+              <button data-tab="nudges">Nudges</button>
+            </div>
+            <div class="tab-body" id="tab-body"></div>
+          </div>
+        </div>
+      </div>
+      <div id="modal-slot"></div>
+    `;
+
+    canvasEl = root.querySelector('#world-canvas');
+
+    root.querySelectorAll('[data-spd]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        speed = Number(btn.dataset.spd);
+        onSpeed(speed);
+        syncSpeedButtons();
+      });
+    });
+    root.querySelector('[data-act="hc"]').addEventListener('click', () => {
+      onToggleHC();
+      syncSpeedButtons();
+    });
+    root.querySelector('[data-act="new"]').addEventListener('click', () => {
+      onRestart();
+    });
+    root.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.dataset.tab;
+        syncTabs();
+        updateGame(sim, true);
+      });
+    });
+
+    syncSpeedButtons();
+    syncTabs();
+    updateGame(sim, true);
+  }
+
+  function syncSpeedButtons() {
+    root.querySelectorAll('[data-spd]').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.spd) === speed);
+    });
+    const hcBtn = root.querySelector('[data-act="hc"]');
+    if (hcBtn) hcBtn.classList.toggle('active', art.isHighContrast());
+  }
+
+  function syncTabs() {
+    root.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === activeTab);
+    });
+  }
+
+  function setActiveTab(tab) {
+    activeTab = tab;
+    syncTabs();
+  }
+
+  function setSpeedDisplay(s) {
+    speed = s;
+    syncSpeedButtons();
+  }
+
+  let lastModalSig = '';
+
+  function updateGame(sim, forceTab = false) {
+    if (screen !== 'game') return;
+    const h = sim.human;
+
+    // Topbar chips
+    const hour = Math.floor(sim.dayProgress * 24);
+    const min = Math.floor((sim.dayProgress * 24 - hour) * 60);
+    const clock = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+    const wLabel = tuning.weather.states[sim.weather].label;
+    const tempC = Math.round(sim.ambientTempC);
+    const chips = root.querySelector('#status-chips');
+    if (chips) {
+      chips.innerHTML = `
+        <span class="chip">Day ${sim.day} · ${clock}${sim.isNight ? ' 🌙' : ' ☀️'}</span>
+        <span class="chip">${tuning.climates[sim.climateId].label}</span>
+        <span class="chip">${wLabel} · ${tempC}°C</span>
+      `;
+    }
+
+    // Thought pill
+    const pill = root.querySelector('#thought-pill');
+    if (pill) {
+      pill.textContent = h.alive ? `Thinking: ${h.thought}` : `Deceased: ${h.causeOfDeath}`;
+    }
+
+    // Needs
+    const needsEl = root.querySelector('#needs-grid');
+    if (needsEl) {
+      needsEl.innerHTML = NEED_META.map(m => {
+        const raw = h.needs[m.key];
+        const max = m.key === 'health' ? h.stats.maxHealth : 100;
+        const pct = Math.max(0, Math.min(100, Math.round((raw / max) * 100)));
+        let iconKey = m.icon;
+        let fillColor = m.color;
+        if (m.key === 'temp') {
+          if (raw < tuning.needs.temp.coldThreshold) {
+            iconKey = 'icon_need_temp_cold';
+            fillColor = '#52a9f5';
+          } else if (raw > tuning.needs.temp.hotThreshold) {
+            iconKey = 'icon_need_temp_hot';
+            fillColor = '#e65a5a';
+          }
+        }
+        const src = art.getIconSrc(iconKey);
+        return `
+          <div class="need-item">
+            ${src ? `<img class="px" src="${src}" alt="${m.label}" />` : ''}
+            <div class="need-bar-wrap">
+              <div class="need-label-row"><span>${m.label}</span><b>${pct}%</b></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${fillColor}"></div></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Inventory & stats strip
+    const invEl = root.querySelector('#inv-strip');
+    if (invEl) {
+      const itemsHtml = Object.entries(h.inventory)
+        .filter(([, qty]) => qty > 0)
+        .map(([k, qty]) => {
+          const src = art.getIconSrc(itemArtKey(k));
+          const lbl = tuning.items[k]?.label || k;
+          return `<span class="inv-tag">${src ? `<img class="px" src="${src}" alt="" />` : ''}${lbl} ×${qty}</span>`;
+        }).join('');
+      const clothHtml = h.wearingClothing
+        ? `<span class="inv-tag cloth">Wearing Hide Clothing</span>`
+        : '';
+      invEl.innerHTML = `
+        <span class="inv-tag intel">Intel ${h.stats.intelligence.toFixed(1)}</span>
+        ${clothHtml}
+        ${itemsHtml || '<span style="color:var(--muted)">Carrying nothing yet</span>'}
+      `;
+    }
+
+    // Active tab body
+    const tabBody = root.querySelector('#tab-body');
+    if (tabBody && (forceTab || sim.tick % 5 === 0 || !h.alive)) {
+      if (activeTab === 'knowledge') {
+        renderKnowledgeTab(tabBody, sim);
+      } else if (activeTab === 'log') {
+        renderLogTab(tabBody, sim);
+      } else if (activeTab === 'nudges') {
+        renderNudgesTab(tabBody, sim);
+      }
+    }
+
+    // Modals (Event or Death Summary)
+    const modalSlot = root.querySelector('#modal-slot');
+    const modalSig = sim.deathSummary
+      ? `death-${sim.tick}`
+      : (sim.activeEvent ? `ev-${sim.activeEvent.id}-${sim.tick}` : 'none');
+
+    if (modalSlot && modalSig !== lastModalSig) {
+      lastModalSig = modalSig;
+      if (sim.deathSummary) {
+        renderDeathModal(modalSlot, sim.deathSummary);
+      } else if (sim.activeEvent) {
+        renderEventModal(modalSlot, sim.activeEvent);
+      } else {
+        modalSlot.innerHTML = '';
+      }
+    }
+  }
+
+  function renderKnowledgeTab(el, sim) {
+    const discIds = ['spear', 'knife', 'fire', 'cooking', 'clothing'];
+    const discHtml = discIds.map(id => {
+      const rec = sim.memory.discoveries[id];
+      const lbl = tuning.recipes[id].label;
+      return `<span class="disc-pill ${rec ? 'known' : ''}">${rec ? `✓ ${lbl} (D${rec.day})` : `? ${lbl}`}</span>`;
+    }).join('');
+
+    const learned = listLearnedBeliefs(sim.memory);
+    const beliefsHtml = learned.length
+      ? learned.map(b => {
+          const pct = Math.round(b.confidence * 100);
+          const col = b.avgOutcome >= 0.25 ? 'var(--good)' : (b.avgOutcome >= -0.15 ? 'var(--warn)' : 'var(--bad)');
+          return `
+            <div class="belief-card">
+              <div class="belief-top">
+                <span class="belief-text">${escapeHtml(formatBelief(b))}</span>
+                <span class="belief-conf-lbl">${confidenceLabel(b.confidence)} · ${pct}%</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div>
+            </div>
+          `;
+        }).join('')
+      : '<div class="empty-note">No learned beliefs yet — watching its first experiments...</div>';
+
+    const instincts = Object.values(sim.memory.beliefs).filter(b => b.instinct);
+    el.innerHTML = `
+      <div class="disc-row">${discHtml}</div>
+      ${beliefsHtml}
+      <details class="instincts-box">
+        <summary>Starting instincts (${instincts.length})</summary>
+        <ul>${instincts.map(b => `<li>${escapeHtml(b.note)}</li>`).join('')}</ul>
+      </details>
+    `;
+  }
+
+  function renderLogTab(el, sim) {
+    if (!sim.log.length) {
+      el.innerHTML = '<div class="empty-note">No events logged yet.</div>';
+      return;
+    }
+    el.innerHTML = `
+      <div class="log-list">
+        ${sim.log.slice(0, 40).map(entry => `
+          <div class="log-item ${entry.kind}">
+            <span class="log-day">D${entry.day}</span>${escapeHtml(entry.text)}
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  function renderNudgesTab(el, sim) {
+    const weatherNudges = Object.values(tuning.nudges).filter(n => n.kind === 'weather');
+    const animalNudges = Object.values(tuning.nudges).filter(n => n.kind !== 'weather');
+
+    const btnHtml = n => {
+      const cd = sim.nudgeCooldowns[n.id] || 0;
+      const secs = Math.ceil(cd / tuning.sim.ticksPerSecond);
+      return `
+        <button class="nudge-btn" data-nudge="${n.id}" ${cd > 0 || !sim.human.alive ? 'disabled' : ''}>
+          <span>${n.label}</span>
+          <small>${cd > 0 ? `Cooldown: ${secs}s` : 'Ready'}</small>
+        </button>
+      `;
+    };
+
+    el.innerHTML = `
+      <div class="nudge-section">
+        <h3>Weather Nudges</h3>
+        <div class="nudge-grid">${weatherNudges.map(btnHtml).join('')}</div>
+      </div>
+      <div class="nudge-section">
+        <h3>Animal Nudges</h3>
+        <div class="nudge-grid">${animalNudges.map(btnHtml).join('')}</div>
+      </div>
+    `;
+
+    el.querySelectorAll('[data-nudge]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        onNudge(btn.dataset.nudge);
+      });
+    });
+  }
+
+  function renderEventModal(slot, ev) {
+    slot.innerHTML = `
+      <div class="modal-backdrop">
+        <div class="modal-card" role="dialog" aria-label="${escapeHtml(ev.title)}">
+          <h2>${escapeHtml(ev.title)}</h2>
+          <p>${escapeHtml(ev.text)}</p>
+          <div class="choice-stack">
+            ${ev.choices.map((c, idx) => `
+              <button data-choice="${idx}">${escapeHtml(c.label)}</button>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+    slot.querySelectorAll('[data-choice]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        onEventChoice(Number(btn.dataset.choice));
+      });
+    });
+  }
+
+  function renderDeathModal(slot, sum) {
+    const discList = sum.discoveries.length
+      ? `<ul class="timeline-list">${sum.discoveries.map(d => `<li><strong>Day ${d.day}:</strong> Discovered ${escapeHtml(d.label)}</li>`).join('')}</ul>`
+      : '<p style="color:var(--muted);font-size:13px;">No major discoveries before the end.</p>';
+
+    const beliefList = sum.topBeliefs.length
+      ? sum.topBeliefs.slice(0, 6).map(b => `
+          <div class="belief-card">
+            <div class="belief-top">
+              <span class="belief-text">${escapeHtml(b.text)}</span>
+              <span class="belief-conf-lbl">${Math.round(b.confidence * 100)}%</span>
+            </div>
+          </div>
+        `).join('')
+      : '<p style="color:var(--muted);font-size:13px;">Died with instincts only.</p>';
+
+    slot.innerHTML = `
+      <div class="modal-backdrop">
+        <div class="modal-card death-card" role="dialog" aria-label="Death Summary">
+          <h2>Life Ended — ${escapeHtml(sum.causeOfDeath)}</h2>
+          <div class="summary-stats">
+            <div class="stat-box"><span>Days Survived</span><strong>${sum.daysSurvived}d (Day ${sum.dayReached})</strong></div>
+            <div class="stat-box"><span>Climate</span><strong>${escapeHtml(sum.climate)}</strong></div>
+            <div class="stat-box"><span>Hunts Won</span><strong>${sum.huntsWon}</strong></div>
+            <div class="stat-box"><span>Final Intel</span><strong>${sum.finalIntelligence} (${sum.cookedMealsEaten} cooked)</strong></div>
+          </div>
+          <h3 style="margin:6px 0 4px;font-size:13px;color:var(--muted);text-transform:uppercase;">What It Discovered</h3>
+          ${discList}
+          <h3 style="margin:6px 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase;">Strongest Beliefs</h3>
+          ${beliefList}
+          <button class="primary birth-btn" data-act="new-life" style="margin-top:10px;">Start New Life</button>
+        </div>
+      </div>
+    `;
+    slot.querySelector('[data-act="new-life"]').addEventListener('click', () => {
+      onRestart();
+    });
+  }
+
+  return {
+    renderSetup,
+    mountGame,
+    updateGame,
+    setActiveTab,
+    setSpeedDisplay,
+    getCanvas: () => canvasEl
+  };
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}

@@ -1,0 +1,697 @@
+{
+  "version": 1,
+  "sim": {
+    "ticksPerSecond": 10,
+    "dayLengthTicks": 2400,
+    "decisionIntervalTicks": 5,
+    "mapWidth": 24,
+    "mapHeight": 18,
+    "tileSize": 16,
+    "traceHistoryLimit": 60,
+    "logHistoryLimit": 80,
+    "maxInventory": 12,
+    "fireDurationTicks": 1800,
+    "fireWarmthRadius": 3.5,
+    "fireWarmthBonus": 22,
+    "eventMinIntervalTicks": 900,
+    "eventChancePerCheck": 0.22,
+    "eventCheckIntervalTicks": 120
+  },
+  "climates": {
+    "temperate": {
+      "id": "temperate",
+      "label": "Temperate",
+      "description": "Mild days, cool nights. Plenty of berries and game; fire comes when curiosity or night chill strikes.",
+      "baseTempC": 16,
+      "nightDropC": 8,
+      "snowTileChance": 0,
+      "berryMultiplier": 1.15,
+      "coldExperimentBoost": 1,
+      "weatherWeights": {
+        "clear": 0.58,
+        "rain": 0.22,
+        "wind": 0.16,
+        "snow": 0.04
+      }
+    },
+    "cold": {
+      "id": "cold",
+      "label": "Cold",
+      "description": "Biting air and frequent snow. Staying warm is urgent, pushing fire and hide clothing much earlier.",
+      "baseTempC": -2,
+      "nightDropC": 11,
+      "snowTileChance": 0.48,
+      "berryMultiplier": 0.72,
+      "coldExperimentBoost": 2.8,
+      "weatherWeights": {
+        "clear": 0.28,
+        "rain": 0.08,
+        "wind": 0.24,
+        "snow": 0.4
+      }
+    }
+  },
+  "weather": {
+    "minDurationTicks": 400,
+    "maxDurationTicks": 1100,
+    "states": {
+      "clear": {
+        "label": "Clear",
+        "tempDeltaC": 2,
+        "staminaMult": 1
+      },
+      "rain": {
+        "label": "Rain",
+        "tempDeltaC": -5,
+        "staminaMult": 1.15
+      },
+      "wind": {
+        "label": "Windy",
+        "tempDeltaC": -4,
+        "staminaMult": 1.1
+      },
+      "snow": {
+        "label": "Snow",
+        "tempDeltaC": -11,
+        "staminaMult": 1.25
+      }
+    }
+  },
+  "genes": {
+    "pointBudget": 25,
+    "min": 1,
+    "max": 10,
+    "defaults": {
+      "strength": 5,
+      "stamina": 5,
+      "intelligence": 5,
+      "speed": 5,
+      "size": 5
+    },
+    "labels": {
+      "strength": "Strength",
+      "stamina": "Stamina",
+      "intelligence": "Intelligence",
+      "speed": "Speed",
+      "size": "Size"
+    },
+    "descriptions": {
+      "strength": "Combat damage and carrying power",
+      "stamina": "Energy reserve and slower fatigue",
+      "intelligence": "Learning speed, curiosity, and slower memory decay",
+      "speed": "Movement speed, dodging, and chasing prey",
+      "size": "Max health and natural warmth retention"
+    },
+    "effects": {
+      "baseAttack": 5,
+      "attackPerStrength": 2.2,
+      "baseSpeedTilesPerSec": 1.65,
+      "speedPerPoint": 0.16,
+      "baseHealthMax": 80,
+      "healthPerSize": 7,
+      "warmthRetentionPerSize": 0.04,
+      "hungerExtraPerSize": 0.025,
+      "staminaDecayReducePerPoint": 0.05,
+      "intelligenceCap": 14
+    }
+  },
+  "needs": {
+    "start": {
+      "hunger": 82,
+      "thirst": 84,
+      "health": 100,
+      "stamina": 90,
+      "sleep": 88,
+      "temp": 55
+    },
+    "decayPerSec": {
+      "hunger": 0.24,
+      "thirst": 0.3,
+      "staminaMove": 0.38,
+      "staminaIdleRecover": 1.8,
+      "sleepAwake": 0.18,
+      "sleepRecover": 3.4
+    },
+    "temp": {
+      "comfortAmbientC": 16,
+      "ratePerDegreePerSec": 0.032,
+      "clothingInsulation": 0.55,
+      "warmthRecoverAtFirePerSec": 3.6,
+      "coldThreshold": 34,
+      "freezeThreshold": 14,
+      "hotThreshold": 82
+    },
+    "damagePerSec": {
+      "starving": 0.75,
+      "dehydrated": 1.05,
+      "freezing": 0.72,
+      "overheated": 0.45,
+      "naturalHealWhenFed": 0.65
+    },
+    "naturalHealMinNeed": 48
+  },
+  "animals": {
+    "rabbit": {
+      "id": "rabbit",
+      "label": "Rabbit",
+      "hp": 12,
+      "attack": 0,
+      "speed": 1.45,
+      "food": 24,
+      "hide": 1,
+      "meatCount": 1,
+      "behavior": "prey",
+      "fleeDist": 3.6,
+      "aggroDist": 0,
+      "inWater": false,
+      "requiresSpear": false,
+      "spawnCount": 4,
+      "respawnTicks": 900
+    },
+    "deer": {
+      "id": "deer",
+      "label": "Deer",
+      "hp": 26,
+      "attack": 0,
+      "speed": 1.6,
+      "food": 45,
+      "hide": 2,
+      "meatCount": 2,
+      "behavior": "prey",
+      "fleeDist": 4.5,
+      "aggroDist": 0,
+      "inWater": false,
+      "requiresSpear": false,
+      "spawnCount": 3,
+      "respawnTicks": 1300
+    },
+    "boar": {
+      "id": "boar",
+      "label": "Boar",
+      "hp": 40,
+      "attack": 9,
+      "speed": 1.15,
+      "food": 55,
+      "hide": 2,
+      "meatCount": 2,
+      "behavior": "defensive",
+      "fleeDist": 0,
+      "aggroDist": 2,
+      "inWater": false,
+      "requiresSpear": false,
+      "spawnCount": 2,
+      "respawnTicks": 1500
+    },
+    "wolf": {
+      "id": "wolf",
+      "label": "Wolf",
+      "hp": 34,
+      "attack": 9,
+      "speed": 1.12,
+      "food": 36,
+      "hide": 2,
+      "meatCount": 1,
+      "behavior": "predator",
+      "fleeDist": 0,
+      "aggroDist": 3.2,
+      "inWater": false,
+      "requiresSpear": false,
+      "spawnCount": 1,
+      "respawnTicks": 1800,
+      "arriveDay": 2,
+      "fullStrengthDay": 5.5,
+      "earlyAttackMult": 0.5,
+      "earlyAggroMult": 0.6,
+      "earlySpeedMult": 0.8,
+      "lateExtraCount": 1,
+      "lateExtraDay": 6,
+      "lateSpeedMult": 2,
+      "lateAttackMult": 1.2
+    },
+    "bear": {
+      "id": "bear",
+      "label": "Bear",
+      "hp": 82,
+      "attack": 17,
+      "speed": 0.88,
+      "food": 85,
+      "hide": 3,
+      "meatCount": 3,
+      "behavior": "territorial",
+      "fleeDist": 0,
+      "aggroDist": 2.4,
+      "inWater": false,
+      "requiresSpear": false,
+      "spawnCount": 1,
+      "respawnTicks": 2400
+    },
+    "fish": {
+      "id": "fish",
+      "label": "Fish",
+      "hp": 10,
+      "attack": 0,
+      "speed": 0.75,
+      "food": 30,
+      "hide": 0,
+      "meatCount": 1,
+      "behavior": "water",
+      "fleeDist": 2,
+      "aggroDist": 0,
+      "inWater": true,
+      "requiresSpear": true,
+      "spawnCount": 4,
+      "respawnTicks": 800
+    }
+  },
+  "plants": {
+    "berry_good": {
+      "id": "berry_good",
+      "label": "Sweet Berries",
+      "visibleName": "Berries",
+      "food": 20,
+      "thirst": 7,
+      "healthDelta": 2,
+      "staminaDelta": 4,
+      "poisonous": false,
+      "spawnCount": 7,
+      "regrowTicks": 1100
+    },
+    "berry_bad": {
+      "id": "berry_bad",
+      "label": "Bitter Berries",
+      "visibleName": "Berries",
+      "food": 4,
+      "thirst": -2,
+      "healthDelta": -15,
+      "staminaDelta": -12,
+      "poisonous": true,
+      "spawnCount": 4,
+      "regrowTicks": 1200
+    },
+    "root": {
+      "id": "root",
+      "label": "Wild Root",
+      "visibleName": "Wild Root",
+      "food": 26,
+      "thirst": 2,
+      "healthDelta": 1,
+      "staminaDelta": -4,
+      "poisonous": false,
+      "spawnCount": 5,
+      "regrowTicks": 1400
+    }
+  },
+  "items": {
+    "stone": {
+      "id": "stone",
+      "label": "Stone",
+      "spawnCount": 8,
+      "respawnTicks": 1400
+    },
+    "stick": {
+      "id": "stick",
+      "label": "Stick",
+      "spawnCount": 9,
+      "respawnTicks": 1200
+    },
+    "flint": {
+      "id": "flint",
+      "label": "Flint",
+      "spawnCount": 6,
+      "respawnTicks": 1500
+    },
+    "spear": {
+      "id": "spear",
+      "label": "Spear",
+      "weaponDamageBonus": 14,
+      "hitBonus": 0.25,
+      "range": 1.9
+    },
+    "knife": {
+      "id": "knife",
+      "label": "Stone Knife",
+      "weaponDamageBonus": 6,
+      "hitBonus": 0.12,
+      "range": 1.2
+    },
+    "meat_raw": {
+      "id": "meat_raw",
+      "label": "Raw Meat",
+      "food": 30,
+      "healthDelta": -1,
+      "staminaDelta": 4
+    },
+    "meat_cooked": {
+      "id": "meat_cooked",
+      "label": "Cooked Meat",
+      "food": 54,
+      "healthDelta": 8,
+      "staminaDelta": 12,
+      "intelligenceBoost": 0.35
+    },
+    "hide": {
+      "id": "hide",
+      "label": "Animal Hide"
+    },
+    "clothing": {
+      "id": "clothing",
+      "label": "Hide Clothing"
+    }
+  },
+  "recipes": {
+    "spear": {
+      "id": "spear",
+      "label": "Spear",
+      "inputs": {
+        "stick": 1,
+        "stone": 1
+      },
+      "output": "spear",
+      "baseDiscoverChance": 0.55,
+      "category": "hunt"
+    },
+    "knife": {
+      "id": "knife",
+      "label": "Stone Knife",
+      "inputs": {
+        "stone": 1,
+        "flint": 1
+      },
+      "output": "knife",
+      "baseDiscoverChance": 0.5,
+      "category": "tool"
+    },
+    "fire": {
+      "id": "fire",
+      "label": "Fire",
+      "inputs": {
+        "flint": 1,
+        "stick": 1
+      },
+      "output": "fire_tile",
+      "baseDiscoverChance": 0.48,
+      "category": "warmth"
+    },
+    "cooking": {
+      "id": "cooking",
+      "label": "Cooking",
+      "inputs": {
+        "meat_raw": 1
+      },
+      "requiresNearFire": true,
+      "output": "meat_cooked",
+      "baseDiscoverChance": 0.68,
+      "category": "food"
+    },
+    "clothing": {
+      "id": "clothing",
+      "label": "Hide Clothing",
+      "inputs": {
+        "hide": 1
+      },
+      "requiresTool": "knife",
+      "altInputs": {
+        "hide": 2
+      },
+      "output": "clothing",
+      "baseDiscoverChance": 0.55,
+      "category": "warmth"
+    }
+  },
+  "learning": {
+    "confidenceK": 3,
+    "decayStartTicks": 2200,
+    "decayPerDay": 0.08,
+    "intelligenceDecayShield": 0.07,
+    "minConfidenceFloor": 0.08,
+    "instinctPriorConfidence": 0.25,
+    "baseExperimentChance": 0.22,
+    "intelligenceExperimentSlope": 0.04,
+    "curiosityBase": 0.36,
+    "curiosityUnknownBonus": 0.42
+  },
+  "ai": {
+    "decisionNoise": 0.045,
+    "perceptionRadius": 9.5,
+    "dangerFleeRadius": 4.6,
+    "hungerUrgencyPower": 1.6,
+    "thirstUrgencyPower": 1.8,
+    "sleepUrgencyPower": 1.5,
+    "tempUrgencyPower": 1.7,
+    "staminaRestThreshold": 24,
+    "sleepNightBonus": 0.22,
+    "gatherBonusWhenEmpty": 0.26,
+    "coldFirePriorityBoost": 0.65,
+    "coldClothingPriorityBoost": 0.55
+  },
+  "nudges": {
+    "weather_clear": {
+      "id": "weather_clear",
+      "label": "Clear Skies",
+      "kind": "weather",
+      "value": "clear",
+      "cooldownTicks": 400
+    },
+    "weather_rain": {
+      "id": "weather_rain",
+      "label": "Bring Rain",
+      "kind": "weather",
+      "value": "rain",
+      "cooldownTicks": 400
+    },
+    "weather_snow": {
+      "id": "weather_snow",
+      "label": "Bring Snow",
+      "kind": "weather",
+      "value": "snow",
+      "cooldownTicks": 400
+    },
+    "spawn_rabbit": {
+      "id": "spawn_rabbit",
+      "label": "Spawn Rabbit",
+      "kind": "spawn_animal",
+      "value": "rabbit",
+      "cooldownTicks": 300
+    },
+    "spawn_deer": {
+      "id": "spawn_deer",
+      "label": "Spawn Deer",
+      "kind": "spawn_animal",
+      "value": "deer",
+      "cooldownTicks": 450
+    },
+    "spawn_boar": {
+      "id": "spawn_boar",
+      "label": "Spawn Boar",
+      "kind": "spawn_animal",
+      "value": "boar",
+      "cooldownTicks": 500
+    },
+    "spawn_wolf": {
+      "id": "spawn_wolf",
+      "label": "Spawn Wolf",
+      "kind": "spawn_animal",
+      "value": "wolf",
+      "cooldownTicks": 600
+    },
+    "remove_predator": {
+      "id": "remove_predator",
+      "label": "Shoo Predator",
+      "kind": "remove_predator",
+      "cooldownTicks": 500
+    }
+  },
+  "events": [
+    {
+      "id": "shiny_flint",
+      "title": "A Glint in the Scree",
+      "text": "Your human spots a sharp, glassy piece of flint jutting from the bank.",
+      "choices": [
+        {
+          "label": "Let it pick up the flint",
+          "outcome": "It pockets the flint and tests the sharp edge against a stick.",
+          "effects": {
+            "addItem": "flint",
+            "addItem2": "stick",
+            "curiosityBoost": 0.15
+          }
+        },
+        {
+          "label": "Nudge it to keep moving",
+          "outcome": "It leaves the rock behind and saves its energy.",
+          "effects": {
+            "needDelta": {
+              "stamina": 10
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "wounded_deer",
+      "title": "Limping Deer",
+      "text": "A deer with an injured leg pauses near the trees, watching nervously.",
+      "choices": [
+        {
+          "label": "Encourage a hunt",
+          "outcome": "The human closes in quickly and brings down the wounded deer!",
+          "effects": {
+            "addItem": "meat_raw",
+            "addItem2": "hide",
+            "needDelta": {
+              "stamina": -10
+            },
+            "belief": {
+              "subject": "human",
+              "relation": "hunt",
+              "object": "deer",
+              "success": true,
+              "value": 0.85
+            }
+          }
+        },
+        {
+          "label": "Let it slip away",
+          "outcome": "The deer vanishes into the brush. The human watches how it moves.",
+          "effects": {
+            "needDelta": {
+              "stamina": 6
+            },
+            "intelligenceDelta": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "strange_berries",
+      "title": "Unfamiliar Berry Bush",
+      "text": "A thick bush hangs heavy with bright, unfamiliar berries.",
+      "choices": [
+        {
+          "label": "Let it taste one",
+          "outcome": "Bitter! Its stomach churns — a hard lesson it won't soon forget.",
+          "effects": {
+            "needDelta": {
+              "health": -10,
+              "hunger": 4
+            },
+            "belief": {
+              "subject": "berry_bad",
+              "relation": "eat",
+              "object": "-",
+              "success": false,
+              "value": -0.75
+            }
+          }
+        },
+        {
+          "label": "Startle a bird to warn it off",
+          "outcome": "A startled jay drops a berry untouched. The human backs away cautiously.",
+          "effects": {
+            "belief": {
+              "subject": "berry_bad",
+              "relation": "eat",
+              "object": "-",
+              "success": false,
+              "value": -0.45
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cold_gust",
+      "title": "Biting Wind",
+      "text": "A sudden gust slices through the clearing, dropping the air temperature.",
+      "choices": [
+        {
+          "label": "Guide it toward dry sticks",
+          "outcome": "It gathers dry kindling and clutches it tightly against the chill.",
+          "effects": {
+            "addItem": "stick",
+            "addItem2": "flint",
+            "needDelta": {
+              "temp": -6
+            }
+          }
+        },
+        {
+          "label": "Huddle behind a boulder",
+          "outcome": "The rock breaks the wind, preserving body heat for a while.",
+          "effects": {
+            "needDelta": {
+              "temp": 8,
+              "stamina": 8
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "abandoned_kill",
+      "title": "Fresh Carcass",
+      "text": "Ravens circle a half-eaten boar carcass near the edge of the clearing.",
+      "choices": [
+        {
+          "label": "Scavenge meat and hide",
+          "outcome": "It grabs usable meat and a strip of hide before anything returns.",
+          "effects": {
+            "addItem": "meat_raw",
+            "addItem2": "hide",
+            "needDelta": {
+              "stamina": -6
+            }
+          }
+        },
+        {
+          "label": "Steer clear of predators",
+          "outcome": "Wise caution — a wolf trots past moments later.",
+          "effects": {
+            "needDelta": {
+              "stamina": 5
+            },
+            "belief": {
+              "subject": "barehanded",
+              "relation": "vs",
+              "object": "wolf",
+              "success": false,
+              "value": -0.6
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "shallow_pool",
+      "title": "Flashing Fins",
+      "text": "Silver fish dart through a shallow bend in the water, just out of bare-hand reach.",
+      "choices": [
+        {
+          "label": "Let it try grabbing with bare hands",
+          "outcome": "Too slippery! It learns bare hands aren't enough for fish.",
+          "effects": {
+            "needDelta": {
+              "stamina": -6,
+              "temp": -4
+            },
+            "belief": {
+              "subject": "barehanded",
+              "relation": "vs",
+              "object": "fish",
+              "success": false,
+              "value": -0.65
+            }
+          }
+        },
+        {
+          "label": "Drop a straight branch nearby",
+          "outcome": "It picks up the straight stick and eyes the water thoughtfully.",
+          "effects": {
+            "addItem": "stick",
+            "addItem2": "stone"
+          }
+        }
+      ]
+    }
+  ]
+}
