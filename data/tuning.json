@@ -442,7 +442,38 @@
     "sleepNightBonus": 0.22,
     "gatherBonusWhenEmpty": 0.26,
     "coldFirePriorityBoost": 0.65,
-    "coldClothingPriorityBoost": 0.55
+    "coldClothingPriorityBoost": 0.55,
+    "path": {
+      "_comment": "Destination routing: grid A* that avoids animals by how dangerous the human believes them to be.",
+      "replanIntervalTicks": 10,
+      "animalMoveReplanDist": 1,
+      "maxNodeExpansions": 450,
+      "avoidRadiusTiles": 4.8,
+      "avoidCostScale": 8,
+      "hardBlockRadiusTiles": 3.2,
+      "hardBlockDanger": 0.5,
+      "unknownDanger": {
+        "rabbit": 0.05,
+        "deer": 0.1,
+        "fish": 0,
+        "boar": 0.55,
+        "wolf": 0.85,
+        "bear": 1
+      },
+      "beliefDangerWeight": 1,
+      "startClearRadiusTiles": 1.0,
+      "goalClearRadiusTiles": 1.0,
+      "noRouteCooldownTicks": 220
+    },
+    "fleeHysteresis": {
+      "_comment": "Flee starts inside triggerRadiusFactor*dangerFleeRadius and only ends beyond endRadiusFactor*dangerFleeRadius, after minFleeTicks. A flee that can no longer get farther away is released once the threat is outside the trigger distance.",
+      "triggerRadiusFactor": 1.0,
+      "endRadiusFactor": 1.2,
+      "minFleeTicks": 6,
+      "goalResumeTicks": 140,
+      "goalCommitTicks": 150,
+      "afterFleeCommitTicks": 60
+    }
   },
   "nudges": {
     "weather_clear": {

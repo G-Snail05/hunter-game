@@ -9,6 +9,7 @@ import {
   decayMemory, formatBelief, listLearnedBeliefs, getBelief
 } from '../js/memory.js';
 import { decideAction, computeUrgencies } from '../js/ai.js';
+import { LOOP_SEEDS, LOOP_ANIMALS, MAX_TICKS as LOOP_MAX_TICKS, MAX_FLIPS, runLoop, loopPassed } from './pathfinding-loop.mjs';
 import { createSim, stepSim, applyNudge, resolveEventChoice, triggerRandomEvent } from '../js/sim.js';
 
 const tuning = await loadTuning();
@@ -217,6 +218,17 @@ test('Cold runs discover fire earlier than temperate runs on average', () => {
 
 test('Typical temperate run survives long enough to visibly learn (>= 1.5 days avg)', () => {
   assert.ok(tempSum.avgDays >= 1.5, `temperate avgDays too low: ${tempSum.avgDays}`);
+});
+
+test('Pathfinding: human routes around an animal between it and its destination instead of looping', () => {
+  const failures = [];
+  for (const animal of LOOP_ANIMALS) {
+    for (const seed of LOOP_SEEDS) {
+      const r = runLoop(tuning, { seed, animal });
+      if (!loopPassed(r)) failures.push(animal + ' seed ' + seed + ' flips ' + r.flips + ' reachedAt ' + r.reachedAt + ' abandons ' + r.abandons);
+    }
+  }
+  assert.equal(failures.length, 0, 'loop not resolved within ' + LOOP_MAX_TICKS + ' ticks or flips > ' + MAX_FLIPS + ': ' + failures.join('; '));
 });
 
 console.log('\n=== BALANCE REPORT (' + RUNS_PER_CLIMATE + ' seeded runs per climate, max 12d) ===');

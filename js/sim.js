@@ -3,13 +3,13 @@
 import { createRng } from './rng.js';
 import {
   createWorld, dist, isWalkable, isWater, findNearestWaterShore,
-  spawnPlant, spawnGroundItem, spawnAnimal, randomPassablePos, randomWaterPos, findPath
+  spawnPlant, spawnGroundItem, spawnAnimal, randomPassablePos, randomWaterPos, findPath, findPathAStar
 } from './world.js';
 import {
-  createMemory, recordObservation, recordDiscovery, hasDiscovery,
+  createMemory, getBelief, recordObservation, recordDiscovery, hasDiscovery,
   decayMemory, formatBelief, listLearnedBeliefs, prettyName
 } from './memory.js';
-import { decideAction, bestHeldWeapon } from './ai.js';
+import { decideAction, bestHeldWeapon, goalKeyOf } from './ai.js';
 
 export function deriveStats(genes, tuning) {
   const g = { ...tuning.genes.defaults, ...genes };
@@ -196,26 +196,34 @@ export function stepSim(sim) {
 
   if (!sim.human.action || sim.tick % T.sim.decisionIntervalTicks === 0) {
     const inputs = gatherPerceptions(sim);
-    const { chosen, trace } = decideAction(inputs, sim.memory, T, sim.rng);
+    const { chosen, trace, candidates } = decideAction(inputs, sim.memory, T, sim.rng);
+    const decided = applyCommitment(sim, chosen, trace, inputs, candidates);
     sim.decisionTraces.push(trace);
     if (sim.decisionTraces.length > T.sim.traceHistoryLimit) {
       sim.decisionTraces.shift();
     }
     // Keep explore target if continuing to explore
-    if (chosen.type === 'explore' && sim.human.action && sim.human.action.type === 'explore' && sim.human.action.targetPos) {
+    if (decided.type === 'explore' && sim.human.action && sim.human.action.type === 'explore' && sim.human.action.targetPos) {
       if (dist(sim.human.x, sim.human.y, sim.human.action.targetPos.x, sim.human.action.targetPos.y) > 0.7) {
-        chosen.targetPos = sim.human.action.targetPos;
+        decided.targetPos = sim.human.action.targetPos;
       } else {
-        chosen.targetPos = randomPassablePos(sim.world, sim.rng, 0);
+        decided.targetPos = randomPassablePos(sim.world, sim.rng, 0);
       }
-    } else if (chosen.type === 'explore' && !chosen.targetPos) {
-      chosen.targetPos = randomPassablePos(sim.world, sim.rng, 0);
+    } else if (decided.type === 'explore' && !decided.targetPos) {
+      decided.targetPos = randomPassablePos(sim.world, sim.rng, 0);
     }
-    sim.human.action = chosen;
-    sim.human.thought = chosen.label;
+    sim.human.action = decided;
+    sim.human.thought = decided.label;
   }
 
   executeHumanAction(sim, dt);
+  if (sim.human.noRoute && sim.human.noRoute.tick === sim.tick && sim.human.action && GOAL_TYPES.has(sim.human.action.type)) {
+    const act = sim.human.action;
+    abandonGoal(sim, act, 'no safe route around a dangerous animal');
+    const tr = sim.decisionTraces[sim.decisionTraces.length - 1];
+    if (tr) tr.commitment = { abandoned: act.label, goalKey: goalKeyOf(act), reason: 'no safe route; goal on cooldown' };
+  }
+  sim.human.noRoute = null;
 }
 
 function updateNeeds(sim, dt) {
@@ -362,6 +370,7 @@ function gatherPerceptions(sim) {
 
   return {
     tick: sim.tick,
+    goalCooldowns: sim.human.goalCooldowns || null,
     isNight: sim.isNight,
     climateId: sim.climateId,
     needs: h.needs,
@@ -396,57 +405,238 @@ function stepDirect(sim, tx, ty, step) {
   }
 }
 
-// Walk straight when the way is clear; otherwise follow a BFS path around obstacles.
+const GOAL_TYPES = new Set(['drink', 'eat_item', 'forage', 'gather', 'hunt', 'warm', 'sleep', 'craft', 'experiment', 'explore']);
+
+// How dangerous the human currently believes an animal to be, 0..1.
+function believedDanger(sim, a, weapon) {
+  const P = sim.tuning.ai.path;
+  const b = getBelief(sim.memory, weapon, 'vs', a.kind);
+  let danger;
+  if (b && b.trials > 0) {
+    const learned = clamp((0.35 - b.avgOutcome) / 1.0, 0, 1) * P.beliefDangerWeight;
+    danger = learned * b.confidence + (P.unknownDanger[a.kind] ?? 0.3) * (1 - b.confidence);
+  } else {
+    danger = P.unknownDanger[a.kind] ?? 0.3;
+  }
+  return clamp(danger, 0, 1);
+}
+
+// Cells near animals cost more; animals believed dangerous hard-block a small radius.
+// Hard blocks are relaxed in two places so routing never declares a reachable goal impossible:
+//  - around the human's own cell, so it can always walk out of a block it is standing in;
+//  - around the destination cell, so a goal that happens to lie near a dangerous animal can still be reached.
+// The animal being hunted never blocks or costs anything.
+function makeAnimalCost(sim, act, gx, gy) {
+  const P = sim.tuning.ai.path;
+  const weapon = bestHeldWeapon(sim.human.inventory);
+  if (act && act.type === 'flee') return null; // fleeing is about getting away; handled by chooseFleeSpot
+  const huntId = act && act.type === 'hunt' ? act.targetId : undefined;
+  const h = sim.human;
+  const list = [];
+  for (const a of sim.world.animals) {
+    if (!a.alive) continue;
+    if (sim.tuning.animals[a.kind].inWater) continue;
+    if (a.id === huntId) continue; // closing in on prey it means to hunt is fine
+    const danger = believedDanger(sim, a, weapon);
+    if (danger <= 0.02) continue;
+    list.push({ a, danger });
+  }
+  if (!list.length) return null;
+  const startClear = P.startClearRadiusTiles ?? 1.0;
+  const goalClear = P.goalClearRadiusTiles ?? 1.0;
+  return (x, y) => {
+    const cx = x + 0.5, cy = y + 0.5;
+    let cost = 0;
+    const nearEnds = dist(cx, cy, h.x, h.y) <= startClear || (gx !== undefined && dist(cx, cy, gx + 0.5, gy + 0.5) <= goalClear);
+    for (const { a, danger } of list) {
+      const d = dist(cx, cy, a.x, a.y);
+      if (!nearEnds && danger >= P.hardBlockDanger && d < P.hardBlockRadiusTiles) return Infinity;
+      if (d < P.avoidRadiusTiles) cost += P.avoidCostScale * danger * (1 - d / P.avoidRadiusTiles);
+    }
+    return cost;
+  };
+}
+
+function goalOnCooldown(sim, key) {
+  const h = sim.human;
+  return Boolean(key && h.goalCooldowns && h.goalCooldowns[key] > sim.tick);
+}
+
+function abandonGoal(sim, act, reason) {
+  const T = sim.tuning;
+  const h = sim.human;
+  const key = goalKeyOf(act);
+  h.goalCooldowns ||= {};
+  if (key) h.goalCooldowns[key] = sim.tick + T.ai.path.noRouteCooldownTicks;
+  h.abandoned = { key, label: act.label, reason, tick: sim.tick };
+  pushLog(sim, `Gave up on "${act.label}": ${reason}.`, 'info');
+  h.action = null;
+  h.path = null;
+  h.committed = null;
+}
+
+// Walk toward a destination along a grid A* route that avoids animals it believes are dangerous.
+// Falls back to the straight line only for very short moves. Returns true on arrival.
 function moveToward(sim, tx, ty, dt, speedMult = 1) {
+  const T = sim.tuning;
+  const P = T.ai.path;
   const h = sim.human;
   const dx = tx - h.x;
   const dy = ty - h.y;
   const d = Math.hypot(dx, dy);
   if (d < 0.08) { h.path = null; return true; }
   const step = h.stats.moveSpeed * speedMult * dt;
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    h.facing = dx < 0 ? 'left' : 'right';
-  } else {
-    h.facing = dy < 0 ? 'up' : 'down';
-  }
   h.pose = 'walk';
 
+  const act = h.action;
   const hx = Math.floor(h.x), hy = Math.floor(h.y);
-  const p = h.path;
-  const fresh = p && sim.tick - p.tick <= 1 && Math.abs(p.gx - tx) < 1.2 && Math.abs(p.gy - ty) < 1.2;
-
-  if (!fresh) {
-    // Try the direct line first.
-    const bx = h.x, by = h.y;
-    stepDirect(sim, tx, ty, step);
-    const moved = Math.hypot(h.x - bx, h.y - by);
-    if (moved >= Math.min(step, d) * 0.6 || d <= step + 0.15) {
-      h.path = null;
-      return Math.hypot(tx - h.x, ty - h.y) <= 0.2 || d <= step + 0.15;
+  let p = h.path;
+  const sameGoal = p && Math.abs(p.gx - tx) < 1.0 && Math.abs(p.gy - ty) < 1.0 && p.actType === (act && act.type);
+  let replan = !sameGoal;
+  if (sameGoal) {
+    if (sim.tick - p.plannedAt >= P.replanIntervalTicks) replan = true;
+    // Replan when a relevant animal moved enough to matter.
+    if (!replan && p.animals) {
+      for (const a of sim.world.animals) {
+        const was = p.animals[a.id];
+        if (was && Math.hypot(a.x - was[0], a.y - was[1]) >= P.animalMoveReplanDist) { replan = true; break; }
+      }
     }
-    // Blocked: plan a route.
-    const route = findPath(sim.world, hx, hy, Math.floor(tx), Math.floor(ty));
-    if (!route || !route.length) {
-      h.path = null;
-      h.unreachable = { x: tx, y: ty, tick: sim.tick };
-      return false;
+    // Replan if the next waypoint is no longer walkable or is hard-blocked.
+    if (!replan && p.i < p.nodes.length) {
+      const n = p.nodes[p.i];
+      if (!isWalkable(sim.world, n.x, n.y)) replan = true;
+      else if (p.costAt && !Number.isFinite(p.costAt(n.x, n.y))) replan = true;
     }
-    h.path = { nodes: route, i: 0, gx: tx, gy: ty, tick: sim.tick };
+    if (!replan && p.i >= p.nodes.length && d > 0.6) replan = true;
   }
 
-  const path = h.path;
-  path.tick = sim.tick;
-  // Skip waypoints already reached.
-  while (path.i < path.nodes.length) {
-    const n = path.nodes[path.i];
-    const last = path.i === path.nodes.length - 1;
+  if (replan) {
+    const costAt = makeAnimalCost(sim, act, Math.floor(tx), Math.floor(ty));
+    const res = findPathAStar(sim.world, hx, hy, Math.floor(tx), Math.floor(ty), costAt, P.maxNodeExpansions);
+    h.pathStats = { expansions: res.expansions, tick: sim.tick, found: Boolean(res.path) };
+    if (!res.path) {
+      // No safe route: try a plain terrain route only if nothing dangerous is in the way.
+      const plain = findPath(sim.world, hx, hy, Math.floor(tx), Math.floor(ty));
+      if (!plain || (costAt && plain.some(n => !Number.isFinite(costAt(n.x, n.y))))) {
+        h.path = null;
+        h.noRoute = { tx, ty, tick: sim.tick };
+        return false;
+      }
+      res.path = plain;
+    }
+    const animals = {};
+    for (const a of sim.world.animals) if (a.alive) animals[a.id] = [a.x, a.y];
+    p = h.path = { nodes: res.path, i: 0, gx: tx, gy: ty, plannedAt: sim.tick, animals, costAt, actType: act && act.type };
+  }
+
+  // Follow waypoints.
+  while (p.i < p.nodes.length) {
+    const n = p.nodes[p.i];
+    const last = p.i === p.nodes.length - 1 && Math.floor(tx) === n.x && Math.floor(ty) === n.y;
     const wx = last ? tx : n.x + 0.5, wy = last ? ty : n.y + 0.5;
-    if (Math.hypot(wx - h.x, wy - h.y) < 0.18) { path.i++; continue; }
+    if (Math.hypot(wx - h.x, wy - h.y) < 0.18) { p.i++; continue; }
+    if (Math.abs(wx - h.x) >= Math.abs(wy - h.y)) h.facing = wx < h.x ? 'left' : 'right';
+    else h.facing = wy < h.y ? 'up' : 'down';
     stepDirect(sim, wx, wy, step);
     break;
   }
-  if (path.i >= path.nodes.length) h.path = null;
+  if (p.i >= p.nodes.length) {
+    if (d > 0.1) stepDirect(sim, tx, ty, step);
+  }
   return Math.hypot(tx - h.x, ty - h.y) <= 0.25;
+}
+
+// Commitment + flee hysteresis. Keeps a destination across a flee, and stops approach/flee flicker.
+function applyCommitment(sim, chosen, trace, inputs, candidates = []) {
+  const T = sim.tuning;
+  const H = T.ai.fleeHysteresis;
+  const h = sim.human;
+  const prev = h.action;
+  trace.commitment = null;
+
+  // Track the current destination goal.
+  if (prev && GOAL_TYPES.has(prev.type) && prev.type !== 'explore') h.committed = { act: { ...prev }, tick: sim.tick };
+  if (h.committed && sim.tick - h.committed.tick > H.goalResumeTicks && !(prev && GOAL_TYPES.has(prev.type))) h.committed = null;
+
+  const threats = inputs.nearbyAnimals.filter(a => {
+    const def = T.animals[a.kind];
+    return a.alive && def.attack > 0 && def.behavior !== 'prey';
+  });
+  const nearestThreat = threats.reduce((m, a) => Math.min(m, a.dist), Infinity);
+  const trigger = T.ai.dangerFleeRadius * H.triggerRadiusFactor;
+  const end = T.ai.dangerFleeRadius * H.endRadiusFactor;
+
+  // Goal commitment: keep heading for a destination unless something urgent overrides it.
+  const commitTicks = H.goalCommitTicks ?? 150;
+  let pick = chosen;
+  const resumeWindow = h.lastFleeEndTick !== undefined && sim.tick - h.lastFleeEndTick <= (H.afterFleeCommitTicks ?? 60);
+  if (resumeWindow && h.committed && h.committed.act.type !== 'explore' && GOAL_TYPES.has(h.committed.act.type) && sim.tick - h.committed.tick <= commitTicks
+      && chosen.type !== 'flee' && goalKeyOf(chosen) !== goalKeyOf(h.committed.act)
+      && !['sleep', 'drink'].includes(chosen.type) && goalStillValid(sim, h.committed.act)
+      && !goalOnCooldown(sim, goalKeyOf(h.committed.act))) {
+    const urgent = chosen.type === 'flee';
+    if (!urgent) {
+      pick = { ...h.committed.act };
+      trace.commitment = { kept: pick.label, insteadOf: chosen.label, reason: 'goal commitment' };
+    }
+  }
+
+  if (pick.type === 'flee') {
+    // Flee hysteresis: only start fleeing once the threat is inside the trigger distance.
+    if (!h.fleeing && nearestThreat >= trigger) {
+      const resume = h.committed && goalStillValid(sim, h.committed.act) && !goalOnCooldown(sim, goalKeyOf(h.committed.act))
+        ? { ...h.committed.act }
+        : (pick !== chosen ? pick : null);
+      const alt = resume || (prev && GOAL_TYPES.has(prev.type) && !goalOnCooldown(sim, goalKeyOf(prev)) ? { ...prev } : null);
+      if (alt) {
+        trace.commitment = { kept: alt.label, reason: 'threat outside flee trigger distance' };
+        return alt;
+      }
+      const best = candidates.find(c => c.type !== 'flee' && c.type !== 'explore' && !goalOnCooldown(sim, goalKeyOf(c)))
+        || candidates.find(c => c.type === 'explore' && !goalOnCooldown(sim, goalKeyOf(c)));
+      if (best) {
+        trace.commitment = { kept: best.label, reason: 'threat outside flee trigger distance' };
+        return { ...best };
+      }
+      return chosen;
+    }
+    if (!h.fleeing) { h.fleeing = true; h.fleeStartTick = sim.tick; }
+    if (prev && GOAL_TYPES.has(prev.type)) h.committed = { act: { ...prev }, tick: sim.tick };
+    return pick;
+  }
+
+  if (h.fleeing) {
+    const minDone = sim.tick - h.fleeStartTick >= H.minFleeTicks;
+    // Also release a flee that can no longer get farther away, once the threat is back outside the trigger distance.
+    const stuckRelease = h.fleeStuck && nearestThreat >= trigger && minDone;
+    const done = (nearestThreat > end && minDone) || stuckRelease;
+    if (done) h.fleeStuck = false;
+    if (!done && nearestThreat < Infinity) {
+      const threat = threats.sort((a, b) => a.dist - b.dist)[0];
+      trace.commitment = { kept: 'flee', reason: 'flee hysteresis: threat still within end distance' };
+      return { type: 'flee', targetId: threat.id, targetPos: { x: threat.x, y: threat.y }, label: 'Flee ' + T.animals[threat.kind].label };
+    }
+    h.fleeing = false;
+    h.lastFleeEndTick = sim.tick;
+    // After fleeing, go back to the committed destination; routing will go around the animal.
+    if (h.committed && goalStillValid(sim, h.committed.act) && !goalOnCooldown(sim, goalKeyOf(h.committed.act))) {
+      trace.commitment = { resumed: h.committed.act.label, reason: 'resume destination after fleeing, route around the animal' };
+      h.path = null;
+      return { ...h.committed.act };
+    }
+  }
+
+  return pick;
+}
+
+function goalStillValid(sim, act) {
+  if (!act) return false;
+  if (act.type === 'forage') return sim.world.plants.some(p => p.id === act.targetId && p.available);
+  if (act.type === 'gather') return sim.world.items.some(i => i.id === act.targetId);
+  if (act.type === 'hunt') return sim.world.animals.some(a => a.id === act.targetId && a.alive);
+  if (act.type === 'eat_item') return (sim.human.inventory[act.itemKind] || 0) > 0;
+  return true;
 }
 
 function executeHumanAction(sim, dt) {
@@ -501,7 +691,9 @@ function executeHumanAction(sim, dt) {
     const spot = chooseFleeSpot(sim, fleeAct);
     if (!spot || dist(h.x, h.y, spot.x, spot.y) < 0.4) {
       h.pose = 'idle';
+      h.fleeStuck = true; // nowhere safer to go; hysteresis may release the flee if the threat is outside the trigger
     } else {
+      h.fleeStuck = false;
       moveToward(sim, spot.x, spot.y, dt, 1.25);
     }
     return;

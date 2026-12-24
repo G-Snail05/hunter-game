@@ -42,6 +42,14 @@ function hasInputs(inputs, inventory) {
   return true;
 }
 
+export function goalKeyOf(act) {
+  if (!act) return null;
+  if (act.targetId !== undefined) return act.type + '#' + act.targetId;
+  if (act.recipeId) return act.type + '#' + act.recipeId;
+  if (act.type === 'drink') return 'drink';
+  return act.type;
+}
+
 export function decideAction(inputs, mem, tuning, rng) {
   const {
     tick,
@@ -349,7 +357,10 @@ export function decideAction(inputs, mem, tuning, rng) {
   });
 
   candidates.sort((a, b) => b.total - a.total);
-  const chosen = candidates[0];
+  // Goals abandoned because no safe route existed are on a short cooldown (set by sim.js).
+  const cooldowns = inputs.goalCooldowns || null;
+  const cooled = c => cooldowns && c.type !== 'flee' && cooldowns[goalKeyOf(c)] > inputs.tick;
+  const chosen = candidates.find(c => !cooled(c)) || candidates.find(c => c.type === 'explore') || candidates[0];
 
   const trace = {
     tick,
@@ -384,7 +395,7 @@ export function decideAction(inputs, mem, tuning, rng) {
     }
   };
 
-  return { chosen, trace };
+  return { chosen, trace, candidates };
 }
 
 function clamp01(v) {

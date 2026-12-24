@@ -266,3 +266,59 @@ export function findPath(world, sx, sy, gx, gy) {
   }
   return path.reverse();
 }
+
+// --- Grid A* with per-cell extra costs (animal avoidance). 4-neighbour, deterministic tie-breaking. ---
+// costAt(x, y) returns extra cost >= 0 for entering a walkable cell, or Infinity if hard-blocked.
+// Returns { path: [{x,y}...] | null, expansions }.
+export function findPathAStar(world, sx, sy, gx, gy, costAt = null, maxExpansions = 400) {
+  const W = world.width, H = world.height;
+  if (!isWalkable(world, sx, sy)) return { path: null, expansions: 0 };
+  const goal = nearestWalkableTile(world, gx, gy);
+  if (!goal) return { path: null, expansions: 0 };
+  if (goal.x === sx && goal.y === sy) return { path: [], expansions: 0 };
+  const N = W * H;
+  const g = new Float64Array(N).fill(Infinity);
+  const prev = new Int32Array(N).fill(-1);
+  const closed = new Uint8Array(N);
+  const start = sy * W + sx, end = goal.y * W + goal.x;
+  g[start] = 0;
+  // Binary heap of [f, tie, idx]
+  const heap = [];
+  const less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+  const push = (e) => { heap.push(e); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (less(heap[i], heap[p])) { [heap[i], heap[p]] = [heap[p], heap[i]]; i = p; } else break; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && less(heap[l], heap[m])) m = l; if (r < heap.length && less(heap[r], heap[m])) m = r; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } } return top; };
+  let tie = 0;
+  push([Math.abs(sx - goal.x) + Math.abs(sy - goal.y), tie++, start]);
+  let expansions = 0, found = false;
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  while (heap.length && expansions < maxExpansions) {
+    const [, , cur] = pop();
+    if (closed[cur]) continue;
+    closed[cur] = 1;
+    expansions++;
+    if (cur === end) { found = true; break; }
+    const cx = cur % W, cy = Math.floor(cur / W);
+    for (const [dx, dy] of dirs) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || !isWalkable(world, nx, ny)) continue;
+      const ni = ny * W + nx;
+      if (closed[ni]) continue;
+      let extra = 0;
+      if (costAt && ni !== end) {
+        extra = costAt(nx, ny);
+        if (!Number.isFinite(extra)) continue;
+      }
+      const ng = g[cur] + 1 + extra;
+      if (ng < g[ni]) {
+        g[ni] = ng;
+        prev[ni] = cur;
+        push([ng + Math.abs(nx - goal.x) + Math.abs(ny - goal.y), tie++, ni]);
+      }
+    }
+  }
+  if (!found) return { path: null, expansions };
+  const path = [];
+  let c = end;
+  while (c !== start) { path.push({ x: c % W, y: Math.floor(c / W) }); c = prev[c]; }
+  return { path: path.reverse(), expansions };
+}
