@@ -3,6 +3,7 @@
 // dynamic water edges, weather particles, firelight glow, and code-driven day/night tint.
 
 import { TILE, isWater } from './world.js';
+import { CAMP2_SPRITES, wallSpriteKey } from './camp2.js';
 
 export function renderWorld(canvas, sim, art, timeSec) {
   const ctx = canvas.getContext('2d');
@@ -89,6 +90,7 @@ export function renderWorld(canvas, sim, art, timeSec) {
     const artKey = itemArtKey(it.kind);
     const sp = art.getSprite(artKey);
     if (sp) drawAnchored(ctx, sp, it.x * step, it.y * step + 3, scale);
+    else if (['fibre', 'fat', 'log', 'meat_dried'].includes(it.kind)) drawCamp2StandIn(ctx, artKey, it.x * step, it.y * step + 3, scale);
   }
 
   // 3. Y-sorted overhanging objects (trees, rocks, fires, animals, human)
@@ -241,6 +243,43 @@ export function renderWorld(canvas, sim, art, timeSec) {
     ctx.fillRect(bx - bw / 2, by, bw * Math.max(0, Math.min(1, cp.pct / 100)), bh);
   }
 
+
+  // Camp storage, torches and walls. Uses Aelfstan's camp2 sprites, with code stand-ins only if a key is missing.
+  if (camp) {
+    const drawAnchoredKey = (key, x, y) => {
+      const sp = camp2Sprite(art, key);
+      if (sp) drawAnchored(ctx, sp, x * step, y * step + 4, scale);
+      else drawCamp2StandIn(ctx, key, x * step, y * step + 2, scale);
+    };
+    if (camp.basket) {
+      const filled = camp.basket.items && Object.values(camp.basket.items).some(n => n > 0);
+      drawAnchoredKey(filled ? CAMP2_SPRITES.basketFilled : CAMP2_SPRITES.basket, camp.basket.x, camp.basket.y);
+    }
+    if (camp.rack) {
+      const filled = camp.rack.slots && camp.rack.slots.length > 0;
+      drawAnchoredKey(filled ? CAMP2_SPRITES.dryingRackFilled : CAMP2_SPRITES.dryingRack, camp.rack.x, camp.rack.y);
+    }
+    for (const t of camp.torches || []) {
+      if (t.state === 'lit') {
+        const sp = art.getAnim ? art.getAnim('item_torch', timeSec) : null;
+        if (sp) drawAnchored(ctx, sp, t.x * step, t.y * step + 4, scale);
+        else drawCamp2StandIn(ctx, CAMP2_SPRITES.torchLit, t.x * step, t.y * step + 2, scale);
+      } else {
+        drawAnchoredKey(t.state === 'burnt' ? CAMP2_SPRITES.torchBurnt : CAMP2_SPRITES.torchUnlit, t.x, t.y);
+      }
+    }
+    const walls = camp.walls || [];
+    for (const w of walls) {
+      const nearGate = w.gate && distPx(sim.human.x, sim.human.y, w.tx + 0.5, w.ty + 0.5) < 1.35;
+      const key = wallSpriteKey(w, walls, nearGate);
+      const sp = camp2Sprite(art, key);
+      const px = w.tx * step;
+      const py = w.ty * step;
+      if (sp) ctx.drawImage(sp.img, px, py, sp.width * scale, sp.height * scale);
+      else drawCamp2StandIn(ctx, key, px + step / 2, py + step, scale);
+    }
+  }
+
   // 3b. Arrows in flight (8-direction sprites)
   if (world.projectiles && world.projectiles.length) {
     const dirs = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
@@ -288,6 +327,20 @@ export function renderWorld(canvas, sim, art, timeSec) {
     }
 
     // Punch warm firelight glow through night tint
+    ctx.globalCompositeOperation = 'source-over';
+    for (const t of (world.camp && world.camp.torches) || []) {
+      if (t.state !== 'lit') continue;
+      const glow = camp2Sprite(art, CAMP2_SPRITES.torchGlow);
+      const torchTopX = t.x * step - camX - 8 * scale;
+      const torchTopY = t.y * step + 4 - camY - 23 * scale;
+      if (glow) {
+        const frame = Math.floor(timeSec * 8) % 3;
+        const flicker = frame === 1 ? 0.9 : (frame === 2 ? 0.96 : 1.0);
+        ctx.globalAlpha = flicker * Math.min(1, nightAlpha / 0.35);
+        ctx.drawImage(glow.img, torchTopX - 16 * scale, torchTopY - 20 * scale, glow.width * scale, glow.height * scale);
+        ctx.globalAlpha = 1;
+      }
+    }
     for (const f of world.fires) {
       const fx = f.x * step - camX;
       const fy = f.y * step - camY - 8;
@@ -308,6 +361,88 @@ export function renderWorld(canvas, sim, art, timeSec) {
   }
 
   ctx.restore();
+}
+
+
+function distPx(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
+
+function drawCamp2StandIn(ctx, key, x, y, scale, state) {
+  const s = scale;
+  ctx.save();
+  ctx.translate(x, y);
+  if (key === CAMP2_SPRITES.basket) {
+    ctx.fillStyle = '#c4a15a';
+    ctx.fillRect(-7 * s, -8 * s, 14 * s, 9 * s);
+    ctx.strokeStyle = '#6d4b28';
+    ctx.strokeRect(-7 * s, -8 * s, 14 * s, 9 * s);
+  } else if (key === CAMP2_SPRITES.dryingRack) {
+    ctx.strokeStyle = '#8a5a32';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-8 * s, 0); ctx.lineTo(-5 * s, -12 * s);
+    ctx.moveTo(8 * s, 0); ctx.lineTo(5 * s, -12 * s);
+    ctx.moveTo(-7 * s, -8 * s); ctx.lineTo(7 * s, -8 * s);
+    ctx.stroke();
+    ctx.fillStyle = '#a33b32';
+    ctx.fillRect(-3 * s, -7 * s, 2 * s, 5 * s);
+    ctx.fillRect(2 * s, -7 * s, 2 * s, 5 * s);
+  } else if (key === CAMP2_SPRITES.torchLit || key === CAMP2_SPRITES.torchUnlit || key === CAMP2_SPRITES.torchBurnt) {
+    ctx.fillStyle = '#6b4423';
+    ctx.fillRect(-1.5 * s, -12 * s, 3 * s, 13 * s);
+    if (key === CAMP2_SPRITES.torchLit) {
+      ctx.fillStyle = '#ffb347';
+      ctx.beginPath();
+      ctx.arc(0, -14 * s, 4 * s, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (key === CAMP2_SPRITES.torchBurnt) {
+      ctx.fillStyle = '#3a3030';
+      ctx.fillRect(-2 * s, -14 * s, 4 * s, 3 * s);
+    }
+  } else if (String(key).startsWith('wall_')) {
+    const broken = String(key).includes('broken');
+    const damaged = String(key).includes('damaged');
+    const pal = String(key).includes('palisade') || key === CAMP2_SPRITES.gate;
+    ctx.fillStyle = broken ? '#5a4636' : (pal ? '#7a5230' : '#a67c45');
+    if (key === CAMP2_SPRITES.gate) {
+      ctx.fillStyle = '#5c3b22';
+      ctx.fillRect(-7 * s, -10 * s, 3 * s, 12 * s);
+      ctx.fillRect(4 * s, -10 * s, 3 * s, 12 * s);
+      ctx.fillStyle = '#c9a36a';
+      ctx.fillRect(-4 * s, -6 * s, 8 * s, 2 * s);
+    } else if (broken) {
+      ctx.fillRect(-7 * s, -2 * s, 5 * s, 3 * s);
+      ctx.fillRect(2 * s, -1 * s, 5 * s, 2 * s);
+    } else {
+      const h = pal ? 14 : 8;
+      ctx.fillRect(-8 * s, -h * s, 16 * s, h * s);
+      if (damaged) {
+        ctx.fillStyle = '#2b2118';
+        ctx.fillRect(-2 * s, -h * s, 3 * s, 5 * s);
+      }
+    }
+  } else if (key === CAMP2_SPRITES.log) {
+    ctx.fillStyle = '#7a4e2a';
+    ctx.fillRect(-7 * s, -3 * s, 14 * s, 6 * s);
+  } else if (key === CAMP2_SPRITES.fat) {
+    ctx.fillStyle = '#efe2b0';
+    ctx.beginPath();
+    ctx.ellipse(0, -2 * s, 5 * s, 3.5 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (key === CAMP2_SPRITES.fibre) {
+    ctx.strokeStyle = '#d6c27a';
+    ctx.beginPath();
+    ctx.moveTo(-5 * s, 0); ctx.lineTo(4 * s, -6 * s);
+    ctx.moveTo(-3 * s, 1 * s); ctx.lineTo(5 * s, -3 * s);
+    ctx.stroke();
+  } else if (key === CAMP2_SPRITES.driedMeat) {
+    ctx.fillStyle = '#8d3a32';
+    ctx.fillRect(-5 * s, -4 * s, 10 * s, 6 * s);
+  }
+  ctx.restore();
+}
+
+function camp2Sprite(art, key) {
+  return art && art.getSprite ? art.getSprite(key) : null;
 }
 
 function drawTileOverlay(ctx, art, key, px, py, scale) {
@@ -382,6 +517,15 @@ function resolveAnimalSprite(art, a, timeSec) {
 }
 
 export function itemArtKey(kind, qty = 1) {
+  if (kind === 'fibre') return CAMP2_SPRITES.fibre;
+  if (kind === 'fat') return CAMP2_SPRITES.fat;
+  if (kind === 'log') return CAMP2_SPRITES.log;
+  if (kind === 'meat_dried') return CAMP2_SPRITES.driedMeat;
+  if (kind === 'basket_placeable') return CAMP2_SPRITES.iconBasket;
+  if (kind === 'rack_placeable') return CAMP2_SPRITES.iconRack;
+  if (kind === 'torch_placeable') return CAMP2_SPRITES.iconTorch;
+  if (kind === 'fence_section') return CAMP2_SPRITES.iconFence;
+  if (kind === 'palisade_section') return CAMP2_SPRITES.iconPalisade;
   if (kind === 'knife') return 'item_knife_stone';
   if (kind === 'clothing') return 'item_clothing_hide';
   if (kind === 'axe') return 'item_axe_stone';

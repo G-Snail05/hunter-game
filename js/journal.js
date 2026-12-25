@@ -37,15 +37,16 @@ const ANIMAL_META = [
 const SKILL_META = [
   { id: 'spear_hunting', label: 'Spear Hunting', art: 'item_spear' },
   { id: 'knapping',    label: 'Knapping',      art: 'item_knife_stone', crafts: 'Knife, spear, arrows, axe, bow' },
-  { id: 'firemaking',  label: 'Firemaking',    art: 'item_fire_f0', crafts: 'Fire' },
+  { id: 'firemaking',  label: 'Firemaking',    art: 'item_fire_f0', crafts: 'Fire, torch' },
   { id: 'cooking',     label: 'Cooking',       art: 'item_meat_cooked', crafts: 'Cooking meat' },
-  { id: 'sewing',      label: 'Sewing',        art: 'item_clothing_hide', crafts: 'String, clothing, tent, bed' },
+  { id: 'sewing',      label: 'Sewing',        art: 'item_clothing_hide', crafts: 'String, clothing, tent, bed, basket, rack' },
   { id: 'archery',     label: 'Archery',       art: 'item_bow' },
-  { id: 'woodcutting', label: 'Woodcutting',   art: 'item_axe_stone' },
+  { id: 'woodcutting', label: 'Woodcutting',   art: 'item_axe_stone', crafts: 'Fence, palisade' },
 ];
 
 const RECIPE_ORDER = [
-  'fire', 'knife', 'spear', 'string', 'bow', 'arrows', 'axe', 'cooking', 'clothing', 'bed', 'tent'
+  'fire', 'knife', 'spear', 'string', 'bow', 'arrows', 'axe', 'cooking', 'clothing', 'bed', 'tent',
+  'basket', 'drying_rack', 'torch', 'fence', 'palisade'
 ];
 
 const PLACE_META = [
@@ -384,7 +385,9 @@ export function createJournal({ art, tuning, onClose }) {
       const r = tuning.recipes[id];
       if (!r) return '';
       const st = getRecipeState(id, sim.memory, sim.human.inventory, sim.world);
-      const outKey = id === 'fire' ? 'item_fire_f0'
+      const camp2Icons = { basket: 'icon_basket', drying_rack: 'icon_drying_rack', torch: 'icon_torch', fence: 'icon_fence', palisade: 'icon_palisade' };
+      const outKey = camp2Icons[id] ? camp2Icons[id]
+        : id === 'fire' ? 'item_fire_f0'
         : (id === 'cooking' ? 'item_meat_cooked' : itemArtKey(r.output, r.outputQty || 1));
 
       if (st.state === 'unknown') {

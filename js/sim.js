@@ -10,6 +10,12 @@ import {
   decayMemory, formatBelief, listLearnedBeliefs, prettyName, markSeen, markBerryTasted
 } from './memory.js';
 import { decideAction, bestHeldWeapon, goalKeyOf } from './ai.js';
+import {
+  seedFibre, spawnCampResources, updateSpoilage, enforceCarryLimit, canCarry, carryWeight, carryCapacity,
+  grantKillExtras, grantLogFromChop, placeCampOutput, recipeAlreadyBuilt, updateTorches, updateWallDamage,
+  noteCampPressure, predatorLightResponse, animalStepBlocked, routeAnimalAroundWalls, humanCanStand,
+  wallBlocksHuman, executeCamp2Action, ringTiles, ensureCampStructures
+} from './camp2.js';
 
 export function deriveStats(genes, tuning) {
   const g = { ...tuning.genes.defaults, ...genes };
@@ -102,6 +108,8 @@ export function createSim({ seed = 42, climate = 'temperate', genes = {}, tuning
     deathSummary: null
   };
 
+  seedFibre(sim);
+  sim.human.nudgeBias = {};
   pushLog(sim, `Day 1: Born in a ${tuning.climates[climateId].label.toLowerCase()} land with instincts only.`, 'milestone');
   return sim;
 }
@@ -268,6 +276,13 @@ export function stepSim(sim) {
     sim.popups[i].y -= 0.018;
     if (sim.popups[i].ttl <= 0) sim.popups.splice(i, 1);
   }
+
+  updateSpoilage(sim);
+  updateTorches(sim);
+  updateWallDamage(sim);
+  noteCampPressure(sim);
+  spawnCampResources(sim);
+  enforceCarryLimit(sim);
 
   // Update fires
   for (let i = sim.world.fires.length - 1; i >= 0; i--) {
@@ -591,6 +606,11 @@ export function gatherPerceptions(sim) {
     wetness: h.wetness || 0,
     camp,
     campFireLit,
+    campDesire: camp ? { storage: Math.min(1, carryWeight(T, h.inventory) / (T.camp2?.storageDesireWeight ?? 24)) } : {},
+    nudgeBias: h.nudgeBias || {},
+    torchTendCooldownUntil: h.torchTendCooldownUntil || 0,
+    wallRepairCooldownUntil: h.wallRepairCooldownUntil || 0,
+    ringCount: camp ? ringTiles(sim).length : 0,
     nearestWaterShore,
     nearestFire,
     nearFire,
@@ -609,12 +629,12 @@ function stepDirect(sim, tx, ty, step) {
   if (d < 0.001) return;
   const nx = h.x + (dx / d) * Math.min(step, d);
   const ny = h.y + (dy / d) * Math.min(step, d);
-  if (isWalkable(sim.world, Math.floor(nx), Math.floor(ny))) {
+  if (humanCanStand(sim, Math.floor(nx), Math.floor(ny))) {
     h.x = nx;
     h.y = ny;
-  } else if (isWalkable(sim.world, Math.floor(nx), Math.floor(h.y))) {
+  } else if (humanCanStand(sim, Math.floor(nx), Math.floor(h.y))) {
     h.x = nx;
-  } else if (isWalkable(sim.world, Math.floor(h.x), Math.floor(ny))) {
+  } else if (humanCanStand(sim, Math.floor(h.x), Math.floor(ny))) {
     h.y = ny;
   }
 }
@@ -743,7 +763,11 @@ function moveToward(sim, tx, ty, dt, speedMult = 1) {
   }
 
   if (replan) {
-    const costAt = makeAnimalCost(sim, act, Math.floor(tx), Math.floor(ty));
+    const animalCost = makeAnimalCost(sim, act, Math.floor(tx), Math.floor(ty));
+    const costAt = (x, y) => {
+      if (wallBlocksHuman(sim, x, y)) return Infinity;
+      return animalCost ? animalCost(x, y) : 0;
+    };
     const res = findPathAStar(sim.world, hx, hy, Math.floor(tx), Math.floor(ty), costAt, P.maxNodeExpansions);
     h.pathStats = { expansions: res.expansions, tick: sim.tick, found: Boolean(res.path) };
     if (!res.path) {
@@ -892,6 +916,11 @@ function executeHumanAction(sim, dt) {
   const act = h.action;
   if (!act) {
     if (h.poseTimer <= 0) h.pose = 'idle';
+    return;
+  }
+
+  if (act.type === 'deposit' || act.type === 'withdraw' || act.type === 'tend_torch' || act.type === 'repair_wall') {
+    executeCamp2Action(sim, act, dt, moveToward);
     return;
   }
 
@@ -1052,6 +1081,11 @@ function executeHumanAction(sim, dt) {
     if (dist(h.x, h.y, it.x, it.y) > 0.9) {
       moveToward(sim, it.x, it.y, dt, 1.0);
     } else {
+      if (!canCarry(T, h.inventory, it.kind, 1)) {
+        h.thought = 'Too much to carry';
+        h.action = null;
+        return;
+      }
       sim.world.items.splice(idx, 1);
       h.inventory[it.kind] = (h.inventory[it.kind] || 0) + 1;
       markSeen(sim.memory, 'items', it.kind, sim.tick);
@@ -1078,6 +1112,8 @@ function executeHumanAction(sim, dt) {
     const level = h.skills.woodcutting.level;
     const sticks = wc.baseSticks + (sim.rng.chance(level * wc.bonusStickChancePerLevel) ? 1 : 0);
     h.inventory.stick = (h.inventory.stick || 0) + sticks;
+    const logs = grantLogFromChop(sim);
+    if (logs) pushPopup(sim, '+Log', '#d2a36a');
     markSeen(sim.memory, 'items', 'stick', sim.tick);
     if (sim.world.camp) {
       const campFire = sim.world.fires.find(f => dist(f.x, f.y, sim.world.camp.x, sim.world.camp.y) <= (T.camp?.relightRadius ?? 1.6));
@@ -1292,7 +1328,11 @@ function executeHumanAction(sim, dt) {
         h.action = null;
         return;
       }
+      if (recipeAlreadyBuilt(sim, recipe.id)) { h.action = null; return; }
       let inputsToUse = recipe.inputs;
+      if (recipe.id === 'drying_rack' && (h.inventory.fibre || 0) < (recipe.inputs.fibre || 0) && (h.inventory.string || 0) >= 1) {
+        inputsToUse = { stick: recipe.inputs.stick || 3, string: 1 };
+      }
       if (recipe.requiresTool && (h.inventory[recipe.requiresTool] || 0) <= 0) {
         if (recipe.altInputs) inputsToUse = recipe.altInputs;
         else { h.action = null; return; }
@@ -1372,6 +1412,10 @@ function executeHumanAction(sim, dt) {
       } else if (recipe.output === 'clothing') {
         h.wearingClothing = true;
         markSeen(sim.memory, 'items', 'clothing', sim.tick);
+      } else if (['basket_placeable', 'rack_placeable', 'torch_placeable', 'fence_section', 'palisade_section'].includes(recipe.output)) {
+        placeCampOutput(sim, recipe.id);
+        if (sim.world.camp) ensureCampStructures(sim.world.camp);
+        markSeen(sim.memory, 'items', recipe.id, sim.tick);
       } else {
         const qty = recipe.outputCount || 1;
         h.inventory[recipe.output] = (h.inventory[recipe.output] || 0) + qty;
@@ -1438,6 +1482,8 @@ function grantAnimalKill(sim, animal, weapon, damageTaken = 0) {
   if (damageTaken > 0) bumpAnimal(h.animalHarm, animal.kind);
   markSeen(sim.memory, 'animals', animal.kind, sim.tick);
   h.inventory.meat_raw = (h.inventory.meat_raw || 0) + def.meatCount;
+  grantKillExtras(sim, animal);
+  enforceCarryLimit(sim);
   markSeen(sim.memory, 'items', 'meat_raw', sim.tick);
   if (def.hide > 0) {
     h.inventory.hide = (h.inventory.hide || 0) + def.hide;
@@ -1608,7 +1654,9 @@ function updateAnimals(sim, dt) {
     if (a.attackCooldown > 0) a.attackCooldown -= 1;
     const dToHuman = dist(a.x, a.y, h.x, h.y);
 
-    if (def.behavior === 'prey' && dToHuman < def.fleeDist) {
+    if (predatorLightResponse(sim, a)) {
+      // lit torches drive predators off; movement below carries them away
+    } else if (def.behavior === 'prey' && dToHuman < def.fleeDist) {
       a.state = 'flee';
       const dx = a.x - h.x;
       const dy = a.y - h.y;
@@ -1673,12 +1721,22 @@ function updateAnimals(sim, dt) {
       if (d > 0.1) {
         const mult = a.state === 'flee' ? 1.15 : (a.state === 'hunt' ? 1.05 : 0.6);
         const step = def.speed * (a.state === 'hunt' ? rampMult(sim, def, 'speed') : 1) * mult * dt;
-        const nx = a.x + (dx / d) * Math.min(step, d);
-        const ny = a.y + (dy / d) * Math.min(step, d);
+        let nx = a.x + (dx / d) * Math.min(step, d);
+        let ny = a.y + (dy / d) * Math.min(step, d);
         a.facing = dx < 0 ? 'left' : 'right';
-        const ok = def.inWater
+        let ok = def.inWater
           ? isWater(sim.world, Math.floor(nx), Math.floor(ny))
           : isWalkable(sim.world, Math.floor(nx), Math.floor(ny));
+        if (ok && !def.inWater && animalStepBlocked(sim, a, nx, ny)) {
+          const around = routeAnimalAroundWalls(sim, a);
+          if (around) {
+            const ddx = around.x - a.x, ddy = around.y - a.y;
+            const dd = Math.hypot(ddx, ddy) || 1;
+            nx = a.x + (ddx / dd) * Math.min(step, dd);
+            ny = a.y + (ddy / dd) * Math.min(step, dd);
+            ok = isWalkable(sim.world, Math.floor(nx), Math.floor(ny)) && !animalStepBlocked(sim, a, nx, ny);
+          } else ok = false;
+        }
         if (ok) {
           a.x = nx;
           a.y = ny;
@@ -1739,6 +1797,12 @@ export function applyNudge(sim, nudgeId) {
       : findPosNearHuman(sim, 3.0, 5.5);
     spawnAnimal(sim.world, def.value, aDef, sim.rng, near);
     pushLog(sim, `Player nudge: a ${aDef.label} wandered into the clearing.`, 'nudge');
+    return { ok: true };
+  }
+  if (def.kind === 'suggest_camp') {
+    sim.human.nudgeBias ||= {};
+    sim.human.nudgeBias[def.value] = (sim.human.nudgeBias[def.value] || 0) + 0.55;
+    pushLog(sim, 'Player nudge: suggested building a ' + (T.recipes[def.value]?.label || def.value) + '.', 'nudge');
     return { ok: true };
   }
   if (def.kind === 'remove_predator') {

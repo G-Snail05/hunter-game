@@ -3,6 +3,7 @@
 // or swap this scorer for a tiny neural net without touching sim.js.
 
 import { getBelief, beliefKey, hasDiscovery } from './memory.js';
+import { camp2Candidates } from './camp2.js';
 
 export function computeUrgencies(needs, isNight, tuning) {
   const ai = tuning.ai;
@@ -29,6 +30,12 @@ export function bestHeldWeapon(inventory) {
 
 export function canSatisfyRecipe(recipe, inventory, nearFire, hasCamp = false) {
   if (!recipe) return false;
+  if (recipe.id === 'drying_rack') {
+    if (recipe.requiresCamp && !hasCamp) return false;
+    const sticks = (inventory.stick || 0) >= (recipe.inputs.stick || 3);
+    const bind = (inventory.fibre || 0) >= (recipe.inputs.fibre || 2) || (inventory.string || 0) >= 1;
+    return sticks && bind;
+  }
   if (recipe.requiresNearFire && !nearFire) return false;
   if (recipe.requiresCamp && !hasCamp) return false;
   if (recipe.requiresTool) {
@@ -236,10 +243,10 @@ export function decideAction(inputs, mem, tuning, rng) {
   }
 
   // 6. Eat carried food (cooked meat or raw meat)
-  for (const foodKind of ['meat_cooked', 'meat_raw']) {
+  for (const foodKind of ['meat_dried', 'meat_cooked', 'meat_raw']) {
     if ((inventory[foodKind] || 0) <= 0) continue;
     const b = getBelief(mem, foodKind, 'eat', '-');
-    const exp = b ? b.avgOutcome : (foodKind === 'meat_cooked' ? 0.85 : 0.55);
+    const exp = b ? b.avgOutcome : (foodKind === 'meat_cooked' || foodKind === 'meat_dried' ? 0.85 : 0.55);
     const conf = b ? b.confidence : 0.2;
     const cur = b ? curiosityScale * (1 - conf) * 0.4 : curiosityScale * 0.8;
     const holdForCook = foodKind === 'meat_raw' && nearestFire && needs.hunger > 22 ? 0.72 : 1.0;
@@ -445,13 +452,14 @@ export function decideAction(inputs, mem, tuning, rng) {
   }
 
   // 11. Gather ground materials (stone, stick, flint, recovered arrow, feather)
-  const totalInv = Object.values(inventory).reduce((s, n) => s + n, 0);
+  const totalInv = Object.entries(inventory).reduce((s, [k, n]) => s + (['fat', 'fibre', 'log', 'meat_dried'].includes(k) ? 0 : n), 0);
   {
     for (const it of nearbyItems) {
+      if (it.kind === 'fibre' && (!camp || it.dist > 3.6)) continue;
       const isEssentialFireMat = (it.kind === 'stick' || it.kind === 'flint') && (inventory[it.kind] || 0) < 2;
       if (totalInv >= tuning.sim.maxInventory && !isEssentialFireMat) continue;
       const held = inventory[it.kind] || 0;
-      const cap = it.kind === 'arrow' ? 12 : 3;
+      const cap = it.kind === 'arrow' ? 12 : (it.kind === 'fibre' ? 6 : 3);
       if (held >= cap) continue;
       let want = tuning.ai.gatherBonusWhenEmpty * (held === 0 ? 1.35 : 0.65);
       if (it.kind === 'arrow' && (inventory.bow || 0) > 0) {
@@ -465,6 +473,7 @@ export function decideAction(inputs, mem, tuning, rng) {
       if ((inventory.spear || 0) === 0 && (it.kind === 'stone' || it.kind === 'stick') && held === 0) {
         want += 0.16;
       }
+      if (it.kind === 'fibre' && camp && held < 4) want += 0.06;
       const distPen = Math.max(0.55, 1 - it.dist * 0.035);
       pushCandidate({
         type: 'gather',
@@ -480,6 +489,9 @@ export function decideAction(inputs, mem, tuning, rng) {
       });
     }
   }
+
+  // 11b. Camp storage, torches, fences and walls
+  if (!tuning.camp2?.disableAi) camp2Candidates(inputs, mem, tuning, pushCandidate);
 
   // 12. Explore (always available fallback)
   pushCandidate({

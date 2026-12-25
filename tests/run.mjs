@@ -12,6 +12,11 @@ import {
 import { decideAction, computeUrgencies } from '../js/ai.js';
 import { LOOP_SEEDS, LOOP_ANIMALS, MAX_TICKS as LOOP_MAX_TICKS, MAX_FLIPS, runLoop, loopPassed } from './pathfinding-loop.mjs';
 import { createSim, stepSim, applyNudge, resolveEventChoice, triggerRandomEvent, craftDurationTicks, craftSuccessChance, recipeIntelBlocked, craftSafeguardBlocks, gatherPerceptions } from '../js/sim.js';
+import {
+  carryWeight, carryCapacity, canCarry, enforceCarryLimit, depositSurplus, withdrawNeeded,
+  updateSpoilage, placeCampOutput, updateTorches, wallBlocksAnimal, wallBlocksHuman,
+  updateWallDamage, repairWall, ringTiles, tileLitByTorch, predatorLightResponse
+} from '../js/camp2.js';
 import * as journalModule from '../js/journal.js';
 
 const tuning = await loadTuning();
@@ -330,8 +335,9 @@ test('Bed speeds up sleep recovery and stacks with tent and fire', () => {
 test('All 11 crafting recipes work and knife is not consumed when making string', () => {
   const sim = createSim({ seed: 2029, climate: 'temperate', tuning, enableEvents: false });
   const h = sim.human;
-  h.inventory = { stick: 20, flint: 20, stone: 20, hide: 20, feather: 10, meat_raw: 4 };
+  h.inventory = { stick: 4, flint: 3, stone: 3, hide: 3, feather: 2, meat_raw: 1 };
   h.stats.intelligence = 10;
+  sim.world.animals = [];
   const runCraft = (id) => {
     const tp = (id === 'tent' || id === 'bed') && sim.world.camp ? { x: sim.world.camp.x, y: sim.world.camp.y } : { x: h.x, y: h.y };
     if (sim.world.camp && (id === 'tent' || id === 'bed')) { h.x = sim.world.camp.x; h.y = sim.world.camp.y; }
@@ -351,6 +357,8 @@ test('All 11 crafting recipes work and knife is not consumed when making string'
   assert.equal(h.inventory.knife, knivesBefore, 'knife must not be consumed by string recipe');
   runCraft('spear');
   assert.ok((h.inventory.spear || 0) >= 1, 'spear crafted');
+  h.inventory.string = (h.inventory.string || 0) + 2;
+  h.inventory.stick = (h.inventory.stick || 0) + 2;
   runCraft('bow');
   assert.ok((h.inventory.bow || 0) >= 1, 'bow crafted');
   runCraft('arrows');
@@ -365,12 +373,15 @@ test('All 11 crafting recipes work and knife is not consumed when making string'
     stepSim(sim);
   }
   assert.ok((h.inventory.meat_cooked || 0) >= 1, 'cooking produces cooked meat');
+  h.inventory.hide = (h.inventory.hide || 0) + 2;
   runCraft('clothing');
   assert.ok(h.wearingClothing, 'clothing crafted & worn');
   runCraft('bed');
   assert.ok(sim.world.camp.bed, 'bed built at camp');
+  h.inventory.hide = (h.inventory.hide || 0) + 3;
+  h.inventory.stick = (h.inventory.stick || 0) + 3;
   runCraft('tent');
-  assert.ok(sim.world.camp.tent, 'tent built at camp');
+  assert.ok(sim.world.camp && sim.world.camp.tent, 'tent built at camp');
 });
 
 test('Chicken drops raw meat and 2 to 3 feathers on kill', () => {
@@ -651,6 +662,128 @@ test('Camp routing does not give up when a soft route exists', () => {
   }
   assert.equal(gaveUp, false, 'camp routing should not abandon when a soft route through the corridor exists');
   assert.ok(h.x > 6, 'human should make progress toward camp, x=' + h.x.toFixed(2));
+});
+
+
+function makeCamp(sim) {
+  const h = sim.human;
+  sim.world.camp = {
+    x: h.x, y: h.y, setTick: 0, establishedDay: 1,
+    markerPos: { x: h.x + 1, y: h.y }, tent: null, bed: null,
+    nightsSurvived: 0, wasAtCampThisNight: false,
+    basket: null, rack: null, torches: [], walls: [], farmPlot: null,
+    animalIntrusions: 0, nightFear: 0
+  };
+  return sim.world.camp;
+}
+
+test('Carry limit is real and drops excess', () => {
+  const sim = createSim({ seed: 41, climate: 'temperate', tuning, enableEvents: false });
+  const h = sim.human;
+  h.inventory = {};
+  const cap = carryCapacity(tuning);
+  assert.ok(cap < 18, 'carry capacity should be tighter than the old loose inventory cap');
+  h.inventory.stone = 0;
+  let added = 0;
+  while (canCarry(tuning, h.inventory, 'stone', 1) && added < 400) {
+    h.inventory.stone = (h.inventory.stone || 0) + 1;
+    added++;
+  }
+  assert.equal(canCarry(tuning, h.inventory, 'stone', 1), false, 'cannot carry past capacity');
+  h.inventory.stone += 3;
+  enforceCarryLimit(sim);
+  assert.ok(carryWeight(tuning, h.inventory) <= cap + 1e-6, 'excess is dropped, weight=' + carryWeight(tuning, h.inventory));
+  assert.ok(sim.world.items.some(i => i.kind === 'stone'), 'dropped stones land on the ground');
+});
+
+test('Basket stores surplus and gives it back', () => {
+  const sim = createSim({ seed: 42, climate: 'temperate', tuning, enableEvents: false });
+  const camp = makeCamp(sim);
+  assert.equal(placeCampOutput(sim, 'basket'), true);
+  sim.human.inventory = { stick: 4, hide: 3, spear: 1 };
+  assert.equal(depositSurplus(sim), true, 'surplus should be stored');
+  assert.ok((camp.basket.items.stick || 0) >= 1, 'extra sticks stored');
+  assert.ok((sim.human.inventory.stick || 0) <= 2, 'keeps a small reserve of sticks');
+  sim.human.inventory.hide = 0;
+  assert.equal(withdrawNeeded(sim, 'hide'), true, 'can withdraw stored hide');
+  assert.ok((sim.human.inventory.hide || 0) >= 1);
+});
+
+test('Food spoils, and the drying rack preserves meat', () => {
+  const sim = createSim({ seed: 43, climate: 'temperate', tuning, enableEvents: false });
+  const camp = makeCamp(sim);
+  sim.human.inventory = { meat_raw: 1 };
+  sim.human.foodAges = { meat_raw: [0] };
+  const spoil = tuning.camp2.spoilTicks.meat_raw;
+  for (let i = 0; i < spoil + 2; i++) updateSpoilage(sim);
+  assert.equal(sim.human.inventory.meat_raw || 0, 0, 'raw meat should spoil');
+
+  placeCampOutput(sim, 'drying_rack');
+  camp.rack.slots = [{ kind: 'meat_raw', dry: 0, age: 0 }];
+  const dryNeed = tuning.camp2.dryTicks;
+  for (let i = 0; i < dryNeed + 2; i++) updateSpoilage(sim);
+  assert.equal(camp.rack.slots[0].kind, 'meat_dried', 'rack turns meat into dried meat');
+  for (let i = 0; i < spoil + 2; i++) updateSpoilage(sim);
+  assert.equal(camp.rack.slots.length, 1, 'dried meat should still be there after raw meat would have spoiled');
+});
+
+test('Torches burn out and lit torches make predators avoid the light', () => {
+  const sim = createSim({ seed: 44, climate: 'temperate', tuning, enableEvents: false });
+  const camp = makeCamp(sim);
+  placeCampOutput(sim, 'torch');
+  assert.equal(camp.torches[0].state, 'lit');
+  sim.isNight = true;
+  assert.equal(tileLitByTorch(sim, camp.torches[0].x, camp.torches[0].y), true);
+  const wolf = { kind: 'wolf', x: camp.torches[0].x + 0.4, y: camp.torches[0].y, state: 'hunt', targetX: sim.human.x, targetY: sim.human.y };
+  assert.equal(predatorLightResponse(sim, wolf), true, 'predator in torchlight should turn away');
+  assert.equal(wolf.state, 'flee');
+  camp.torches[0].fuel = 1;
+  updateTorches(sim);
+  assert.equal(camp.torches[0].state, 'burnt', 'torch burns out when fuel is gone');
+  assert.equal(tileLitByTorch(sim, camp.torches[0].x, camp.torches[0].y), false);
+});
+
+test('Walls block animals, gate lets the human through, damage and repair work', () => {
+  const sim = createSim({ seed: 45, climate: 'temperate', tuning, enableEvents: false });
+  const camp = makeCamp(sim);
+  const ring = ringTiles(sim);
+  assert.ok(ring.length >= 8, 'camp ring should have sections');
+  for (const slot of ring) {
+    camp.walls.push({
+      tx: slot.tx, ty: slot.ty, kind: 'palisade', state: 'intact',
+      gate: Boolean(slot.gate), hp: 3, dx: slot.dx, dy: slot.dy
+    });
+  }
+  const wall = camp.walls.find(w => !w.gate);
+  const gate = camp.walls.find(w => w.gate);
+  assert.ok(wall && gate, 'ring includes a gate');
+  assert.equal(wallBlocksAnimal(sim, wall.tx, wall.ty, 'wolf'), true);
+  assert.equal(wallBlocksAnimal(sim, gate.tx, gate.ty, 'wolf'), true, 'animals cannot use the gate');
+  assert.equal(wallBlocksHuman(sim, wall.tx, wall.ty), true, 'palisade blocks the human');
+  assert.equal(wallBlocksHuman(sim, gate.tx, gate.ty), false, 'human can pass the gate');
+
+  camp.walls = [{ tx: wall.tx, ty: wall.ty, kind: 'fence', state: 'intact', gate: false, hp: 3 }];
+  assert.equal(wallBlocksAnimal(sim, wall.tx, wall.ty, 'chicken'), true, 'fence puts off chickens');
+  assert.equal(wallBlocksAnimal(sim, wall.tx, wall.ty, 'wolf'), false, 'fence does not stop wolves');
+
+  camp.walls = [{ tx: wall.tx, ty: wall.ty, kind: 'palisade', state: 'intact', gate: false, hp: 3 }];
+  sim.world.animals = [{
+    id: 999, kind: 'wolf', x: wall.tx + 0.5, y: wall.ty + 0.5, alive: true, state: 'hunt'
+  }];
+  const oldChance = tuning.camp2.wallDamageChance;
+  tuning.camp2.wallDamageChance = 1;
+  for (let i = 0; i < 6 && camp.walls[0].state !== 'broken'; i++) updateWallDamage(sim);
+  tuning.camp2.wallDamageChance = oldChance;
+  assert.ok(camp.walls[0].state === 'damaged' || camp.walls[0].state === 'broken', 'wolf damages the wall, state=' + camp.walls[0].state);
+  camp.walls[0].state = 'broken';
+  camp.walls[0].hp = 0;
+  assert.equal(wallBlocksAnimal(sim, wall.tx, wall.ty, 'wolf'), false, 'broken section no longer blocks');
+  sim.human.x = wall.tx + 0.5;
+  sim.human.y = wall.ty + 0.5;
+  sim.human.inventory.log = 1;
+  assert.equal(repairWall(sim), true);
+  assert.equal(camp.walls[0].state, 'intact');
+  assert.equal(wallBlocksAnimal(sim, wall.tx, wall.ty, 'wolf'), true);
 });
 
 console.log('\n=== BALANCE REPORT (' + RUNS_PER_CLIMATE + ' seeded runs per climate, max 12d) ===');

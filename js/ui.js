@@ -444,7 +444,8 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
 
   function renderNudgesTab(el, sim) {
     const weatherNudges = Object.values(tuning.nudges).filter(n => n.kind === 'weather');
-    const animalNudges = Object.values(tuning.nudges).filter(n => n.kind !== 'weather');
+    const animalNudges = Object.values(tuning.nudges).filter(n => n.kind !== 'weather' && n.kind !== 'suggest_camp');
+    const campNudges = Object.values(tuning.nudges).filter(n => n.kind === 'suggest_camp');
 
     const btnHtml = n => {
       const cd = sim.nudgeCooldowns[n.id] || 0;
@@ -465,6 +466,10 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       <div class="nudge-section">
         <h3>Animal Nudges</h3>
         <div class="nudge-grid">${animalNudges.map(btnHtml).join('')}</div>
+      </div>
+      <div class="nudge-section">
+        <h3>Camp Nudges</h3>
+        <div class="nudge-grid">${campNudges.map(btnHtml).join('')}</div>
       </div>
     `;
 

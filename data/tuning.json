@@ -408,6 +408,27 @@
       "weaponDamageBonus": 11,
       "hitBonus": 0.18,
       "range": 1.4
+    },
+    "fibre": {
+      "id": "fibre",
+      "label": "Plant Fibre",
+      "spawnCount": 5,
+      "respawnTicks": 1600
+    },
+    "fat": {
+      "id": "fat",
+      "label": "Animal Fat"
+    },
+    "log": {
+      "id": "log",
+      "label": "Log"
+    },
+    "meat_dried": {
+      "id": "meat_dried",
+      "label": "Dried Meat",
+      "food": 42,
+      "healthDelta": 4,
+      "staminaDelta": 8
     }
   },
   "recipes": {
@@ -541,6 +562,70 @@
       "output": "tent_placeable",
       "baseDiscoverChance": 0.55,
       "category": "warmth"
+    },
+    "basket": {
+      "id": "basket",
+      "label": "Woven Basket",
+      "inputs": {
+        "fibre": 1
+      },
+      "requiresCamp": true,
+      "output": "basket_placeable",
+      "baseDiscoverChance": 0.5,
+      "category": "storage"
+    },
+    "drying_rack": {
+      "id": "drying_rack",
+      "label": "Drying Rack",
+      "inputs": {
+        "stick": 3,
+        "fibre": 2
+      },
+      "altBind": {
+        "string": 1,
+        "fibre": 0
+      },
+      "requiresCamp": true,
+      "output": "rack_placeable",
+      "baseDiscoverChance": 0.48,
+      "category": "storage"
+    },
+    "torch": {
+      "id": "torch",
+      "label": "Torch",
+      "inputs": {
+        "stick": 1,
+        "fat": 1
+      },
+      "requiresNearFire": true,
+      "requiresCamp": true,
+      "output": "torch_placeable",
+      "baseDiscoverChance": 0.46,
+      "category": "light"
+    },
+    "fence": {
+      "id": "fence",
+      "label": "Stick Fence",
+      "inputs": {
+        "stick": 2,
+        "fibre": 1
+      },
+      "requiresCamp": true,
+      "output": "fence_section",
+      "baseDiscoverChance": 0.5,
+      "category": "defense"
+    },
+    "palisade": {
+      "id": "palisade",
+      "label": "Stake Palisade",
+      "inputs": {
+        "log": 2
+      },
+      "requiresTool": "axe",
+      "requiresCamp": true,
+      "output": "palisade_section",
+      "baseDiscoverChance": 0.42,
+      "category": "defense"
     }
   },
   "learning": {
@@ -661,6 +746,41 @@
       "label": "Shoo Predator",
       "kind": "remove_predator",
       "cooldownTicks": 500
+    },
+    "suggest_basket": {
+      "id": "suggest_basket",
+      "label": "Suggest Basket",
+      "kind": "suggest_camp",
+      "value": "basket",
+      "cooldownTicks": 400
+    },
+    "suggest_rack": {
+      "id": "suggest_rack",
+      "label": "Suggest Drying Rack",
+      "kind": "suggest_camp",
+      "value": "drying_rack",
+      "cooldownTicks": 400
+    },
+    "suggest_torch": {
+      "id": "suggest_torch",
+      "label": "Suggest Torch",
+      "kind": "suggest_camp",
+      "value": "torch",
+      "cooldownTicks": 400
+    },
+    "suggest_fence": {
+      "id": "suggest_fence",
+      "label": "Suggest Fence",
+      "kind": "suggest_camp",
+      "value": "fence",
+      "cooldownTicks": 400
+    },
+    "suggest_palisade": {
+      "id": "suggest_palisade",
+      "label": "Suggest Palisade",
+      "kind": "suggest_camp",
+      "value": "palisade",
+      "cooldownTicks": 400
     }
   },
   "events": [
@@ -731,7 +851,7 @@
       "choices": [
         {
           "label": "Let it taste one",
-          "outcome": "Bitter! Its stomach churns — a hard lesson it won't soon forget.",
+          "outcome": "Bitter! Its stomach churns \u2014 a hard lesson it won't soon forget.",
           "effects": {
             "needDelta": {
               "health": -10,
@@ -807,7 +927,7 @@
         },
         {
           "label": "Steer clear of predators",
-          "outcome": "Wise caution — a wolf trots past moments later.",
+          "outcome": "Wise caution \u2014 a wolf trots past moments later.",
           "effects": {
             "needDelta": {
               "stamina": 5
@@ -914,7 +1034,12 @@
       "tent": "sewing",
       "bed": "sewing",
       "fire": "firemaking",
-      "cooking": "cooking"
+      "cooking": "cooking",
+      "basket": "sewing",
+      "drying_rack": "sewing",
+      "torch": "firemaking",
+      "fence": "woodcutting",
+      "palisade": "woodcutting"
     },
     "durationSec": {
       "spear": 1.6,
@@ -927,7 +1052,12 @@
       "bed": 3,
       "bow": 3.2,
       "axe": 3.2,
-      "tent": 3.6
+      "tent": 3.6,
+      "basket": 2.6,
+      "drying_rack": 2.8,
+      "torch": 2.2,
+      "fence": 2.2,
+      "palisade": 3.6
     },
     "durationSkillReductionPerLevel": 0.14,
     "minDurationSec": 0.6,
@@ -936,7 +1066,12 @@
       "clothing": 5,
       "bow": 6.2,
       "axe": 6.4,
-      "tent": 6.6
+      "tent": 6.6,
+      "basket": 5.0,
+      "drying_rack": 5.2,
+      "torch": 5.2,
+      "fence": 5.0,
+      "palisade": 6.4
     },
     "intelAttemptSlope": 0.07,
     "baseSuccess": {
@@ -950,7 +1085,12 @@
       "bed": 0.6,
       "bow": 0.42,
       "axe": 0.44,
-      "tent": 0.4
+      "tent": 0.4,
+      "basket": 0.62,
+      "drying_rack": 0.58,
+      "torch": 0.6,
+      "fence": 0.66,
+      "palisade": 0.5
     },
     "successPerSkillLevel": 0.13,
     "successPerIntelPoint": 0.04,
@@ -992,6 +1132,21 @@
       },
       "tent": {
         "hide": 1
+      },
+      "basket": {
+        "fibre": 1
+      },
+      "drying_rack": {
+        "stick": 1
+      },
+      "torch": {
+        "fat": 1
+      },
+      "fence": {
+        "fibre": 1
+      },
+      "palisade": {
+        "log": 1
       }
     },
     "safeguardSuccessThreshold": 0.78,
@@ -1008,7 +1163,107 @@
       "bed": "Fumbled the hide bed; the hide tore.",
       "bow": "Fumbled the bow; the string snapped.",
       "axe": "Fumbled the axe; the binding snapped.",
-      "tent": "Fumbled the tent; a hide tore."
+      "tent": "Fumbled the tent; a hide tore.",
+      "basket": "Fumbled the basket; the fibres came loose.",
+      "drying_rack": "Fumbled the drying rack; a stick split.",
+      "torch": "Fumbled the torch; the fat dripped away.",
+      "fence": "Fumbled the fence; the binding slipped.",
+      "palisade": "Fumbled the palisade; a stake split."
     }
+  },
+  "camp2": {
+    "carryCapacity": 16,
+    "itemWeight": {
+      "stick": 0.175,
+      "stone": 0.275,
+      "flint": 0.15,
+      "hide": 0.3,
+      "spear": 0.4,
+      "knife": 0.2,
+      "bow": 0.375,
+      "axe": 0.45,
+      "string": 0.05,
+      "arrow": 0.037,
+      "feather": 0.013,
+      "meat_raw": 0.25,
+      "meat_cooked": 0.225,
+      "meat_dried": 0.15,
+      "fibre": 0.062,
+      "fat": 0.1,
+      "log": 0.6,
+      "clothing": 0.0
+    },
+    "dropPriority": [
+      "stone",
+      "feather",
+      "log",
+      "stick",
+      "flint",
+      "hide",
+      "fat",
+      "fibre",
+      "meat_raw",
+      "arrow",
+      "meat_cooked",
+      "meat_dried"
+    ],
+    "spoilTicks": {
+      "meat_raw": 9600,
+      "meat_cooked": 16800,
+      "meat_dried": 48000
+    },
+    "dryTicks": 800,
+    "rackAgeRate": 0.12,
+    "rackSlots": 6,
+    "basketCapacity": 40,
+    "keepCarried": {
+      "stick": 2,
+      "flint": 1,
+      "spear": 1,
+      "knife": 1,
+      "axe": 1,
+      "bow": 1,
+      "meat_cooked": 1,
+      "meat_raw": 0,
+      "meat_dried": 1,
+      "fibre": 0,
+      "fat": 1,
+      "arrow": 12,
+      "feather": 2
+    },
+    "haulAtFraction": 0.98,
+    "fibreSpawnCount": 6,
+    "fibreRespawnEvery": 240,
+    "fatFromKill": {
+      "rabbit": 0,
+      "chicken": 0,
+      "fish": 0,
+      "deer": 1,
+      "boar": 1,
+      "wolf": 1,
+      "bear": 2
+    },
+    "logChanceOnChop": 0.6,
+    "maxTorches": 4,
+    "torchFuelTicks": 900,
+    "torchLightRadius": 3.4,
+    "torchRefuelBelow": 140,
+    "torchAvoidCost": 16,
+    "wallRingRadius": 3,
+    "fenceBlocks": [
+      "chicken",
+      "deer",
+      "rabbit"
+    ],
+    "wallBreakers": [
+      "wolf",
+      "boar",
+      "bear"
+    ],
+    "wallDamageChance": 0.01,
+    "wallHp": 3,
+    "wallDamagedAt": 1,
+    "torchTendCooldownTicks": 300,
+    "storageDesireWeight": 24
   }
 }
