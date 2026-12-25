@@ -3,6 +3,7 @@
 
 import { formatBelief, confidenceLabel, listLearnedBeliefs } from './memory.js';
 import { itemArtKey } from './render.js';
+import { createJournal } from './journal.js';
 
 const NEED_META = [
   { key: 'hunger',  label: 'Hunger',  icon: 'icon_need_hunger',  color: '#e65a5a' },
@@ -26,7 +27,9 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     genes: { ...tuning.genes.defaults },
     seed: 1000
   };
-  let activeTab = 'knowledge';
+  let activeTab = 'log';
+  let currentSim = null;
+  const journal = createJournal({ art, tuning, onClose() { syncBookButton(); } });
   let speed = 1;
   let canvasEl = null;
 
@@ -161,7 +164,10 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
 
           <div class="panel-col">
             <div class="tab-bar">
-              <button data-tab="knowledge">Knowledge</button>
+              <button class="book-btn" data-act="journal" title="Field Journal" aria-label="Open Field Journal">
+                <img class="px" id="book-btn-img" src="${art.getIconSrc('journal_btn_book')}" alt="" />
+                <span>Journal</span>
+              </button>
               <button data-tab="log">Log</button>
               <button data-tab="nudges">Nudges</button>
             </div>
@@ -169,6 +175,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
           </div>
         </div>
       </div>
+      <div id="journal-slot"></div>
       <div id="modal-slot"></div>
     `;
 
@@ -188,6 +195,15 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     root.querySelector('[data-act="new"]').addEventListener('click', () => {
       onRestart();
     });
+    const bookBtn = root.querySelector('[data-act="journal"]');
+    if (bookBtn) {
+      bookBtn.addEventListener('click', () => {
+        journal.setOpen(!journal.isOpen());
+        syncBookButton();
+        const jSlot = root.querySelector('#journal-slot');
+        if (jSlot && currentSim) journal.render(jSlot, currentSim);
+      });
+    }
     root.querySelectorAll('[data-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
         activeTab = btn.dataset.tab;
@@ -215,7 +231,33 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     });
   }
 
+  function syncBookButton() {
+    const img = root.querySelector('#book-btn-img');
+    const btn = root.querySelector('[data-act="journal"]');
+    const isOpen = journal.isOpen();
+    if (img) img.src = art.getIconSrc(isOpen ? 'journal_btn_book_pressed' : 'journal_btn_book');
+    if (btn) btn.classList.toggle('active', isOpen);
+  }
+
+  function openJournal(tab = null, entry = null) {
+    journal.setOpen(true, tab, entry);
+    syncBookButton();
+    const jSlot = root.querySelector('#journal-slot');
+    if (jSlot && currentSim) journal.render(jSlot, currentSim);
+  }
+
+  function closeJournal() {
+    journal.setOpen(false);
+    syncBookButton();
+    const jSlot = root.querySelector('#journal-slot');
+    if (jSlot) jSlot.innerHTML = '';
+  }
+
   function setActiveTab(tab) {
+    if (tab === 'knowledge' || tab === 'journal') {
+      openJournal();
+      return;
+    }
     activeTab = tab;
     syncTabs();
   }
@@ -229,6 +271,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
 
   function updateGame(sim, forceTab = false) {
     if (screen !== 'game') return;
+    currentSim = sim;
     const h = sim.human;
 
     // Topbar chips
@@ -239,10 +282,14 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     const tempC = Math.round(sim.ambientTempC);
     const chips = root.querySelector('#status-chips');
     if (chips) {
+      const campChip = sim.world.camp
+        ? `<span class="chip chip-camp"><img class="px camp-chip-ico" src="${art.getIconSrc('icon_camp')}" alt="" />Camp</span>`
+        : '';
       chips.innerHTML = `
         <span class="chip">Day ${sim.day} · ${clock}${sim.isNight ? ' 🌙' : ' ☀️'}</span>
         <span class="chip">${tuning.climates[sim.climateId].label}</span>
         <span class="chip">${wLabel} · ${tempC}°C</span>
+        ${campChip}
       `;
     }
 
@@ -289,7 +336,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       const itemsHtml = Object.entries(h.inventory)
         .filter(([, qty]) => qty > 0)
         .map(([k, qty]) => {
-          const src = art.getIconSrc(itemArtKey(k));
+          const src = art.getIconSrc(itemArtKey(k, qty));
           const lbl = tuning.items[k]?.label || k;
           return `<span class="inv-tag">${src ? `<img class="px" src="${src}" alt="" />` : ''}${lbl} ×${qty}</span>`;
         }).join('');
@@ -303,16 +350,21 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       `;
     }
 
-    // Active tab body
+    // Active tab body (Log / Nudges)
     const tabBody = root.querySelector('#tab-body');
     if (tabBody && (forceTab || sim.tick % 5 === 0 || !h.alive)) {
-      if (activeTab === 'knowledge') {
-        renderKnowledgeTab(tabBody, sim);
-      } else if (activeTab === 'log') {
+      if (activeTab === 'log') {
         renderLogTab(tabBody, sim);
       } else if (activeTab === 'nudges') {
         renderNudgesTab(tabBody, sim);
       }
+    }
+
+    // Journal overlay (refresh on forceTab or periodically when open)
+    if (journal.isOpen() && (forceTab || sim.tick % 20 === 0)) {
+      const jSlot = root.querySelector('#journal-slot');
+      if (jSlot) journal.render(jSlot, sim);
+      syncBookButton();
     }
 
     // Modals (Event or Death Summary)
@@ -376,11 +428,16 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     }
     el.innerHTML = `
       <div class="log-list">
-        ${sim.log.slice(0, 40).map(entry => `
+        ${sim.log.slice(0, 40).map(entry => {
+          const campIco = entry.kind === 'camp'
+            ? `<img class="px log-camp-ico" src="${art.getIconSrc('icon_camp')}" alt="" />`
+            : '';
+          return `
           <div class="log-item ${entry.kind}">
-            <span class="log-day">D${entry.day}</span>${escapeHtml(entry.text)}
+            <span class="log-day">D${entry.day}</span>${campIco}${escapeHtml(entry.text)}
           </div>
-        `).join('')}
+        `;
+        }).join('')}
       </div>
     `;
   }
@@ -484,6 +541,8 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     updateGame,
     setActiveTab,
     setSpeedDisplay,
+    openJournal,
+    closeJournal,
     getCanvas: () => canvasEl
   };
 }

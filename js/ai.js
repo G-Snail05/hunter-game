@@ -20,19 +20,23 @@ export function computeUrgencies(needs, isNight, tuning) {
 }
 
 export function bestHeldWeapon(inventory) {
+  if ((inventory.bow || 0) > 0 && (inventory.arrow || 0) > 0) return 'bow';
   if ((inventory.spear || 0) > 0) return 'spear';
+  if ((inventory.axe || 0) > 0) return 'axe';
   if ((inventory.knife || 0) > 0) return 'knife';
   return 'barehanded';
 }
 
-export function canSatisfyRecipe(recipe, inventory, nearFire) {
+export function canSatisfyRecipe(recipe, inventory, nearFire, hasCamp = false) {
+  if (!recipe) return false;
   if (recipe.requiresNearFire && !nearFire) return false;
-  if (recipe.requiresTool && (inventory[recipe.requiresTool] || 0) > 0) {
-    if (hasInputs(recipe.inputs, inventory)) return true;
+  if (recipe.requiresCamp && !hasCamp) return false;
+  if (recipe.requiresTool) {
+    if ((inventory[recipe.requiresTool] || 0) > 0 && hasInputs(recipe.inputs, inventory)) return true;
+    if (recipe.altInputs && hasInputs(recipe.altInputs, inventory)) return true;
+    return false;
   }
-  if (!recipe.requiresTool && hasInputs(recipe.inputs, inventory)) return true;
-  if (recipe.altInputs && hasInputs(recipe.altInputs, inventory)) return true;
-  return false;
+  return hasInputs(recipe.inputs, inventory);
 }
 
 function hasInputs(inputs, inventory) {
@@ -54,15 +58,21 @@ export function decideAction(inputs, mem, tuning, rng) {
   const {
     tick,
     isNight,
+    dayProgress = 0.5,
     climateId,
+    weather = 'clear',
     needs,
     stats,
     pos,
     inventory,
     wearingClothing,
+    wetness = 0,
+    camp = null,
+    campFireLit = false,
     nearestWaterShore,
     nearestFire,
     nearFire,
+    nearestTree = null,
     nearbyPlants,
     nearbyItems,
     nearbyAnimals
@@ -73,6 +83,9 @@ export function decideAction(inputs, mem, tuning, rng) {
   const intel = stats.intelligence;
   const curiosityScale = tuning.learning.curiosityBase * (0.85 + intel * 0.05);
   const weapon = bestHeldWeapon(inventory);
+  const campCfg = tuning.camp;
+  const isDusk = dayProgress >= (campCfg?.duskStartProgress ?? 0.70) || isNight;
+  const campDist = camp ? Math.hypot(pos.x - camp.x, pos.y - camp.y) : Infinity;
 
   const candidates = [];
 
@@ -124,7 +137,7 @@ export function decideAction(inputs, mem, tuning, rng) {
     });
   }
 
-  // 3. Warm up by lit fire
+  // 3. Warm up by lit fire (or shelter in tent during rain/snow/cold)
   if (nearestFire && needs.temp < 56) {
     const b = getBelief(mem, 'fire', 'warm', '-');
     const distPen = Math.max(0.55, 1 - nearestFire.dist * 0.03);
@@ -139,27 +152,80 @@ export function decideAction(inputs, mem, tuning, rng) {
       confidence: b ? b.confidence : 0.35,
       curiosity: b ? 0 : 0.1
     });
+  } else if (camp && camp.tent && (needs.temp < 50 || ((weather === 'rain' || weather === 'snow') && wetness > 0.2))) {
+    const dTent = Math.hypot(pos.x - camp.tent.x, pos.y - camp.tent.y);
+    const distPen = Math.max(0.6, 1 - dTent * 0.025);
+    pushCandidate({
+      type: 'warm',
+      targetPos: { x: camp.tent.x, y: camp.tent.y },
+      label: 'Shelter in tent',
+      beliefKey: beliefKey('camp', 'is', 'safe'),
+      needWeight: urgencies.temp * 1.15 + (wetness > 0.2 ? 0.32 : 0) + (climateId === 'cold' ? 0.12 : 0),
+      expectedValue: 0.82 * distPen,
+      confidence: 0.6,
+      curiosity: 0
+    });
   }
 
-  // 4. Sleep
+  // 3b. Return to home camp at dusk, when tired, when cold, or when wet
+  if (camp && campDist > (campCfg?.radius ?? 3.4) * 0.8) {
+    const campB = getBelief(mem, 'camp', 'is', 'safe');
+    const campSafeVal = campB ? Math.max(0.2, campB.avgOutcome) : 0.65;
+    const campConf = campB ? campB.confidence : 0.25;
+    const tiredPull = needs.sleep < (campCfg?.tiredSleepThreshold ?? 55) ? urgencies.sleep * 0.85 : 0;
+    const campHasWarmth = campFireLit || Boolean(camp.tent) || ((inventory.stick || 0) >= 1 && (inventory.flint || 0) >= 1);
+    const coldPull = (campHasWarmth && needs.temp < (campCfg?.coldTempThreshold ?? 44)) ? urgencies.temp * 0.95 : 0;
+    const duskPull = isDusk ? 0.32 + (camp.tent ? 0.12 : 0) : 0;
+    const wetPull = (camp.tent && (weather === 'rain' || weather === 'snow')) ? 0.28 : 0;
+    const climatePull = climateId === 'cold' && (isDusk || needs.temp < 48) ? (tuning.ai.coldCampPullBoost ?? 0.26) : 0;
+    const pull = duskPull + tiredPull + coldPull + wetPull + climatePull;
+    if (pull > 0.15) {
+      const target = camp.tent || camp.bed || { x: camp.x, y: camp.y };
+      pushCandidate({
+        type: 'return_camp',
+        targetPos: { x: target.x, y: target.y },
+        label: 'Head back to camp',
+        beliefKey: beliefKey('camp', 'is', 'safe'),
+        needWeight: clamp01(pull * (0.75 + campConf * 0.45)),
+        expectedValue: campSafeVal,
+        confidence: campConf,
+        curiosity: 0
+      });
+    }
+  }
+
+  // 4. Sleep (prefer tent > bed > camp > nearestFire > here)
   if (needs.sleep < 65 || (isNight && needs.sleep < 80)) {
+    const sleepSpot = (camp && camp.tent)
+      ? { x: camp.tent.x, y: camp.tent.y }
+      : (camp && camp.bed)
+        ? { x: camp.bed.x, y: camp.bed.y }
+        : camp
+          ? { x: camp.x, y: camp.y }
+          : nearestFire
+            ? { x: nearestFire.x, y: nearestFire.y }
+            : { x: pos.x, y: pos.y };
+    const restBonus = (camp?.tent ? 0.08 : 0) + (camp?.bed ? 0.08 : 0);
     pushCandidate({
       type: 'sleep',
-      targetPos: nearestFire ? { x: nearestFire.x, y: nearestFire.y } : { x: pos.x, y: pos.y },
-      label: 'Sleep',
+      targetPos: sleepSpot,
+      label: camp?.tent ? 'Sleep in tent' : (camp?.bed ? 'Sleep on bed' : 'Sleep'),
       beliefKey: 'instinct|sleep|-',
-      needWeight: urgencies.sleep * 1.05,
-      expectedValue: 0.85,
+      needWeight: urgencies.sleep * 1.05 + restBonus,
+      expectedValue: 0.85 + restBonus * 0.5,
       confidence: 0.8,
       curiosity: 0
     });
   }
 
-  // 5. Rest if stamina low
+  // 5. Rest if stamina low (prefer bed if close)
   if (needs.stamina < tuning.ai.staminaRestThreshold + 8) {
+    const restSpot = (camp && camp.bed && Math.hypot(pos.x - camp.bed.x, pos.y - camp.bed.y) < 4.5)
+      ? { x: camp.bed.x, y: camp.bed.y }
+      : { x: pos.x, y: pos.y };
     pushCandidate({
       type: 'rest',
-      targetPos: { x: pos.x, y: pos.y },
+      targetPos: restSpot,
       label: 'Catch breath',
       beliefKey: 'instinct|rest|-',
       needWeight: urgencies.stamina * 0.9,
@@ -176,7 +242,6 @@ export function decideAction(inputs, mem, tuning, rng) {
     const exp = b ? b.avgOutcome : (foodKind === 'meat_cooked' ? 0.85 : 0.55);
     const conf = b ? b.confidence : 0.2;
     const cur = b ? curiosityScale * (1 - conf) * 0.4 : curiosityScale * 0.8;
-    // Slight preference to hold raw meat if near fire and not starving, so cooking can happen
     const holdForCook = foodKind === 'meat_raw' && nearestFire && needs.hunger > 22 ? 0.72 : 1.0;
     pushCandidate({
       type: 'eat_item',
@@ -216,7 +281,6 @@ export function decideAction(inputs, mem, tuning, rng) {
     if (!p.available) continue;
     const b = getBelief(mem, p.kind, 'eat', '-');
     const conf = b ? b.confidence : 0;
-    // Unknown plants look tempting; bad berries become avoided once learned
     const exp = b ? b.avgOutcome : 0.42;
     const distPen = Math.max(0.55, 1 - p.dist * 0.035);
     const cur = b
@@ -240,53 +304,87 @@ export function decideAction(inputs, mem, tuning, rng) {
   for (const a of nearbyAnimals) {
     if (!a.alive) continue;
     const def = tuning.animals[a.kind];
-    const b = getBelief(mem, weapon, 'vs', a.kind);
+    // Use spear for fish even if holding bow
+    const useWeapon = (def.requiresSpear && (inventory.spear || 0) > 0) ? 'spear' : weapon;
+    const b = getBelief(mem, useWeapon, 'vs', a.kind);
     const conf = b ? b.confidence : 0;
-    // Instinct prior: kill to eat (moderate optimism on unknown prey, cautious on large animals)
-    const sizeCaution = def.hp > 50 ? 0.18 : 0.42;
+    const sizeCaution = def.hp > 50 ? 0.18 : (a.kind === 'chicken' ? 0.52 : 0.42);
     const exp = b ? b.avgOutcome : sizeCaution;
-    const distPen = Math.max(0.5, 1 - a.dist * 0.035);
+    const distPen = Math.max(0.5, 1 - a.dist * (useWeapon === 'bow' ? 0.02 : 0.035));
     const cur = b
       ? (b.avgOutcome < -0.25 ? 0 : curiosityScale * (1 - conf) * 0.55)
       : tuning.learning.curiosityUnknownBonus * 0.9 * (0.8 + intel * 0.04);
-    // Want hide in cold climate if not wearing clothing
-    const hideNeed = (!wearingClothing && def.hide > 0 && climateId === 'cold') ? 0.22 : 0;
-    // Don't hunt if critically injured
+    const hideNeed = (def.hide > 0 && ((!wearingClothing && climateId === 'cold') || (camp && !camp.tent && (inventory.hide || 0) < 2))) ? 0.22 : 0;
+    const featherNeed = (a.kind === 'chicken' && (inventory.feather || 0) < 2 && ((inventory.bow || 0) > 0 || hasDiscovery(mem, 'string'))) ? 0.22 : 0;
     const healthGate = needs.health < 30 ? 0.35 : 1.0;
     pushCandidate({
       type: 'hunt',
       targetId: a.id,
       animalKind: a.kind,
-      weapon,
+      weapon: useWeapon,
       targetPos: { x: a.x, y: a.y },
-      label: `Hunt ${def.label} (${weapon === 'barehanded' ? 'bare hands' : weapon})`,
-      beliefKey: beliefKey(weapon, 'vs', a.kind),
-      needWeight: (Math.max(0.18, urgencies.hunger * 1.15) + hideNeed) * healthGate,
+      label: `Hunt ${def.label} (${useWeapon === 'barehanded' ? 'bare hands' : useWeapon})`,
+      beliefKey: beliefKey(useWeapon, 'vs', a.kind),
+      needWeight: (Math.max(0.18, urgencies.hunger * 1.15) + hideNeed + featherNeed) * healthGate,
       expectedValue: exp * distPen,
       confidence: conf,
       curiosity: cur * healthGate
     });
   }
 
-  // 10. Craft or experiment with held items (spear, knife, fire, clothing)
-  for (const recipeId of ['fire', 'clothing', 'spear', 'knife']) {
+  // 10. Craft or experiment with held items
+  const craftOrder = ['fire', 'tent', 'bed', 'clothing', 'string', 'bow', 'arrows', 'axe', 'spear', 'knife'];
+  for (const recipeId of craftOrder) {
     const recipe = tuning.recipes[recipeId];
-    if (!canSatisfyRecipe(recipe, inventory, nearFire)) continue;
+    if (!recipe) continue;
+    if (!canSatisfyRecipe(recipe, inventory, nearFire, Boolean(camp))) continue;
     // Skip redundant items
     if (recipeId === 'spear' && (inventory.spear || 0) >= 1) continue;
     if (recipeId === 'knife' && (inventory.knife || 0) >= 1) continue;
+    if (recipeId === 'bow' && (inventory.bow || 0) >= 1) continue;
+    if (recipeId === 'axe' && (inventory.axe || 0) >= 1) continue;
+    if (recipeId === 'string' && (inventory.string || 0) >= 2) continue;
+    if (recipeId === 'arrows' && ((inventory.arrow || 0) >= 9 || ((inventory.flint || 0) <= 1 && !campFireLit && (climateId === 'cold' || needs.temp < 52)))) continue;
     if (recipeId === 'clothing' && wearingClothing) continue;
-    if (recipeId === 'fire' && nearestFire && nearestFire.dist < 5.5) continue;
+    if (recipeId === 'bed' && camp && camp.bed) continue;
+    if (recipeId === 'tent' && camp && camp.tent) continue;
+    const campDistNow = camp ? Math.hypot(pos.x - camp.x, pos.y - camp.y) : 999;
+    const freezingFar = needs.temp < 26 && campDistNow > 8;
+    if (recipeId === 'fire' && ((nearestFire && nearestFire.dist < 5.5) || (camp && campFireLit && !freezingFar))) continue;
 
     const known = hasDiscovery(mem, recipeId);
     const b = getBelief(mem, recipeId, 'craft', '-');
     const conf = b ? b.confidence : 0;
 
     let needW = 0.35;
+    let targetPos = { x: pos.x, y: pos.y };
+    let label = known ? `Craft ${recipe.label}` : `Experiment: ${recipe.label}?`;
+
     if (recipeId === 'fire') {
       needW = urgencies.temp * 1.3 + (climateId === 'cold' ? tuning.ai.coldFirePriorityBoost : (isNight ? 0.25 : 0.16));
+      if (camp && !campFireLit && !freezingFar) {
+        targetPos = { x: camp.x, y: camp.y };
+        label = known ? 'Relight camp fire' : 'Relight fire at camp?';
+        needW += 0.15;
+      }
+    } else if (recipeId === 'tent') {
+      needW = urgencies.temp * 1.25 + (climateId === 'cold' ? (tuning.ai.coldTentPriorityBoost ?? 0.58) : 0.34) + (weather === 'rain' || weather === 'snow' ? 0.24 : 0);
+      targetPos = { x: camp.x, y: camp.y };
+      label = known ? 'Build Tent at camp' : 'Experiment: Tent?';
+    } else if (recipeId === 'bed') {
+      needW = urgencies.sleep * 0.8 + (climateId === 'cold' ? (tuning.ai.coldBedPriorityBoost ?? 0.28) : 0.32);
+      targetPos = { x: camp.x, y: camp.y };
+      label = known ? 'Build Hide Bed at camp' : 'Experiment: Hide Bed?';
     } else if (recipeId === 'clothing') {
       needW = urgencies.temp * 1.2 + (climateId === 'cold' ? tuning.ai.coldClothingPriorityBoost : 0.18);
+    } else if (recipeId === 'string') {
+      needW = ((inventory.bow || 0) === 0 || (inventory.axe || 0) === 0) ? 0.40 : 0.18;
+    } else if (recipeId === 'bow') {
+      needW = Math.max(0.38, urgencies.hunger * 0.8 + 0.24);
+    } else if (recipeId === 'arrows') {
+      needW = ((inventory.bow || 0) > 0 && (inventory.arrow || 0) < 3) ? 0.55 : 0.36;
+    } else if (recipeId === 'axe') {
+      needW = 0.38 + ((inventory.stick || 0) < 2 ? 0.14 : 0);
     } else if (recipeId === 'spear') {
       needW = Math.max(0.32, urgencies.hunger * 0.9 + 0.22);
     } else if (recipeId === 'knife') {
@@ -302,8 +400,8 @@ export function decideAction(inputs, mem, tuning, rng) {
     pushCandidate({
       type: known ? 'craft' : 'experiment',
       recipeId,
-      targetPos: { x: pos.x, y: pos.y },
-      label: known ? `Craft ${recipe.label}` : `Experiment: ${recipe.label}?`,
+      targetPos,
+      label,
       beliefKey: beliefKey(recipeId, 'craft', '-'),
       needWeight: needW,
       expectedValue: exp,
@@ -312,20 +410,45 @@ export function decideAction(inputs, mem, tuning, rng) {
     });
   }
 
-  // 11. Gather ground materials (stone, stick, flint)
+  // 10b. Chop tree with stone axe for sticks & fuel
+  if ((inventory.axe || 0) > 0 && nearestTree && (inventory.stick || 0) < 4 && needs.stamina > 20) {
+    const b = getBelief(mem, 'axe', 'chop', 'tree');
+    const conf = b ? b.confidence : 0;
+    const stickNeed = (inventory.stick || 0) < 2 ? 0.44 : 0.26;
+    const coldFuel = (climateId === 'cold' || isNight) ? 0.16 : 0;
+    const distPen = Math.max(0.55, 1 - nearestTree.dist * 0.035);
+    pushCandidate({
+      type: 'chop',
+      treeTx: nearestTree.tx,
+      treeTy: nearestTree.ty,
+      targetPos: { x: nearestTree.x, y: nearestTree.y },
+      label: 'Chop tree (axe)',
+      beliefKey: beliefKey('axe', 'chop', 'tree'),
+      needWeight: stickNeed + coldFuel,
+      expectedValue: (b ? Math.max(0.5, b.avgOutcome) : 0.72) * distPen,
+      confidence: conf,
+      curiosity: b ? 0.03 : curiosityScale * 0.7
+    });
+  }
+
+  // 11. Gather ground materials (stone, stick, flint, recovered arrow, feather)
   const totalInv = Object.values(inventory).reduce((s, n) => s + n, 0);
-  if (totalInv < tuning.sim.maxInventory) {
+  {
     for (const it of nearbyItems) {
+      const isEssentialFireMat = (it.kind === 'stick' || it.kind === 'flint') && (inventory[it.kind] || 0) < 2;
+      if (totalInv >= tuning.sim.maxInventory && !isEssentialFireMat) continue;
       const held = inventory[it.kind] || 0;
-      if (held >= 3) continue;
+      const cap = it.kind === 'arrow' ? 12 : 3;
+      if (held >= cap) continue;
       let want = tuning.ai.gatherBonusWhenEmpty * (held === 0 ? 1.35 : 0.65);
-      // Cold climate pushes gathering flint & sticks for fire
+      if (it.kind === 'arrow' && (inventory.bow || 0) > 0) {
+        want += 0.35;
+      }
       if (climateId === 'cold' && (it.kind === 'flint' || it.kind === 'stick') && held < 2) {
         want += 0.35 + urgencies.temp * 0.50;
       } else if (isNight && (it.kind === 'flint' || it.kind === 'stick') && held < 1) {
         want += 0.22;
       }
-      // Want stone & stick if no spear yet
       if ((inventory.spear || 0) === 0 && (it.kind === 'stone' || it.kind === 'stick') && held === 0) {
         want += 0.16;
       }
@@ -357,7 +480,6 @@ export function decideAction(inputs, mem, tuning, rng) {
   });
 
   candidates.sort((a, b) => b.total - a.total);
-  // Goals abandoned because no safe route existed are on a short cooldown (set by sim.js).
   const cooldowns = inputs.goalCooldowns || null;
   const cooled = c => cooldowns && c.type !== 'flee' && cooldowns[goalKeyOf(c)] > inputs.tick;
   const chosen = candidates.find(c => !cooled(c)) || candidates.find(c => c.type === 'explore') || candidates[0];
@@ -372,6 +494,7 @@ export function decideAction(inputs, mem, tuning, rng) {
       weapon,
       wearingClothing,
       nearFire: Boolean(nearFire),
+      hasCamp: Boolean(camp),
       perceivedCounts: {
         plants: nearbyPlants.length,
         items: nearbyItems.length,

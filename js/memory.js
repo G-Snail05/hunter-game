@@ -1,5 +1,6 @@
 // Belief memory: stores (subject, relation, object) beliefs with Beta-style confidence,
-// running average outcomes, decay when unused (slowed by intelligence), and a discovery timeline.
+// running average outcomes, decay when unused (slowed by intelligence), discovery timeline,
+// sighting (seen) flags, berry tasting state, and journal helper logic.
 
 export function beliefKey(subject, relation, object = '-') {
   return `${subject}|${relation}|${object}`;
@@ -10,6 +11,14 @@ export function createMemory(tuning) {
     beliefs: {},        // key -> belief record
     discoveries: {},    // id -> { id, label, tick, day }
     discoveryOrder: [], // ordered list of discovery records
+    seen: {
+      animals: {},      // kind -> first tick seen
+      plants: {},       // kind -> first tick seen
+      items: {},        // kind -> first tick seen
+      places: {},       // placeKey -> first tick seen
+      weather: {}       // weatherKey -> first tick seen
+    },
+    tastedBerries: { good: false, bad: false },
     k: tuning.learning.confidenceK
   };
 
@@ -38,6 +47,135 @@ function seedInstinct(mem, subject, relation, object, avgOutcome, confidence, no
     instinct: true,
     note
   };
+}
+
+export function markSeen(mem, category, id, tick = 0) {
+  if (!mem || !mem.seen || !mem.seen[category]) return false;
+  let newly = false;
+  if (mem.seen[category][id] === undefined) {
+    mem.seen[category][id] = tick;
+    newly = true;
+  }
+  if (category === 'plants' && (id === 'berry_good' || id === 'berry_bad')) {
+    if (mem.seen.plants.berry_mystery === undefined) {
+      mem.seen.plants.berry_mystery = tick;
+    }
+  }
+  return newly;
+}
+
+export function hasSeen(mem, category, id) {
+  return Boolean(mem && mem.seen && mem.seen[category] && mem.seen[category][id] !== undefined);
+}
+
+export function markBerryTasted(mem, plantKind) {
+  if (!mem || !mem.tastedBerries) return;
+  if (plantKind === 'berry_good') mem.tastedBerries.good = true;
+  if (plantKind === 'berry_bad') mem.tastedBerries.bad = true;
+}
+
+// Berry split rule:
+// - Not sighted: single mystery unknown entry.
+// - Sighted, not tasted: single shared plant_berry_mystery ("Red berries?").
+// - After tasting: splits into sweet (berry_good) and, once tasted, bitter (berry_bad) with warning badge.
+export function getBerryJournalEntries(mem) {
+  const seenAny = hasSeen(mem, 'plants', 'berry_mystery') || hasSeen(mem, 'plants', 'berry_good') || hasSeen(mem, 'plants', 'berry_bad');
+  const tastedGood = Boolean(mem?.tastedBerries?.good);
+  const tastedBad = Boolean(mem?.tastedBerries?.bad);
+  if (!tastedGood && !tastedBad) {
+    if (!seenAny) {
+      return [{ id: 'berry_mystery', state: 'unknown', label: '???', artKey: 'plant_berry_mystery_unknown', warning: false }];
+    }
+    return [{ id: 'berry_mystery', state: 'mystery', label: 'Red berries?', artKey: 'plant_berry_mystery', warning: false }];
+  }
+  const out = [
+    {
+      id: 'berry_good',
+      state: tastedGood ? 'known' : 'seen',
+      label: tastedGood ? 'Sweet Berries' : 'Red berries?',
+      artKey: tastedGood ? 'plant_berry_good' : 'plant_berry_mystery',
+      warning: false
+    }
+  ];
+  if (tastedBad) {
+    out.push({
+      id: 'berry_bad',
+      state: 'known',
+      label: 'Bitter Berries',
+      artKey: 'plant_berry_bad',
+      warning: true
+    });
+  }
+  return out;
+}
+
+// Knowledge pips follow current confidence: <0.25 -> 1, <0.45 -> 2, <0.72 -> 3, <0.86 -> 4, else 5.
+export function confidenceToPips(confidence) {
+  if (!confidence || confidence <= 0) return 0;
+  if (confidence < 0.25) return 1;
+  if (confidence < 0.45) return 2;
+  if (confidence < 0.72) return 3;
+  if (confidence < 0.86) return 4;
+  return 5;
+}
+
+export function isBeliefFading(belief, tick, tuning) {
+  if (!belief || belief.instinct || belief.trials <= 0) return false;
+  const start = tuning?.learning?.decayStartTicks ?? 2200;
+  return (tick - belief.lastSeenTick) > start;
+}
+
+// Three recipe states for the journal:
+// - 'known': discovered
+// - 'locked': idea is reachable/known-of (an ingredient or parent is seen) but a prerequisite is missing
+// - 'unknown': not yet discovered or hinted
+export function getRecipeState(recipeId, mem, inventory = {}, world = null) {
+  if (hasDiscovery(mem, recipeId)) {
+    return { state: 'known', missingPrereq: null };
+  }
+  const hasKnife = hasDiscovery(mem, 'knife') || (inventory.knife || 0) > 0;
+  const hasFire = hasDiscovery(mem, 'fire') || Boolean(world && world.fires && world.fires.length > 0);
+  const hasString = hasDiscovery(mem, 'string') || (inventory.string || 0) > 0;
+  const hasCamp = Boolean(world && world.camp);
+  const hasBow = hasDiscovery(mem, 'bow') || (inventory.bow || 0) > 0;
+
+  if (recipeId === 'cooking') {
+    if ((hasSeen(mem, 'items', 'meat_raw') || (inventory.meat_raw || 0) > 0) && !hasFire) {
+      return { state: 'locked', missingPrereq: 'fire' };
+    }
+  } else if (recipeId === 'clothing') {
+    if ((hasSeen(mem, 'items', 'hide') || (inventory.hide || 0) > 0) && !hasKnife && (inventory.hide || 0) < 2) {
+      return { state: 'locked', missingPrereq: 'knife' };
+    }
+  } else if (recipeId === 'string') {
+    if ((hasSeen(mem, 'items', 'hide') || (inventory.hide || 0) > 0) && !hasKnife) {
+      return { state: 'locked', missingPrereq: 'knife' };
+    }
+  } else if (recipeId === 'bow') {
+    if ((hasSeen(mem, 'items', 'stick') || (inventory.stick || 0) > 0) && !hasString) {
+      return { state: 'locked', missingPrereq: 'string' };
+    }
+  } else if (recipeId === 'axe') {
+    if ((hasSeen(mem, 'items', 'stone') || hasSeen(mem, 'items', 'stick')) && !hasString) {
+      return { state: 'locked', missingPrereq: 'string' };
+    }
+  } else if (recipeId === 'arrows') {
+    if (hasBow && !hasSeen(mem, 'items', 'feather') && (inventory.feather || 0) <= 0) {
+      return { state: 'locked', missingPrereq: 'feather' };
+    }
+    if ((hasSeen(mem, 'items', 'feather') || (inventory.feather || 0) > 0) && !hasBow) {
+      return { state: 'locked', missingPrereq: 'bow' };
+    }
+  } else if (recipeId === 'bed') {
+    if ((hasSeen(mem, 'items', 'hide') || (inventory.hide || 0) > 0) && !hasCamp) {
+      return { state: 'locked', missingPrereq: 'camp' };
+    }
+  } else if (recipeId === 'tent') {
+    if ((hasSeen(mem, 'items', 'hide') || (inventory.hide || 0) > 0) && !hasCamp) {
+      return { state: 'locked', missingPrereq: 'camp' };
+    }
+  }
+  return { state: 'unknown', missingPrereq: null };
 }
 
 export function getBelief(mem, subject, relation, object = '-') {
@@ -140,8 +278,11 @@ export function outcomeLabel(b) {
     if (b.avgOutcome >= -0.1) return 'risky';
     return 'dangerous';
   }
-  if (b.relation === 'craft' || b.relation === 'cook') {
+  if (b.relation === 'craft' || b.relation === 'cook' || b.relation === 'chop') {
     return b.avgOutcome >= 0.2 ? 'works' : 'failed';
+  }
+  if (b.relation === 'is' && b.subject === 'camp') {
+    return b.avgOutcome >= 0.2 ? 'safe' : (b.avgOutcome >= -0.15 ? 'uncertain' : 'deadly');
   }
   return b.avgOutcome >= 0.2 ? 'helps' : 'bad';
 }
@@ -155,14 +296,25 @@ const PRETTY_NAMES = {
   barehanded: 'bare hands',
   spear: 'spear',
   knife: 'stone knife',
+  axe: 'stone axe',
+  bow: 'bow',
+  arrow: 'arrow',
+  arrows: 'arrows',
+  string: 'string',
+  feather: 'feather',
   fire: 'fire',
   clothing: 'hide clothing',
+  bed: 'hide bed',
+  tent: 'tent',
+  camp: 'camp',
+  tree: 'tree',
   rabbit: 'rabbit',
   deer: 'deer',
   boar: 'boar',
   wolf: 'wolf',
   bear: 'bear',
-  fish: 'fish'
+  fish: 'fish',
+  chicken: 'chicken'
 };
 
 export function prettyName(id) {
@@ -196,6 +348,12 @@ export function formatBelief(b) {
   if (b.relation === 'warm') {
     return `warming by ${sub}: ${verdict} (${seen})`;
   }
+  if (b.relation === 'chop') {
+    return `chopping ${obj} with ${sub}: ${verdict} (${seen})`;
+  }
+  if (b.relation === 'is') {
+    return `${sub} is ${obj}: ${verdict} (${seen})`;
+  }
   const phrase = obj ? `${sub} ${b.relation} ${obj}` : `${sub} ${b.relation}`;
   return `${phrase}: ${verdict} (${seen})`;
 }
@@ -203,7 +361,7 @@ export function formatBelief(b) {
 export function listLearnedBeliefs(mem) {
   return Object.values(mem.beliefs)
     .filter(b => !b.instinct && b.trials > 0)
-    .sort((a, b) => b.confidence - a.confidence || b.trials - a.trials);
+    .sort((a, b) => b.confidence - a.confidence || b.lastSeenTick - a.lastSeenTick);
 }
 
 function clamp(v, lo, hi) {

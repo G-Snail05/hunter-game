@@ -188,6 +188,14 @@ export function createArtLoader(basePath = './assets/pack') {
     listPlaceholderKeys() { return [...placeholderKeys].sort(); },
     listRealKeys() { return [...realKeys].sort(); },
     listMissingImages() { return [...missingImages].sort(); },
+    getUnknownKey(key) {
+      const m = manifestTop.journal_unknown_map || {};
+      return m[key] || (entries.has(`${key}_unknown`) ? `${key}_unknown` : null);
+    },
+    getDimmedKey(key) {
+      const m = manifestTop.journal_dimmed_map || {};
+      return m[key] || (entries.has(`${key}_dimmed`) ? `${key}_dimmed` : null);
+    },
     manifestInfo() { return { stage: manifestTop.stage, nightTint: manifestTop.night_tint || null, baseKeys: realKeys.size }; },
     basePath
   };

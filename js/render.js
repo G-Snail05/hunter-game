@@ -120,8 +120,59 @@ export function renderWorld(canvas, sim, art, timeSec) {
     }
   }
 
+  // Camp structures (unlit camp fire ring, camp marker, hide bed, tent)
+  const camp = world.camp;
+  const relightRad = T.camp?.relightRadius ?? 1.6;
+  const campLitFire = camp
+    ? world.fires.find(f => Math.hypot(f.x - camp.x, f.y - camp.y) <= relightRad)
+    : null;
+
+  if (camp && !campLitFire) {
+    drawList.push({
+      y: camp.y * step,
+      draw() {
+        const ring = art.getSprite('item_fire_ring');
+        if (ring) drawAnchored(ctx, ring, camp.x * step, camp.y * step + 4, scale);
+        const unlit = art.getSprite('item_fire_unlit');
+        if (unlit) drawAnchored(ctx, unlit, camp.x * step, camp.y * step + 4, scale);
+      }
+    });
+  }
+
+  if (camp && camp.markerPos) {
+    drawList.push({
+      y: camp.markerPos.y * step,
+      draw() {
+        const sp = art.getSprite('item_camp_marker');
+        if (sp) drawAnchored(ctx, sp, camp.markerPos.x * step, camp.markerPos.y * step + 4, scale);
+      }
+    });
+  }
+
+  if (camp && camp.bed) {
+    drawList.push({
+      y: camp.bed.y * step - 2,
+      draw() {
+        const sp = art.getSprite('item_bed_hide');
+        if (sp) drawAnchored(ctx, sp, camp.bed.x * step, camp.bed.y * step + 4, scale);
+      }
+    });
+  }
+
+  if (camp && camp.tent) {
+    drawList.push({
+      y: camp.tent.y * step,
+      draw() {
+        const key = sim.human.inTent ? 'item_tent_night' : 'item_tent';
+        const sp = art.getSprite(key) || art.getSprite('item_tent');
+        if (sp) drawAnchored(ctx, sp, camp.tent.x * step, camp.tent.y * step + 4, scale);
+      }
+    });
+  }
+
   // Fires
   for (const f of world.fires) {
+    const isCampF = Boolean(camp && campLitFire && f.id === campLitFire.id);
     drawList.push({
       y: f.y * step,
       draw() {
@@ -134,6 +185,10 @@ export function renderWorld(canvas, sim, art, timeSec) {
         ctx.arc(f.x * step, f.y * step - 6, T.sim.fireWarmthRadius * step * 0.7, 0, Math.PI * 2);
         ctx.fill();
 
+        if (isCampF) {
+          const ring = art.getSprite('item_fire_ring');
+          if (ring) drawAnchored(ctx, ring, f.x * step, f.y * step + 4, scale);
+        }
         const sp = art.getAnim('item_fire', timeSec);
         if (sp) drawAnchored(ctx, sp, f.x * step, f.y * step + 4, scale);
       }
@@ -151,25 +206,36 @@ export function renderWorld(canvas, sim, art, timeSec) {
     });
   }
 
-  // Human
-  drawList.push({
-    y: sim.human.y * step,
-    draw() {
-      const h = sim.human;
-      // Ground shadow
-      ctx.fillStyle = 'rgba(20, 14, 36, 0.32)';
-      ctx.beginPath();
-      ctx.ellipse(h.x * step, h.y * step + 3, 10, 4, 0, 0, Math.PI * 2);
-      ctx.fill();
+  // Human (hidden when sleeping inside the tent)
+  if (!sim.human.inTent) {
+    drawList.push({
+      y: sim.human.y * step,
+      draw() {
+        const h = sim.human;
+        // Ground shadow
+        ctx.fillStyle = 'rgba(20, 14, 36, 0.32)';
+        ctx.beginPath();
+        ctx.ellipse(h.x * step, h.y * step + 3, 10, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
 
-      const sp = resolveHumanSprite(art, h, timeSec);
-      if (sp) drawAnchored(ctx, sp, h.x * step, h.y * step + 4, scale);
-
-    }
-  });
+        const sp = resolveHumanSprite(art, h, timeSec);
+        if (sp) drawAnchored(ctx, sp, h.x * step, h.y * step + 4, scale);
+      }
+    });
+  }
 
   drawList.sort((a, b) => a.y - b.y);
   for (const item of drawList) item.draw();
+
+  // 3b. Arrows in flight (8-direction sprites)
+  if (world.projectiles && world.projectiles.length) {
+    const dirs = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
+    for (const p of world.projectiles) {
+      const idx = Math.round(Math.atan2(p.vy, p.vx) / (Math.PI / 4)) & 7;
+      const sp = art.getSprite(`fx_arrow_flight_${dirs[idx]}`) || art.getSprite('fx_arrow_flight_e');
+      if (sp) drawAnchored(ctx, sp, p.x * step, p.y * step - 8, scale);
+    }
+  }
 
   // 4. Floating belief/thought popups
   ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -192,6 +258,20 @@ export function renderWorld(canvas, sim, art, timeSec) {
   if (nightAlpha > 0.01) {
     ctx.fillStyle = hexToRgba(tint ? tint.color : '#101636', nightAlpha);
     ctx.fillRect(0, 0, cssW, cssH);
+
+    // Warm glow from occupied tent at night
+    if (camp && camp.tent && sim.human.inTent) {
+      const tx = camp.tent.x * step - camX;
+      const ty = camp.tent.y * step - camY - 10;
+      const tr = 2.2 * step;
+      const tg = ctx.createRadialGradient(tx, ty, 3, tx, ty, tr);
+      tg.addColorStop(0, 'rgba(255, 188, 84, 0.28)');
+      tg.addColorStop(1, 'rgba(255, 150, 40, 0)');
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Punch warm firelight glow through night tint
     for (const f of world.fires) {
@@ -246,6 +326,14 @@ function resolveHumanSpriteBase(art, h, timeSec) {
     return art.getAnim('human_sleep', timeSec);
   }
   const dir = h.facing === 'right' ? 'side' : h.facing; // side, left, down, up
+  if (h.pose === 'shoot') {
+    const sDir = h.facing === 'left' ? 'left' : 'side';
+    return art.getAnim(`human_shoot_${sDir}`, timeSec);
+  }
+  if (h.pose === 'chop') {
+    const cDir = h.facing === 'left' ? 'left' : 'side';
+    return art.getAnim(`human_chop_${cDir}`, timeSec);
+  }
   if (h.pose === 'hunt') {
     const huntDir = h.facing === 'left' ? 'left' : 'side';
     return art.getAnim(`human_hunt_${huntDir}`, timeSec);
@@ -266,7 +354,11 @@ function resolveAnimalSprite(art, a, timeSec) {
     return art.getSprite(`animal_${a.kind}_dead${left ? '_left' : ''}`) || art.getSprite(`animal_${a.kind}_dead`);
   }
   let action = 'idle';
-  if ((a.state === 'attack' || a.state === 'hunt') && (a.kind === 'boar' || a.kind === 'wolf' || a.kind === 'bear')) {
+  if (a.kind === 'chicken') {
+    if (a.state === 'flee') action = 'flap';
+    else if (a.state === 'peck') action = 'peck';
+    else if (a.state !== 'idle') action = 'walk';
+  } else if ((a.state === 'attack' || a.state === 'hunt') && (a.kind === 'boar' || a.kind === 'wolf' || a.kind === 'bear')) {
     action = 'attack';
   } else if (a.state !== 'idle') {
     action = 'walk';
@@ -275,9 +367,13 @@ function resolveAnimalSprite(art, a, timeSec) {
   return art.getAnim(animKey, timeSec) || art.getAnim(`animal_${a.kind}_idle`, timeSec);
 }
 
-export function itemArtKey(kind) {
+export function itemArtKey(kind, qty = 1) {
   if (kind === 'knife') return 'item_knife_stone';
   if (kind === 'clothing') return 'item_clothing_hide';
+  if (kind === 'axe') return 'item_axe_stone';
+  if (kind === 'arrow') return qty >= 2 ? 'item_arrows' : 'item_arrow';
+  if (kind === 'bed') return 'item_bed_hide';
+  if (kind === 'tent') return 'item_tent';
   return `item_${kind}`;
 }
 

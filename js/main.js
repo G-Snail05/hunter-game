@@ -84,8 +84,17 @@ if (params.get('autostart') === '1') {
   if (params.get('event') === '1' && sim.human.alive) {
     triggerRandomEvent(sim);
   }
+  if (params.get('hc') === '1') {
+    art.setHighContrast(true);
+  }
   if (params.get('tab')) {
     ui.setActiveTab(params.get('tab'));
+  }
+  if (params.get('journal') === '1') {
+    const jtab = params.get('jtab') || 'animals';
+    const jentryId = params.get('jentry');
+    const jentry = jentryId ? { tab: jtab, id: jentryId, title: jentryId[0].toUpperCase() + jentryId.slice(1) } : null;
+    ui.openJournal(jtab, jentry);
   }
   if (params.get('pause') === '1') {
     speed = 0;

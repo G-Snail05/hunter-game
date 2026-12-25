@@ -86,6 +86,8 @@ export function createWorld(tuning, climateId, rng) {
     items: [],
     animals: [],
     fires: [],
+    camp: null,
+    projectiles: [],
     nextId: 1
   };
 
@@ -321,4 +323,29 @@ export function findPathAStar(world, sx, sy, gx, gy, costAt = null, maxExpansion
   let c = end;
   while (c !== start) { path.push({ x: c % W, y: Math.floor(c / W) }); c = prev[c]; }
   return { path: path.reverse(), expansions };
+}
+
+// Find a walkable tile within [minR, maxR] of (cx, cy) avoiding existing camp positions.
+export function findCampSpot(world, cx, cy, minR = 1.1, maxR = 3.0, avoid = []) {
+  const candidates = [];
+  const x0 = Math.max(1, Math.floor(cx - maxR));
+  const x1 = Math.min(world.width - 2, Math.ceil(cx + maxR));
+  const y0 = Math.max(1, Math.floor(cy - maxR));
+  const y1 = Math.min(world.height - 2, Math.ceil(cy + maxR));
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (!isWalkable(world, x, y)) continue;
+      const px = x + 0.5, py = y + 0.5;
+      const d = dist(px, py, cx, cy);
+      if (d < minR || d > maxR) continue;
+      if (avoid.some(p => p && dist(px, py, p.x, p.y) < 1.15)) continue;
+      candidates.push({ x: px, y: py, d });
+    }
+  }
+  if (!candidates.length) {
+    const t = nearestWalkableTile(world, Math.floor(cx), Math.floor(cy));
+    return t ? { x: t.x + 0.5, y: t.y + 0.5 } : { x: cx, y: cy };
+  }
+  candidates.sort((a, b) => a.d - b.d);
+  return { x: candidates[0].x, y: candidates[0].y };
 }

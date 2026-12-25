@@ -6,7 +6,8 @@ import { loadTuning } from '../js/tuning.js';
 import { createRng } from '../js/rng.js';
 import {
   createMemory, recordObservation, recordDiscovery, hasDiscovery,
-  decayMemory, formatBelief, listLearnedBeliefs, getBelief
+  decayMemory, formatBelief, listLearnedBeliefs, getBelief,
+  markSeen, hasSeen, markBerryTasted, getBerryJournalEntries, confidenceToPips, getRecipeState
 } from '../js/memory.js';
 import { decideAction, computeUrgencies } from '../js/ai.js';
 import { LOOP_SEEDS, LOOP_ANIMALS, MAX_TICKS as LOOP_MAX_TICKS, MAX_FLIPS, runLoop, loopPassed } from './pathfinding-loop.mjs';
@@ -40,8 +41,8 @@ test('RNG is deterministic for identical seeds', () => {
 });
 
 // 2. Tuning completeness
-test('tuning.json contains all required sections and 6 animals', () => {
-  assert.deepEqual(Object.keys(tuning.animals).sort(), ['bear', 'boar', 'deer', 'fish', 'rabbit', 'wolf']);
+test('tuning.json contains all required sections and 7 animals', () => {
+  assert.deepEqual(Object.keys(tuning.animals).sort(), ['bear', 'boar', 'chicken', 'deer', 'fish', 'rabbit', 'wolf']);
   assert.ok(tuning.climates.temperate && tuning.climates.cold);
   assert.ok(tuning.recipes.spear && tuning.recipes.knife && tuning.recipes.fire && tuning.recipes.cooking && tuning.recipes.clothing);
   assert.ok(tuning.events.length >= 4);
@@ -182,7 +183,7 @@ function summarize(label, runs) {
   const avgBeliefs = runs.reduce((s, r) => s + r.beliefCount, 0) / runs.length;
   const withWeaponBelief = runs.filter(r => r.weaponBeliefCount > 0).length;
   const discStats = {};
-  for (const id of ['spear', 'knife', 'fire', 'cooking', 'clothing']) {
+  for (const id of ['spear', 'knife', 'fire', 'string', 'bow', 'arrows', 'axe', 'cooking', 'clothing', 'bed', 'tent']) {
     const hit = runs.filter(r => r.discoveries[id]);
     const avgTick = hit.length ? hit.reduce((s, r) => s + r.discoveries[id].tick, 0) / hit.length : null;
     discStats[id] = {
@@ -229,6 +230,244 @@ test('Pathfinding: human routes around an animal between it and its destination 
     }
   }
   assert.equal(failures.length, 0, 'loop not resolved within ' + LOOP_MAX_TICKS + ' ticks or flips > ' + MAX_FLIPS + ': ' + failures.join('; '));
+});
+
+
+// ---- Campsite, Items2, and Journal tests ----
+
+test('Camp is set at first fire and tent/bed build within camp radius', () => {
+  const sim = createSim({ seed: 2026, climate: 'temperate', tuning, enableEvents: false });
+  assert.equal(sim.world.camp, null);
+  sim.human.inventory.stick = 4;
+  sim.human.inventory.flint = 2;
+  sim.human.inventory.hide = 3;
+  // Trigger fire craft via direct action
+  sim.human.action = { type: 'craft', recipeId: 'fire', targetPos: { x: sim.human.x, y: sim.human.y }, label: 'Craft Fire' };
+  for (let i = 0; i < 40 && !sim.world.camp; i++) stepSim(sim);
+  assert.ok(sim.world.camp, 'first fire should establish home camp');
+  assert.ok(sim.world.camp.markerPos, 'camp should place a hide flag marker');
+  assert.ok(getBelief(sim.memory, 'camp', 'is', 'safe'), 'camp should create (camp, is, safe) belief');
+
+  // Build tent and bed at camp
+  sim.human.x = sim.world.camp.x;
+  sim.human.y = sim.world.camp.y;
+  sim.human.action = { type: 'craft', recipeId: 'tent', targetPos: { x: sim.world.camp.x, y: sim.world.camp.y }, label: 'Build Tent' };
+  for (let i = 0; i < 40 && !sim.world.camp.tent; i++) stepSim(sim);
+  assert.ok(sim.world.camp.tent, 'tent should be built at camp');
+  const dTent = Math.hypot(sim.world.camp.tent.x - sim.world.camp.x, sim.world.camp.tent.y - sim.world.camp.y);
+  assert.ok(dTent <= tuning.camp.radius + 0.5, 'tent must be within camp radius, got ' + dTent);
+
+  sim.human.action = { type: 'craft', recipeId: 'bed', targetPos: { x: sim.world.camp.x, y: sim.world.camp.y }, label: 'Build Bed' };
+  for (let i = 0; i < 40 && !sim.world.camp.bed; i++) stepSim(sim);
+  assert.ok(sim.world.camp.bed, 'bed should be built at camp');
+  const dBed = Math.hypot(sim.world.camp.bed.x - sim.world.camp.x, sim.world.camp.bed.y - sim.world.camp.y);
+  assert.ok(dBed <= tuning.camp.radius + 0.5, 'bed must be within camp radius, got ' + dBed);
+});
+
+test('Tent blocks rain wetness and adds warmth', () => {
+  const simOut = createSim({ seed: 2027, climate: 'cold', tuning, enableEvents: false });
+  const simIn = createSim({ seed: 2027, climate: 'cold', tuning, enableEvents: false });
+  simOut.weather = 'rain';
+  simIn.weather = 'rain';
+  simOut.human.needs.temp = 35;
+  simIn.human.needs.temp = 35;
+  simIn.world.camp = { x: simIn.human.x, y: simIn.human.y, setTick: 0, establishedDay: 1, markerPos: { x: simIn.human.x + 1, y: simIn.human.y }, tent: { x: simIn.human.x, y: simIn.human.y }, bed: null, nightsSurvived: 0 };
+  simIn.human.inTent = true;
+  simIn.human.action = { type: 'sleep', targetPos: { x: simIn.human.x, y: simIn.human.y }, label: 'Sleep in tent' };
+  simOut.human.action = { type: 'sleep', targetPos: { x: simOut.human.x, y: simOut.human.y }, label: 'Sleep' };
+  for (let i = 0; i < 40; i++) {
+    simOut.weather = 'rain';
+    simIn.weather = 'rain';
+    simIn.human.decisionTimer = 50;
+    simOut.human.decisionTimer = 50;
+    simIn.human.needs.sleep = 30;
+    simOut.human.needs.sleep = 30;
+    stepSim(simOut);
+    stepSim(simIn);
+  }
+  assert.ok(simIn.human.wetness < simOut.human.wetness, 'tent should block rain wetness');
+  assert.ok(simIn.human.needs.temp > simOut.human.needs.temp, 'tent should keep human warmer than exposed rain');
+});
+
+test('Bed speeds up sleep recovery and stacks with tent and fire', () => {
+  const makeRestSim = (withBed, withTent, withFire) => {
+    const sim = createSim({ seed: 2028, climate: 'temperate', tuning, enableEvents: false });
+    sim.human.needs.sleep = 20;
+    sim.human.needs.stamina = 20;
+    const x = sim.human.x, y = sim.human.y;
+    if (withBed || withTent) {
+      sim.world.camp = {
+        x, y, setTick: 0, establishedDay: 1, markerPos: { x: x + 1, y },
+        tent: withTent ? { x, y } : null,
+        bed: withBed ? { x, y } : null,
+        nightsSurvived: 0
+      };
+    }
+    if (withFire) {
+      sim.world.fires.push({ id: 999, x, y, lifeTicks: 1000, isCampFire: true });
+    }
+    sim.human.action = { type: 'sleep', targetPos: { x, y }, label: 'Sleep' };
+    for (let i = 0; i < 30; i++) stepSim(sim);
+    return sim.human.needs.sleep;
+  };
+  const bare = makeRestSim(false, false, false);
+  const bedOnly = makeRestSim(true, false, false);
+  const stacked = makeRestSim(true, true, true);
+  assert.ok(bedOnly > bare, 'bed should speed up sleep recovery (' + bedOnly + ' > ' + bare + ')');
+  assert.ok(stacked > bedOnly, 'bed + tent + fire should stack (' + stacked + ' > ' + bedOnly + ')');
+});
+
+test('All 11 crafting recipes work and knife is not consumed when making string', () => {
+  const sim = createSim({ seed: 2029, climate: 'temperate', tuning, enableEvents: false });
+  const h = sim.human;
+  h.inventory = { stick: 20, flint: 20, stone: 20, hide: 20, feather: 10, meat_raw: 4 };
+  h.stats.intelligence = 10;
+  const runCraft = (id) => {
+    const tp = (id === 'tent' || id === 'bed') && sim.world.camp ? { x: sim.world.camp.x, y: sim.world.camp.y } : { x: h.x, y: h.y };
+    if (sim.world.camp && (id === 'tent' || id === 'bed')) { h.x = sim.world.camp.x; h.y = sim.world.camp.y; }
+    for (let i = 0; i < 80; i++) {
+      if (sim.memory.discoveries[id]) break;
+      h.action = { type: 'craft', recipeId: id, targetPos: tp, label: 'Craft ' + id };
+      h.actionTimer = 0;
+      stepSim(sim);
+    }
+  };
+  runCraft('fire');
+  assert.ok(sim.world.fires.length >= 1 && sim.world.camp, 'fire recipe lights fire & sets camp');
+  runCraft('knife');
+  assert.ok((h.inventory.knife || 0) >= 1, 'knife crafted');
+  const knivesBefore = h.inventory.knife;
+  runCraft('string');
+  assert.ok((h.inventory.string || 0) >= 1, 'string crafted');
+  assert.equal(h.inventory.knife, knivesBefore, 'knife must not be consumed by string recipe');
+  runCraft('spear');
+  assert.ok((h.inventory.spear || 0) >= 1, 'spear crafted');
+  runCraft('bow');
+  assert.ok((h.inventory.bow || 0) >= 1, 'bow crafted');
+  runCraft('arrows');
+  assert.ok((h.inventory.arrow || 0) >= 3, 'arrows crafted (3 per batch)');
+  h.inventory.string = (h.inventory.string || 0) + 1;
+  runCraft('axe');
+  assert.ok((h.inventory.axe || 0) >= 1, 'stone axe crafted');
+  h.action = { type: 'cook', targetPos: { x: sim.world.fires[0].x, y: sim.world.fires[0].y }, label: 'Cook' };
+  h.x = sim.world.fires[0].x; h.y = sim.world.fires[0].y;
+  for (let i = 0; i < 45 && !(h.inventory.meat_cooked >= 1); i++) { h.decisionTimer = 50; stepSim(sim); }
+  assert.ok((h.inventory.meat_cooked || 0) >= 1, 'cooking produces cooked meat');
+  runCraft('clothing');
+  assert.ok(h.wearingClothing, 'clothing crafted & worn');
+  runCraft('bed');
+  assert.ok(sim.world.camp.bed, 'bed built at camp');
+  runCraft('tent');
+  assert.ok(sim.world.camp.tent, 'tent built at camp');
+});
+
+test('Chicken drops raw meat and 2 to 3 feathers on kill', () => {
+  const sim = createSim({ seed: 2030, climate: 'temperate', tuning, enableEvents: false });
+  const chicken = sim.world.animals.find(a => a.kind === 'chicken');
+  assert.ok(chicken, 'world should spawn chickens');
+  sim.human.inventory.spear = 1;
+  sim.human.x = chicken.x + 0.5;
+  sim.human.y = chicken.y;
+  const meatBefore = sim.human.inventory.meat_raw || 0;
+  const featBefore = sim.human.inventory.feather || 0;
+  chicken.hp = 1;
+  for (let i = 0; i < 80 && chicken.alive; i++) {
+    chicken.x = sim.human.x + 0.5;
+    chicken.y = sim.human.y;
+    sim.human.decisionTimer = 50;
+    sim.human.action = { type: 'hunt', targetId: chicken.id, targetPos: { x: chicken.x, y: chicken.y }, label: 'Hunt chicken' };
+    stepSim(sim);
+  }
+  assert.equal(chicken.alive, false, 'chicken should be killed');
+  assert.ok((sim.human.inventory.meat_raw || 0) > meatBefore, 'chicken should drop raw meat');
+  const gained = (sim.human.inventory.feather || 0) - featBefore;
+  assert.ok(gained >= 2 && gained <= 3, 'chicken should drop 2-3 feathers, got ' + gained);
+});
+
+test('Arrow recovery chance is higher on kill than on miss and drops ground arrows', () => {
+  const killChance = tuning.skills.archery.recoverChanceOnKill;
+  const missChance = tuning.skills.archery.recoverChanceOnMiss;
+  assert.ok(killChance > missChance, 'recoverOnKillChance (' + killChance + ') must exceed recoverOnMissChance (' + missChance + ')');
+  // Fire arrows in a controlled sim until at least one ground arrow is recovered
+  let recovered = 0;
+  for (let s = 0; s < 12; s++) {
+    const sim = createSim({ seed: 3000 + s, climate: 'temperate', tuning, enableEvents: false });
+    const prey = sim.world.animals.find(a => a.kind === 'rabbit' || a.kind === 'chicken');
+    sim.human.x = prey.x - 3;
+    sim.human.y = prey.y;
+    sim.human.inventory.bow = 1;
+    sim.human.inventory.arrow = 5;
+    prey.hp = 1;
+    const beforeGround = sim.world.items.filter(i => i.kind === 'arrow').length;
+    sim.human.action = { type: 'hunt', targetId: prey.id, targetPos: { x: prey.x, y: prey.y }, label: 'Shoot prey' };
+    for (let t = 0; t < 45; t++) {
+      sim.human.decisionTimer = 50;
+      stepSim(sim);
+    }
+    const afterGround = sim.world.items.filter(i => i.kind === 'arrow').length;
+    if (afterGround > beforeGround) recovered++;
+  }
+  assert.ok(recovered > 0, 'arrow recovery should drop ground arrow items');
+});
+
+test('Journal seen flag unlocks on first sighting within vision radius', () => {
+  const sim = createSim({ seed: 2031, climate: 'temperate', tuning, enableEvents: false });
+  const farBear = sim.world.animals.find(a => a.kind === 'bear');
+  // Move bear far outside vision radius and clear seen
+  sim.memory.seen.animals = {};
+  farBear.x = sim.human.x + 25;
+  farBear.y = sim.human.y + 25;
+  stepSim(sim);
+  assert.equal(hasSeen(sim.memory, 'animals', 'bear'), false, 'bear outside vision radius must not be seen');
+  farBear.x = sim.human.x + 2;
+  farBear.y = sim.human.y;
+  sim.human.decisionTimer = 0;
+  for (let i = 0; i < 6; i++) stepSim(sim);
+  assert.equal(hasSeen(sim.memory, 'animals', 'bear'), true, 'bear entering vision radius must set seen flag');
+});
+
+test('Journal berry split: mystery before tasting, splits with warning badge after tasting', () => {
+  const mem = createMemory(tuning);
+  markSeen(mem, 'plants', 'berry_good', 1);
+  const before = getBerryJournalEntries(mem);
+  assert.equal(before.length, 1, 'before tasting, berries share one mystery entry');
+  assert.equal(before[0].artKey, 'plant_berry_mystery');
+  assert.equal(before[0].warning, false);
+
+  markBerryTasted(mem, 'berry_bad', 10);
+  const after = getBerryJournalEntries(mem);
+  assert.equal(after.length, 2, 'after tasting, berries split into two entries');
+  const bad = after.find(e => e.id === 'berry_bad');
+  const good = after.find(e => e.id === 'berry_good');
+  assert.equal(bad.state, 'known');
+  assert.equal(bad.warning, true, 'tasted bad berry must show warning badge');
+  assert.equal(good.state, 'seen');
+});
+
+test('Journal recipe states: unknown, locked (missing prerequisite), and known', () => {
+  const mem = createMemory(tuning);
+  assert.equal(getRecipeState('tent', mem, {}, { camp: null }).state, 'unknown', 'unseen recipe starts unknown');
+  markSeen(mem, 'items', 'hide', 1);
+  markSeen(mem, 'items', 'stick', 1);
+  const lockedTent = getRecipeState('tent', mem, {}, { camp: null });
+  assert.equal(lockedTent.state, 'locked', 'tent with seen materials but no camp should be locked');
+  assert.equal(lockedTent.missingPrereq, 'camp');
+
+  mem.discoveries.tent = { day: 2, tick: 500, label: 'Hide Tent' };
+  assert.equal(getRecipeState('tent', mem, {}, { camp: { x: 1, y: 1 } }).state, 'known', 'discovered recipe is known');
+});
+
+test('Journal knowledge pip mapping follows approved confidence thresholds', () => {
+  assert.equal(confidenceToPips(0.05), 1);
+  assert.equal(confidenceToPips(0.24), 1);
+  assert.equal(confidenceToPips(0.25), 2);
+  assert.equal(confidenceToPips(0.44), 2);
+  assert.equal(confidenceToPips(0.45), 3);
+  assert.equal(confidenceToPips(0.71), 3);
+  assert.equal(confidenceToPips(0.72), 4);
+  assert.equal(confidenceToPips(0.85), 4);
+  assert.equal(confidenceToPips(0.86), 5);
+  assert.equal(confidenceToPips(0.99), 5);
 });
 
 console.log('\n=== BALANCE REPORT (' + RUNS_PER_CLIMATE + ' seeded runs per climate, max 12d) ===');

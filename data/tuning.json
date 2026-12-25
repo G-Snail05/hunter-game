@@ -9,7 +9,7 @@
     "tileSize": 16,
     "traceHistoryLimit": 60,
     "logHistoryLimit": 80,
-    "maxInventory": 12,
+    "maxInventory": 18,
     "fireDurationTicks": 1800,
     "fireWarmthRadius": 3.5,
     "fireWarmthBonus": 22,
@@ -139,7 +139,12 @@
       "warmthRecoverAtFirePerSec": 3.6,
       "coldThreshold": 34,
       "freezeThreshold": 14,
-      "hotThreshold": 82
+      "hotThreshold": 82,
+      "wetnessGainPerSec": 0.035,
+      "wetnessDryPerSec": 0.22,
+      "wetnessDryAtFirePerSec": 0.45,
+      "wetnessChillPerSec": 0.12,
+      "wetnessStaminaMult": 0.15
     },
     "damagePerSec": {
       "starving": 0.75,
@@ -261,6 +266,26 @@
       "requiresSpear": true,
       "spawnCount": 4,
       "respawnTicks": 800
+    },
+    "chicken": {
+      "id": "chicken",
+      "label": "Chicken",
+      "hp": 8,
+      "attack": 0,
+      "speed": 1.15,
+      "food": 18,
+      "hide": 0,
+      "meatCount": 1,
+      "featherMin": 2,
+      "featherMax": 3,
+      "behavior": "prey",
+      "fleeDist": 2.4,
+      "fleeStepDist": 1.8,
+      "aggroDist": 0,
+      "inWater": false,
+      "requiresSpear": false,
+      "spawnCount": 4,
+      "respawnTicks": 850
     }
   },
   "plants": {
@@ -356,6 +381,33 @@
     "clothing": {
       "id": "clothing",
       "label": "Hide Clothing"
+    },
+    "string": {
+      "id": "string",
+      "label": "String"
+    },
+    "feather": {
+      "id": "feather",
+      "label": "Feather"
+    },
+    "bow": {
+      "id": "bow",
+      "label": "Bow",
+      "weaponDamageBonus": 15,
+      "hitBonus": 0.18,
+      "range": 5.5,
+      "minRange": 1.5
+    },
+    "arrow": {
+      "id": "arrow",
+      "label": "Arrow"
+    },
+    "axe": {
+      "id": "axe",
+      "label": "Stone Axe",
+      "weaponDamageBonus": 11,
+      "hitBonus": 0.18,
+      "range": 1.4
     }
   },
   "recipes": {
@@ -416,6 +468,79 @@
       "output": "clothing",
       "baseDiscoverChance": 0.55,
       "category": "warmth"
+    },
+    "string": {
+      "id": "string",
+      "label": "String",
+      "inputs": {
+        "hide": 1
+      },
+      "requiresTool": "knife",
+      "output": "string",
+      "outputCount": 1,
+      "baseDiscoverChance": 0.56,
+      "category": "tool"
+    },
+    "bow": {
+      "id": "bow",
+      "label": "Bow",
+      "inputs": {
+        "stick": 1,
+        "string": 1
+      },
+      "output": "bow",
+      "outputCount": 1,
+      "baseDiscoverChance": 0.5,
+      "category": "hunt"
+    },
+    "arrows": {
+      "id": "arrows",
+      "label": "Arrows",
+      "inputs": {
+        "stick": 1,
+        "flint": 1,
+        "feather": 1
+      },
+      "output": "arrow",
+      "outputCount": 3,
+      "baseDiscoverChance": 0.54,
+      "category": "hunt"
+    },
+    "axe": {
+      "id": "axe",
+      "label": "Stone Axe",
+      "inputs": {
+        "stone": 1,
+        "stick": 1,
+        "string": 1
+      },
+      "output": "axe",
+      "outputCount": 1,
+      "baseDiscoverChance": 0.52,
+      "category": "tool"
+    },
+    "bed": {
+      "id": "bed",
+      "label": "Hide Bed",
+      "inputs": {
+        "hide": 1
+      },
+      "requiresCamp": true,
+      "output": "bed_placeable",
+      "baseDiscoverChance": 0.58,
+      "category": "rest"
+    },
+    "tent": {
+      "id": "tent",
+      "label": "Tent",
+      "inputs": {
+        "stick": 2,
+        "hide": 2
+      },
+      "requiresCamp": true,
+      "output": "tent_placeable",
+      "baseDiscoverChance": 0.55,
+      "category": "warmth"
     }
   },
   "learning": {
@@ -458,22 +583,26 @@
         "fish": 0,
         "boar": 0.55,
         "wolf": 0.85,
-        "bear": 1
+        "bear": 1,
+        "chicken": 0.02
       },
       "beliefDangerWeight": 1,
-      "startClearRadiusTiles": 1.0,
-      "goalClearRadiusTiles": 1.0,
+      "startClearRadiusTiles": 1,
+      "goalClearRadiusTiles": 1,
       "noRouteCooldownTicks": 220
     },
     "fleeHysteresis": {
       "_comment": "Flee starts inside triggerRadiusFactor*dangerFleeRadius and only ends beyond endRadiusFactor*dangerFleeRadius, after minFleeTicks. A flee that can no longer get farther away is released once the threat is outside the trigger distance.",
-      "triggerRadiusFactor": 1.0,
+      "triggerRadiusFactor": 1,
       "endRadiusFactor": 1.2,
       "minFleeTicks": 6,
       "goalResumeTicks": 140,
       "goalCommitTicks": 150,
       "afterFleeCommitTicks": 60
-    }
+    },
+    "coldTentPriorityBoost": 0.58,
+    "coldBedPriorityBoost": 0.28,
+    "coldCampPullBoost": 0.26
   },
   "nudges": {
     "weather_clear": {
@@ -724,5 +853,51 @@
         }
       ]
     }
-  ]
+  ],
+  "camp": {
+    "radius": 3.4,
+    "duskStartProgress": 0.7,
+    "tiredSleepThreshold": 55,
+    "coldTempThreshold": 44,
+    "relightRadius": 1.6,
+    "abandonOutcomeThreshold": -0.15,
+    "abandonMinConfidence": 0.35,
+    "nightSafeOutcome": 0.85,
+    "campAttackOutcome": -0.65,
+    "fireRestBonusMult": 1.15,
+    "tent": {
+      "shelterRadius": 1.6,
+      "warmthRecoverPerSec": 1.8,
+      "warmthTargetTemp": 55,
+      "coldLossMult": 0.35,
+      "sleepRecoverMult": 1.2
+    },
+    "bed": {
+      "useRadius": 1.6,
+      "sleepRecoverMult": 1.55,
+      "staminaRecoverMult": 1.5
+    },
+    "tentWarmthBonus": 12,
+    "tentSleepBonus": 0.4
+  },
+  "skills": {
+    "archery": {
+      "maxLevel": 3,
+      "usesPerLevel": 3,
+      "hitBonusPerLevel": 0.08,
+      "damageBonusPerLevel": 3,
+      "recoverChanceOnKill": 0.72,
+      "recoverChanceOnMiss": 0.35,
+      "arrowSpeedTilesPerSec": 12
+    },
+    "woodcutting": {
+      "maxLevel": 3,
+      "usesPerLevel": 3,
+      "baseSticks": 2,
+      "bonusStickChancePerLevel": 0.28,
+      "campFireFuelTicks": 600,
+      "staminaCost": 7,
+      "chopCooldownTicks": 10
+    }
+  }
 }

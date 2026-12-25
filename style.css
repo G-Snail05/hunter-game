@@ -581,3 +581,439 @@ details.instincts-box ul {
   font-size: 13px;
 }
 .timeline-list li { margin-bottom: 4px; }
+
+
+/* ---- Camp HUD & Log indicators ---- */
+.chip-camp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-color: rgba(235, 179, 77, 0.55);
+  color: #f6d591;
+}
+.camp-chip-ico, .log-camp-ico {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+.log-camp-ico { margin-right: 4px; }
+.log-item.camp { border-left: 3px solid #e6a84c; padding-left: 6px; }
+
+/* ---- Journal Book Button (replaces Knowledge tab) ---- */
+.book-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 10px;
+}
+.book-btn img {
+  width: 24px;
+  height: 24px;
+}
+
+/* ---- Book-style Portrait Journal Overlay (390px-ready) ---- */
+.journal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(12, 9, 14, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+}
+
+.journal-stage {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 96vh;
+}
+
+.journal-book {
+  position: relative;
+  width: 336px;
+  height: 560px;
+  max-width: calc(100vw - 48px);
+  max-height: 92vh;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+  color: #2a1a12;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.journal-hc .journal-book {
+  color: #120804;
+}
+
+.journal-page {
+  position: absolute;
+  left: 11.9%;
+  top: 4.6%;
+  width: 79.2%;
+  height: 90%;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.j-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 30px;
+}
+
+.j-header-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.j-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.15;
+  color: #2a1a12;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.j-hdr-ico {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.j-icon-btn {
+  background: transparent;
+  border: none;
+  padding: 2px;
+  min-width: 30px;
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.j-btn-img { width: 22px; height: 22px; }
+
+.j-divider {
+  width: 100%;
+  height: 6px;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  margin: 4px 0 6px;
+  flex-shrink: 0;
+}
+
+.j-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(74, 48, 32, 0.45) transparent;
+}
+
+/* Right-hand 8 tabs */
+.journal-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: -4px;
+  margin-top: 24px;
+  z-index: 2;
+}
+
+.j-tab {
+  width: 34px;
+  height: 52px;
+  border: none;
+  padding: 0 2px 0 4px;
+  background-color: transparent;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.j-tab.active {
+  transform: translateX(2px);
+}
+.j-tab-ico {
+  width: 18px;
+  height: 18px;
+}
+
+/* Cards grid (Animals, Plants) */
+.j-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.j-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: rgba(120, 82, 46, 0.10);
+  border: 1px solid rgba(74, 48, 32, 0.28);
+  border-radius: 5px;
+  padding: 6px 4px;
+  color: #2a1a12;
+  font-family: inherit;
+  cursor: pointer;
+}
+.j-card.static { cursor: default; }
+.j-card:not(.static):hover { background: rgba(120, 82, 46, 0.20); }
+.j-card.is-unknown { opacity: 0.85; }
+
+.j-portrait {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.j-portrait.lg { width: 68px; height: 68px; flex-shrink: 0; margin-bottom: 0; }
+.j-portrait-img { width: 38px; height: 38px; object-fit: contain; }
+.j-portrait.lg .j-portrait-img { width: 48px; height: 48px; }
+.j-badge-corner {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 18px;
+  height: 18px;
+}
+
+.j-card-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.j-card-sub {
+  font-size: 10.5px;
+  color: #5c3d28;
+  line-height: 1.2;
+  margin-top: 2px;
+}
+
+/* Animal detail + belief bars */
+.j-detail-hero {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.j-detail-name { font-size: 16px; font-weight: 700; }
+.j-detail-sub { font-size: 11.5px; color: #5c3d28; margin-top: 2px; }
+
+.j-stat-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.j-stat-row {
+  display: grid;
+  grid-template-columns: 18px 46px 1fr auto;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+.j-row-ico { width: 16px; height: 16px; }
+.j-row-lbl { font-weight: 700; color: #3d2417; }
+.j-bar-track, .j-bar-unk {
+  height: 14px;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+  position: relative;
+  overflow: hidden;
+}
+.j-bar-fill {
+  height: 100%;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+}
+.j-bar-fill.is-fading { opacity: 0.55; }
+.j-row-note { font-size: 10px; color: #5c3d28; white-space: nowrap; }
+
+/* Crafting recipes */
+.j-recipe-list { display: flex; flex-direction: column; gap: 6px; }
+.j-recipe {
+  background: rgba(120, 82, 46, 0.10);
+  border: 1px solid rgba(74, 48, 32, 0.25);
+  border-radius: 5px;
+  padding: 5px 6px;
+}
+.j-recipe.is-locked {
+  background: rgba(74, 48, 32, 0.14);
+  border-style: dashed;
+}
+.j-recipe-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 4px;
+  gap: 4px;
+}
+.j-recipe-name { font-size: 12px; font-weight: 700; }
+.j-recipe-tag { font-size: 10px; color: #7a2a24; font-weight: 600; }
+.j-recipe.is-known .j-recipe-tag { color: #4a3020; font-weight: 400; }
+.j-recipe-flow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.j-slot {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.j-slot-img { width: 20px; height: 20px; object-fit: contain; }
+.j-padlock {
+  position: absolute;
+  inset: 5px;
+  width: 20px;
+  height: 20px;
+}
+.j-qty {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff6e0;
+  background: rgba(42, 26, 18, 0.85);
+  padding: 0 2px;
+  border-radius: 2px;
+  line-height: 1.1;
+}
+.j-op { width: 12px; height: 12px; }
+.j-recipe-hint { font-size: 11px; color: #6e4e38; margin-left: 4px; font-style: italic; }
+
+/* Stats, Skills, Places, Weather, Discoveries */
+.j-section { margin-bottom: 8px; }
+.j-subhead {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #6b442a;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.j-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+}
+.j-stat-kv {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  border-bottom: 1px dotted rgba(74, 48, 32, 0.25);
+  padding: 2px 0;
+}
+.j-camp-line { font-size: 12px; display: flex; align-items: center; gap: 5px; }
+.j-camp-sub { font-size: 11px; color: #5c3d28; margin-top: 2px; }
+.j-inline-ico { width: 15px; height: 15px; }
+.j-inv-wrap { display: flex; flex-wrap: wrap; gap: 4px; }
+.j-inv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  background: rgba(120, 82, 46, 0.14);
+  border: 1px solid rgba(74, 48, 32, 0.25);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+
+.j-list { display: flex; flex-direction: column; gap: 5px; }
+.j-skill-row, .j-place-row, .j-disc-row, .j-belief-row {
+  background: rgba(120, 82, 46, 0.09);
+  border: 1px solid rgba(74, 48, 32, 0.22);
+  border-radius: 5px;
+  padding: 5px 6px;
+}
+.j-skill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.j-skill-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.j-skill-ico { width: 22px; height: 22px; flex-shrink: 0; }
+.j-skill-name { font-size: 12px; font-weight: 700; line-height: 1.15; }
+.j-skill-sub { font-size: 10px; color: #5c3d28; }
+.j-rank-pips { display: inline-flex; gap: 2px; flex-shrink: 0; }
+.j-rank-pip { width: 14px; height: 14px; }
+
+.j-place-row { display: flex; align-items: center; gap: 8px; }
+.j-place-ico { width: 24px; height: 24px; flex-shrink: 0; }
+.j-place-name { font-size: 12px; font-weight: 700; }
+.j-place-desc { font-size: 10.5px; color: #5c3d28; line-height: 1.25; }
+.j-now-tag {
+  font-size: 9.5px;
+  background: #9a2230;
+  color: #fff6e5;
+  padding: 1px 4px;
+  border-radius: 3px;
+  margin-left: 4px;
+}
+
+.j-disc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+.j-disc-name { font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+.j-disc-day { font-size: 10.5px; color: #5c3d28; }
+.j-new-badge { width: 20px; height: 12px; }
+.j-belief-text { font-size: 11.5px; line-height: 1.25; margin-bottom: 3px; }
+.j-belief-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.j-belief-lbl { font-size: 10px; color: #5c3d28; }
+.j-pips { display: inline-flex; align-items: center; gap: 2px; }
+.j-pip { width: 11px; height: 11px; }
+.j-muted { font-size: 11px; color: #6e4e38; font-style: italic; }
+
+@media (max-width: 420px) {
+  .journal-backdrop { padding: 4px; }
+  .journal-book { width: 326px; height: 544px; }
+  .j-tab { width: 32px; height: 50px; }
+}
+
+.j-tab { width: 42px; height: 52px; padding: 0; }
+.j-tab-full { width: 100%; height: 100%; object-fit: contain; display: block; }
+@media (max-width: 420px) {
+  .j-tab { width: 38px; height: 50px; }
+}
+
+.j-tab, .j-tab:hover, .j-tab.active, .j-tab:focus {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none;
+}
