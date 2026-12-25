@@ -36,10 +36,10 @@ const ANIMAL_META = [
 
 const SKILL_META = [
   { id: 'spear_hunting', label: 'Spear Hunting', art: 'item_spear' },
-  { id: 'knapping',    label: 'Knapping',      art: 'item_knife_stone' },
-  { id: 'firemaking',  label: 'Firemaking',    art: 'item_fire_f0' },
-  { id: 'cooking',     label: 'Cooking',       art: 'item_meat_cooked' },
-  { id: 'sewing',      label: 'Sewing',        art: 'item_clothing_hide' },
+  { id: 'knapping',    label: 'Knapping',      art: 'item_knife_stone', crafts: 'Knife, spear, arrows, axe, bow' },
+  { id: 'firemaking',  label: 'Firemaking',    art: 'item_fire_f0', crafts: 'Fire' },
+  { id: 'cooking',     label: 'Cooking',       art: 'item_meat_cooked', crafts: 'Cooking meat' },
+  { id: 'sewing',      label: 'Sewing',        art: 'item_clothing_hide', crafts: 'String, clothing, tent, bed' },
   { id: 'archery',     label: 'Archery',       art: 'item_bow' },
   { id: 'woodcutting', label: 'Woodcutting',   art: 'item_axe_stone' },
 ];
@@ -479,7 +479,7 @@ export function createJournal({ art, tuning, onClose }) {
         + '<div class="j-skill-left">'
         +   imgTag(art, artKey, 'j-skill-ico', s.label)
         +   '<div><div class="j-skill-name">' + esc(s.label) + '</div>'
-        +   '<div class="j-skill-sub">' + (sk.uses > 0 ? (sk.uses + ' successful ' + (sk.uses === 1 ? 'use' : 'uses')) : 'Unpracticed') + '</div></div>'
+        +   '<div class="j-skill-sub">' + (sk.uses > 0 ? ((Number.isInteger(sk.uses) ? sk.uses : sk.uses.toFixed(1)) + ' ' + (sk.uses === 1 ? 'use' : 'uses')) : 'Unpracticed') + (s.crafts ? ' · ' + esc(s.crafts) : '') + '</div></div>'
         + '</div>'
         + renderRankPips(art, sk.level, fading)
         + '</div>';

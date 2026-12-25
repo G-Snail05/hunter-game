@@ -338,6 +338,9 @@ export function decideAction(inputs, mem, tuning, rng) {
     const recipe = tuning.recipes[recipeId];
     if (!recipe) continue;
     if (!canSatisfyRecipe(recipe, inventory, nearFire, Boolean(camp))) continue;
+    const minIntel = tuning.crafting?.minIntel?.[recipeId];
+    if (minIntel !== undefined && intel < minIntel) continue;
+    if (inputs.blockedCrafts && inputs.blockedCrafts.includes(recipeId)) continue;
     // Skip redundant items
     if (recipeId === 'spear' && (inventory.spear || 0) >= 1) continue;
     if (recipeId === 'knife' && (inventory.knife || 0) >= 1) continue;
@@ -397,16 +400,26 @@ export function decideAction(inputs, mem, tuning, rng) {
       ? 0.04
       : Math.min(0.95, (curiosityScale * 1.15 + intel * 0.025) * climateExpMult);
 
+    // Prefer crafting at camp, or beside a fire, when one is reasonably close.
+    let craftSpot = null;
+    if (!recipe.requiresCamp && recipe.output !== 'fire_tile') {
+      if (camp && Math.hypot(pos.x - camp.x, pos.y - camp.y) < 10) craftSpot = { x: camp.x, y: camp.y };
+      else if (nearestFire && nearestFire.dist < 8) craftSpot = { x: nearestFire.x, y: nearestFire.y };
+    }
+    if (craftSpot) targetPos = craftSpot;
+
+    const intelAttempt = 1 + (intel - 5) * (tuning.crafting?.intelAttemptSlope ?? 0.07);
     pushCandidate({
       type: known ? 'craft' : 'experiment',
       recipeId,
       targetPos,
+      craftSpot,
       label,
       beliefKey: beliefKey(recipeId, 'craft', '-'),
       needWeight: needW,
       expectedValue: exp,
       confidence: conf,
-      curiosity: cur
+      curiosity: Math.max(0.02, cur * Math.max(0.35, intelAttempt))
     });
   }
 

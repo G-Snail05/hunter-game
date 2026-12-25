@@ -11,7 +11,7 @@ import {
 } from '../js/memory.js';
 import { decideAction, computeUrgencies } from '../js/ai.js';
 import { LOOP_SEEDS, LOOP_ANIMALS, MAX_TICKS as LOOP_MAX_TICKS, MAX_FLIPS, runLoop, loopPassed } from './pathfinding-loop.mjs';
-import { createSim, stepSim, applyNudge, resolveEventChoice, triggerRandomEvent } from '../js/sim.js';
+import { createSim, stepSim, applyNudge, resolveEventChoice, triggerRandomEvent, craftDurationTicks, craftSuccessChance, recipeIntelBlocked, craftSafeguardBlocks, gatherPerceptions } from '../js/sim.js';
 import * as journalModule from '../js/journal.js';
 
 const tuning = await loadTuning();
@@ -239,12 +239,15 @@ test('Pathfinding: human routes around an animal between it and its destination 
 test('Camp is set at first fire and tent/bed build within camp radius', () => {
   const sim = createSim({ seed: 2026, climate: 'temperate', tuning, enableEvents: false });
   assert.equal(sim.world.camp, null);
-  sim.human.inventory.stick = 4;
-  sim.human.inventory.flint = 2;
-  sim.human.inventory.hide = 3;
+  sim.human.inventory.stick = 8;
+  sim.human.inventory.flint = 4;
+  sim.human.inventory.hide = 6;
+  sim.human.stats.intelligence = 10;
   // Trigger fire craft via direct action
-  sim.human.action = { type: 'craft', recipeId: 'fire', targetPos: { x: sim.human.x, y: sim.human.y }, label: 'Craft Fire' };
-  for (let i = 0; i < 40 && !sim.world.camp; i++) stepSim(sim);
+  for (let i = 0; i < 200 && !sim.world.camp; i++) {
+    if (!sim.human.crafting) sim.human.action = { type: 'craft', recipeId: 'fire', targetPos: { x: sim.human.x, y: sim.human.y }, label: 'Craft Fire' };
+    stepSim(sim);
+  }
   assert.ok(sim.world.camp, 'first fire should establish home camp');
   assert.ok(sim.world.camp.markerPos, 'camp should place a hide flag marker');
   assert.ok(getBelief(sim.memory, 'camp', 'is', 'safe'), 'camp should create (camp, is, safe) belief');
@@ -252,14 +255,20 @@ test('Camp is set at first fire and tent/bed build within camp radius', () => {
   // Build tent and bed at camp
   sim.human.x = sim.world.camp.x;
   sim.human.y = sim.world.camp.y;
-  sim.human.action = { type: 'craft', recipeId: 'tent', targetPos: { x: sim.world.camp.x, y: sim.world.camp.y }, label: 'Build Tent' };
-  for (let i = 0; i < 40 && !sim.world.camp.tent; i++) stepSim(sim);
+  for (let i = 0; i < 220 && !sim.world.camp.tent; i++) {
+    sim.human.inventory.hide = Math.max(sim.human.inventory.hide || 0, 4);
+    sim.human.inventory.stick = Math.max(sim.human.inventory.stick || 0, 4);
+    if (!sim.human.crafting || sim.human.crafting.recipeId !== 'tent') sim.human.action = { type: 'craft', recipeId: 'tent', targetPos: { x: sim.world.camp.x, y: sim.world.camp.y }, label: 'Build Tent' };
+    stepSim(sim);
+  }
   assert.ok(sim.world.camp.tent, 'tent should be built at camp');
   const dTent = Math.hypot(sim.world.camp.tent.x - sim.world.camp.x, sim.world.camp.tent.y - sim.world.camp.y);
   assert.ok(dTent <= tuning.camp.radius + 0.5, 'tent must be within camp radius, got ' + dTent);
 
-  sim.human.action = { type: 'craft', recipeId: 'bed', targetPos: { x: sim.world.camp.x, y: sim.world.camp.y }, label: 'Build Bed' };
-  for (let i = 0; i < 40 && !sim.world.camp.bed; i++) stepSim(sim);
+  for (let i = 0; i < 220 && !sim.world.camp.bed; i++) {
+    if (!sim.human.crafting) sim.human.action = { type: 'craft', recipeId: 'bed', targetPos: { x: sim.world.camp.x, y: sim.world.camp.y }, label: 'Build Bed' };
+    stepSim(sim);
+  }
   assert.ok(sim.world.camp.bed, 'bed should be built at camp');
   const dBed = Math.hypot(sim.world.camp.bed.x - sim.world.camp.x, sim.world.camp.bed.y - sim.world.camp.y);
   assert.ok(dBed <= tuning.camp.radius + 0.5, 'bed must be within camp radius, got ' + dBed);
@@ -326,10 +335,9 @@ test('All 11 crafting recipes work and knife is not consumed when making string'
   const runCraft = (id) => {
     const tp = (id === 'tent' || id === 'bed') && sim.world.camp ? { x: sim.world.camp.x, y: sim.world.camp.y } : { x: h.x, y: h.y };
     if (sim.world.camp && (id === 'tent' || id === 'bed')) { h.x = sim.world.camp.x; h.y = sim.world.camp.y; }
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 400; i++) {
       if (sim.memory.discoveries[id]) break;
-      h.action = { type: 'craft', recipeId: id, targetPos: tp, label: 'Craft ' + id };
-      h.actionTimer = 0;
+      if (!h.crafting || h.crafting.recipeId !== id) h.action = { type: 'craft', recipeId: id, targetPos: tp, label: 'Craft ' + id };
       stepSim(sim);
     }
   };
@@ -347,12 +355,15 @@ test('All 11 crafting recipes work and knife is not consumed when making string'
   assert.ok((h.inventory.bow || 0) >= 1, 'bow crafted');
   runCraft('arrows');
   assert.ok((h.inventory.arrow || 0) >= 3, 'arrows crafted (3 per batch)');
-  h.inventory.string = (h.inventory.string || 0) + 1;
+  h.inventory.string = (h.inventory.string || 0) + 3;
   runCraft('axe');
   assert.ok((h.inventory.axe || 0) >= 1, 'stone axe crafted');
   h.action = { type: 'cook', targetPos: { x: sim.world.fires[0].x, y: sim.world.fires[0].y }, label: 'Cook' };
   h.x = sim.world.fires[0].x; h.y = sim.world.fires[0].y;
-  for (let i = 0; i < 45 && !(h.inventory.meat_cooked >= 1); i++) { h.decisionTimer = 50; stepSim(sim); }
+  for (let i = 0; i < 240 && !(h.inventory.meat_cooked >= 1); i++) {
+    if (!h.crafting) h.action = { type: 'craft', recipeId: 'cooking', targetPos: { x: sim.world.fires[0].x, y: sim.world.fires[0].y }, label: 'Cook' };
+    stepSim(sim);
+  }
   assert.ok((h.inventory.meat_cooked || 0) >= 1, 'cooking produces cooked meat');
   runCraft('clothing');
   assert.ok(h.wearingClothing, 'clothing crafted & worn');
@@ -531,6 +542,115 @@ test('Journal animal entry reflects real hunts: attempts, caught, and filled sta
   assert.ok(deerJ.attempts > 0, 'event deer attempts should be nonzero, got ' + deerJ.attempts);
   assert.ok(deerJ.kills > 0, 'event deer caught should be nonzero, got ' + deerJ.kills);
   assert.ok(deerJ.filledRows.length > 0, 'event deer should have at least one filled stat row');
+});
+
+
+test('Craft duration falls with skill', () => {
+  const slow = craftDurationTicks(tuning, 'tent', 0);
+  const fast = craftDurationTicks(tuning, 'tent', 3);
+  assert.ok(fast < slow, 'tent duration should fall with skill (' + fast + ' < ' + slow + ')');
+  assert.ok(craftDurationTicks(tuning, 'spear', 0) < craftDurationTicks(tuning, 'tent', 0), 'spear should be quicker than tent');
+});
+
+test('Craft fail rate falls with skill and intel', () => {
+  const low = craftSuccessChance(tuning, 'bow', 0, 5, false);
+  const skilled = craftSuccessChance(tuning, 'bow', 3, 5, false);
+  const smart = craftSuccessChance(tuning, 'bow', 0, 10, false);
+  assert.ok(skilled > low, 'skill should raise success');
+  assert.ok(smart > low, 'intel should raise success');
+});
+
+test('Failed craft loses only consumedOnFail materials and gives partial XP', () => {
+  let failed = null;
+  for (let seed = 1; seed < 80 && !failed; seed++) {
+    const sim = createSim({ seed, climate: 'temperate', tuning, enableEvents: false });
+    const h = sim.human;
+    h.stats.intelligence = 8;
+    h.inventory = { stick: 3, string: 2 };
+    sim.world.animals = [];
+    for (let i = 0; i < 80; i++) {
+      if (!h.crafting) h.action = { type: 'craft', recipeId: 'bow', targetPos: { x: h.x, y: h.y }, label: 'Craft Bow' };
+      stepSim(sim);
+      if (sim.log.some(e => /Fumbled the bow/.test(e.text))) { failed = sim; break; }
+      if ((h.inventory.bow || 0) > 0) break;
+    }
+  }
+  assert.ok(failed, 'expected a failed bow craft');
+  const h = failed.human;
+  assert.equal(h.inventory.string || 0, 1, 'failed bow should lose the string');
+  assert.equal(h.inventory.stick || 0, 3, 'failed bow should keep the stick');
+  const xp = h.skills.knapping.uses;
+  assert.ok(xp > 0 && xp < (tuning.crafting.successXp ?? 1), 'failure should give partial XP, got ' + xp);
+});
+
+test('Intel minimum blocks complex recipes', () => {
+  assert.equal(recipeIntelBlocked(tuning, 'bow', 5), true);
+  assert.equal(recipeIntelBlocked(tuning, 'bow', 8), false);
+  assert.equal(recipeIntelBlocked(tuning, 'spear', 1), false);
+  const sim = createSim({ seed: 77, climate: 'temperate', tuning, enableEvents: false });
+  sim.human.stats.intelligence = 5;
+  sim.human.inventory.stick = 2;
+  sim.human.inventory.string = 2;
+  sim.memory.discoveries.bow = { day: 1, tick: 1, label: 'Bow' };
+  const base = gatherPerceptions(sim);
+  const low = decideAction({ ...base, stats: { ...base.stats, intelligence: 5 }, inventory: { ...base.inventory, stick: 2, string: 2 } }, sim.memory, tuning, sim.rng);
+  const high = decideAction({ ...base, stats: { ...base.stats, intelligence: 9 }, inventory: { ...base.inventory, stick: 2, string: 2 } }, sim.memory, tuning, sim.rng);
+  const hasBow = (res) => res.candidates.some(c => c.recipeId === 'bow');
+  assert.equal(hasBow(low), false, 'low intel should not consider the bow');
+  assert.equal(hasBow(high), true, 'high intel should consider the bow');
+});
+
+test('Last-hide safeguard blocks risky hide crafts unless success is high', () => {
+  const sim = createSim({ seed: 88, climate: 'temperate', tuning, enableEvents: false });
+  sim.human.inventory.hide = 1;
+  sim.human.stats.intelligence = 5;
+  sim.human.skills.sewing = { uses: 0, level: 0 };
+  assert.equal(craftSafeguardBlocks(sim, 'string'), true, 'last hide should be protected');
+  sim.human.inventory.hide = 3;
+  sim.human.needs.temp = 80;
+  assert.equal(craftSafeguardBlocks(sim, 'string'), false, 'spare hides may be risked when warm');
+  sim.human.needs.temp = 20;
+  sim.human.inventory.stick = 1;
+  sim.human.skills.firemaking = { uses: 0, level: 0 };
+  sim.human.inventory.stick = 1;
+  sim.human.inventory.string = 1;
+  sim.human.skills.knapping = { uses: 0, level: 0 };
+  sim.human.inventory.flint = 1;
+  sim.human.inventory.stone = 1;
+  assert.equal(craftSafeguardBlocks(sim, 'knife'), true, 'freezing should not risk flint on a non-warmth craft at low success');
+  assert.equal(craftSafeguardBlocks(sim, 'fire'), false, 'freezing should still allow lighting a fire');
+});
+
+
+test('Camp routing does not give up when a soft route exists', () => {
+  const sim = createSim({ seed: 91, climate: 'temperate', tuning, enableEvents: false });
+  const W = sim.world;
+  for (let y = 0; y < W.height; y++) for (let x = 0; x < W.width; x++) W.tiles[y * W.width + x] = 'rock';
+  const cy = 6;
+  for (let x = 2; x <= 14; x++) W.tiles[cy * W.width + x] = 'grass';
+  W.animals = []; W.items = []; W.plants = []; W.fires = [];
+  const h = sim.human;
+  h.x = 3.5; h.y = cy + 0.5;
+  h.needs.sleep = 20;
+  h.needs.temp = 30;
+  h.inventory.spear = 1;
+  W.camp = { x: 12.5, y: cy + 0.5, setTick: 0, establishedDay: 1, markerPos: { x: 13.2, y: cy + 0.5 }, tent: { x: 12.5, y: cy + 0.5 }, bed: null, nightsSurvived: 1, wasAtCampThisNight: false };
+  W.fires.push({ id: W.nextId++, x: 12.5, y: cy + 0.5, ttl: 2000, isCampFire: true });
+  const wolf = {
+    id: W.nextId++, kind: 'wolf', x: 8.5, y: cy + 0.5, vx: 0, vy: 0, facing: 'left',
+    hp: tuning.animals.wolf.hp, maxHp: tuning.animals.wolf.hp, alive: true, deadAtTick: 0,
+    state: 'idle', targetX: 8.5, targetY: cy + 0.5, stateTimer: 1e9, attackCooldown: 99, frozen: true
+  };
+  W.animals.push(wolf);
+  let gaveUp = false;
+  for (let i = 0; i < 180; i++) {
+    h.action = { type: 'return_camp', targetPos: { x: W.camp.tent.x, y: W.camp.tent.y }, label: 'Head back to camp' };
+    stepSim(sim);
+    wolf.x = 8.5; wolf.y = cy + 0.5;
+    if (sim.log.some(e => /Gave up on "Head back to camp"/.test(e.text) || /Gave up on "Sleep in tent"/.test(e.text))) gaveUp = true;
+  }
+  assert.equal(gaveUp, false, 'camp routing should not abandon when a soft route through the corridor exists');
+  assert.ok(h.x > 6, 'human should make progress toward camp, x=' + h.x.toFixed(2));
 });
 
 console.log('\n=== BALANCE REPORT (' + RUNS_PER_CLIMATE + ' seeded runs per climate, max 12d) ===');

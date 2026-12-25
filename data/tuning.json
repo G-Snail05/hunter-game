@@ -589,7 +589,9 @@
       "beliefDangerWeight": 1,
       "startClearRadiusTiles": 1,
       "goalClearRadiusTiles": 1,
-      "noRouteCooldownTicks": 220
+      "noRouteCooldownTicks": 220,
+      "campSoftRouteCost": 18,
+      "campWaitRetryTicks": 12
     },
     "fleeHysteresis": {
       "_comment": "Flee starts inside triggerRadiusFactor*dangerFleeRadius and only ends beyond endRadiusFactor*dangerFleeRadius, after minFleeTicks. A flee that can no longer get farther away is released once the threat is outside the trigger distance.",
@@ -898,6 +900,115 @@
       "campFireFuelTicks": 600,
       "staminaCost": 7,
       "chopCooldownTicks": 10
+    }
+  },
+  "crafting": {
+    "skillByRecipe": {
+      "knife": "knapping",
+      "spear": "knapping",
+      "arrows": "knapping",
+      "axe": "knapping",
+      "bow": "knapping",
+      "string": "sewing",
+      "clothing": "sewing",
+      "tent": "sewing",
+      "bed": "sewing",
+      "fire": "firemaking",
+      "cooking": "cooking"
+    },
+    "durationSec": {
+      "spear": 1.6,
+      "knife": 1.8,
+      "cooking": 2,
+      "string": 2.2,
+      "fire": 2.4,
+      "arrows": 2.4,
+      "clothing": 3,
+      "bed": 3,
+      "bow": 3.2,
+      "axe": 3.2,
+      "tent": 3.6
+    },
+    "durationSkillReductionPerLevel": 0.14,
+    "minDurationSec": 0.6,
+    "minIntel": {
+      "string": 5.4,
+      "clothing": 5,
+      "bow": 6.2,
+      "axe": 6.4,
+      "tent": 6.6
+    },
+    "intelAttemptSlope": 0.07,
+    "baseSuccess": {
+      "spear": 0.64,
+      "knife": 0.6,
+      "fire": 0.56,
+      "cooking": 0.74,
+      "string": 0.52,
+      "arrows": 0.56,
+      "clothing": 0.52,
+      "bed": 0.6,
+      "bow": 0.42,
+      "axe": 0.44,
+      "tent": 0.4
+    },
+    "successPerSkillLevel": 0.13,
+    "successPerIntelPoint": 0.04,
+    "knownSuccessBonus": 0.18,
+    "minSuccess": 0.16,
+    "maxSuccess": 0.97,
+    "successXp": 1,
+    "failXp": 0.4,
+    "consumedOnFail": {
+      "spear": {
+        "stone": 1
+      },
+      "knife": {
+        "flint": 1
+      },
+      "fire": {
+        "stick": 1
+      },
+      "cooking": {
+        "meat_raw": 1
+      },
+      "string": {
+        "hide": 1
+      },
+      "arrows": {
+        "feather": 1
+      },
+      "clothing": {
+        "hide": 1
+      },
+      "bed": {
+        "hide": 1
+      },
+      "bow": {
+        "string": 1
+      },
+      "axe": {
+        "string": 1
+      },
+      "tent": {
+        "hide": 1
+      }
+    },
+    "safeguardSuccessThreshold": 0.78,
+    "freezingTemp": 40,
+    "interruptThreatRadius": 1.9,
+    "failLog": {
+      "spear": "Fumbled the spear; the stone edge chipped.",
+      "knife": "Fumbled the knife; the flint split.",
+      "fire": "Fumbled the fire; the kindling burned away.",
+      "cooking": "Fumbled the cooking; the meat scorched.",
+      "string": "Fumbled the string; the hide strip tore.",
+      "arrows": "Fumbled the arrows; the feathers were spoiled.",
+      "clothing": "Fumbled the clothing; a hide was ruined.",
+      "bed": "Fumbled the hide bed; the hide tore.",
+      "bow": "Fumbled the bow; the string snapped.",
+      "axe": "Fumbled the axe; the binding snapped.",
+      "tent": "Fumbled the tent; a hide tore."
     }
   }
 }

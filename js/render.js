@@ -227,6 +227,20 @@ export function renderWorld(canvas, sim, art, timeSec) {
   drawList.sort((a, b) => a.y - b.y);
   for (const item of drawList) item.draw();
 
+  // Crafting progress bar over the human (no new art).
+  const cp = sim.human.craftProgress;
+  if (cp && sim.human.alive && !sim.human.inTent) {
+    const bx = sim.human.x * step;
+    const by = sim.human.y * step - 42;
+    const bw = 28, bh = 5;
+    ctx.fillStyle = 'rgba(18, 12, 24, 0.78)';
+    ctx.fillRect(bx - bw / 2 - 1, by - 1, bw + 2, bh + 2);
+    ctx.fillStyle = '#3a2a22';
+    ctx.fillRect(bx - bw / 2, by, bw, bh);
+    ctx.fillStyle = '#f0c15a';
+    ctx.fillRect(bx - bw / 2, by, bw * Math.max(0, Math.min(1, cp.pct / 100)), bh);
+  }
+
   // 3b. Arrows in flight (8-direction sprites)
   if (world.projectiles && world.projectiles.length) {
     const dirs = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];

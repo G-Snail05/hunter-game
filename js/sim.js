@@ -150,6 +150,69 @@ export function addSkillUse(sim, skillId) {
   sk.lastUsedTick = sim.tick;
 }
 
+export function craftSkillId(tuning, recipeId) {
+  return tuning.crafting?.skillByRecipe?.[recipeId] || 'knapping';
+}
+
+export function craftSkillLevel(sim, recipeId) {
+  const id = craftSkillId(sim.tuning, recipeId);
+  return sim.human.skills?.[id]?.level || 0;
+}
+
+export function craftDurationTicks(tuning, recipeId, skillLevel = 0) {
+  const C = tuning.crafting || {};
+  const base = C.durationSec?.[recipeId] ?? 2;
+  const red = C.durationSkillReductionPerLevel ?? 0.14;
+  const sec = Math.max(C.minDurationSec ?? 0.6, base * (1 - skillLevel * red));
+  return Math.max(1, Math.round(sec * tuning.sim.ticksPerSecond));
+}
+
+export function craftSuccessChance(tuning, recipeId, skillLevel = 0, intelligence = 5, known = false) {
+  const C = tuning.crafting || {};
+  const base = C.baseSuccess?.[recipeId] ?? 0.55;
+  const v = base
+    + skillLevel * (C.successPerSkillLevel ?? 0.13)
+    + (intelligence - 5) * (C.successPerIntelPoint ?? 0.04)
+    + (known ? (C.knownSuccessBonus ?? 0.1) : 0);
+  return Math.max(C.minSuccess ?? 0.16, Math.min(C.maxSuccess ?? 0.97, v));
+}
+
+export function recipeIntelBlocked(tuning, recipeId, intelligence) {
+  const min = tuning.crafting?.minIntel?.[recipeId];
+  return min !== undefined && intelligence < min;
+}
+
+function addSkillXp(sim, skillId, amount) {
+  const sk = sim.human.skills && sim.human.skills[skillId];
+  if (!sk) return;
+  const cfg = sim.tuning.skills && sim.tuning.skills[skillId];
+  const maxLevel = cfg?.maxLevel ?? 3;
+  const perLevel = cfg?.usesPerLevel ?? 3;
+  sk.uses = Math.round((sk.uses + amount) * 100) / 100;
+  sk.level = Math.min(maxLevel, Math.floor(sk.uses / perLevel));
+  sk.lastUsedTick = sim.tick;
+}
+
+export function craftSafeguardBlocks(sim, recipeId) {
+  const T = sim.tuning;
+  const C = T.crafting || {};
+  const h = sim.human;
+  const recipe = T.recipes[recipeId];
+  if (!recipe) return false;
+  const known = hasDiscovery(sim.memory, recipeId);
+  const chance = craftSuccessChance(T, recipeId, craftSkillLevel(sim, recipeId), h.stats.intelligence, known);
+  if (chance >= (C.safeguardSuccessThreshold ?? 0.78)) return false;
+  const failLoss = C.consumedOnFail?.[recipeId] || {};
+  const hideLoss = failLoss.hide || 0;
+  if (hideLoss > 0 && (h.inventory.hide || 0) <= hideLoss) return true;
+  const freezing = h.needs.temp < (C.freezingTemp ?? 40);
+  if (!freezing) return false;
+  // Don't block the warmth crafts themselves; only other crafts that would spend warmth materials.
+  if (recipe.category === 'warmth') return false;
+  const warmthMats = ['hide', 'stick', 'flint'];
+  return Object.keys(failLoss).some(k => warmthMats.includes(k) && (failLoss[k] || 0) > 0);
+}
+
 export function stepSim(sim) {
   if (!sim.human.alive || sim.activeEvent) return;
   const T = sim.tuning;
@@ -275,12 +338,19 @@ export function stepSim(sim) {
     } else if (decided.type === 'explore' && !decided.targetPos) {
       decided.targetPos = randomPassablePos(sim.world, sim.rng, 0);
     }
-    sim.human.action = decided;
-    sim.human.thought = decided.label;
+    const prevCraft = sim.human.action;
+    const craftingNow = sim.human.crafting && prevCraft && (prevCraft.type === 'craft' || prevCraft.type === 'experiment');
+    if (craftingNow && decided.type !== 'flee') {
+      sim.human.action = prevCraft;
+    } else {
+      if (sim.human.crafting && decided.type === 'flee') sim.human.crafting = null;
+      sim.human.action = decided;
+      sim.human.thought = decided.label;
+    }
   }
 
   executeHumanAction(sim, dt);
-  if (sim.human.noRoute && sim.human.noRoute.tick === sim.tick && sim.human.action && GOAL_TYPES.has(sim.human.action.type)) {
+  if (sim.human.noRoute && sim.human.noRoute.tick === sim.tick && sim.human.action && GOAL_TYPES.has(sim.human.action.type) && !isCampRouteGoal(sim, sim.human.action)) {
     const act = sim.human.action;
     abandonGoal(sim, act, 'no safe route around a dangerous animal');
     const tr = sim.decisionTraces[sim.decisionTraces.length - 1];
@@ -432,7 +502,7 @@ function killHuman(sim, cause) {
   pushLog(sim, `Died on Day ${sim.day}: ${cause}.`, 'death');
 }
 
-function gatherPerceptions(sim) {
+export function gatherPerceptions(sim) {
   const T = sim.tuning;
   const h = sim.human;
   const rad = T.ai.perceptionRadius;
@@ -508,6 +578,7 @@ function gatherPerceptions(sim) {
   return {
     tick: sim.tick,
     goalCooldowns: sim.human.goalCooldowns || null,
+    blockedCrafts: Object.keys(T.recipes).filter(id => craftSafeguardBlocks(sim, id)),
     isNight: sim.isNight,
     dayProgress: sim.dayProgress,
     climateId: sim.climateId,
@@ -569,7 +640,7 @@ function believedDanger(sim, a, weapon) {
 //  - around the human's own cell, so it can always walk out of a block it is standing in;
 //  - around the destination cell, so a goal that happens to lie near a dangerous animal can still be reached.
 // The animal being hunted never blocks or costs anything.
-function makeAnimalCost(sim, act, gx, gy) {
+function makeAnimalCost(sim, act, gx, gy, softenHard = false) {
   const P = sim.tuning.ai.path;
   const weapon = bestHeldWeapon(sim.human.inventory);
   if (act && act.type === 'flee') return null; // fleeing is about getting away; handled by chooseFleeSpot
@@ -593,7 +664,10 @@ function makeAnimalCost(sim, act, gx, gy) {
     const nearEnds = dist(cx, cy, h.x, h.y) <= startClear || (gx !== undefined && dist(cx, cy, gx + 0.5, gy + 0.5) <= goalClear);
     for (const { a, danger } of list) {
       const d = dist(cx, cy, a.x, a.y);
-      if (!nearEnds && danger >= P.hardBlockDanger && d < P.hardBlockRadiusTiles) return Infinity;
+      if (!nearEnds && danger >= P.hardBlockDanger && d < P.hardBlockRadiusTiles) {
+        if (softenHard) { cost += P.campSoftRouteCost ?? 18; continue; }
+        return Infinity;
+      }
       if (d < P.avoidRadiusTiles) cost += P.avoidCostScale * danger * (1 - d / P.avoidRadiusTiles);
     }
     return cost;
@@ -616,6 +690,20 @@ function abandonGoal(sim, act, reason) {
   h.action = null;
   h.path = null;
   h.committed = null;
+}
+
+function isCampRouteGoal(sim, act) {
+  const camp = sim.world.camp;
+  if (!act || !camp) return false;
+  if (act.type === 'return_camp') return true;
+  if (act.type !== 'sleep' && act.type !== 'warm') return false;
+  const tp = act.targetPos;
+  if (!tp) return false;
+  const rad = (sim.tuning.camp?.radius ?? 3.4) + 1.2;
+  if (dist(tp.x, tp.y, camp.x, camp.y) <= rad) return true;
+  if (camp.tent && dist(tp.x, tp.y, camp.tent.x, camp.tent.y) <= 1.6) return true;
+  if (camp.bed && dist(tp.x, tp.y, camp.bed.x, camp.bed.y) <= 1.6) return true;
+  return false;
 }
 
 // Walk toward a destination along a grid A* route that avoids animals it believes are dangerous.
@@ -661,12 +749,28 @@ function moveToward(sim, tx, ty, dt, speedMult = 1) {
     if (!res.path) {
       // No safe route: try a plain terrain route only if nothing dangerous is in the way.
       const plain = findPath(sim.world, hx, hy, Math.floor(tx), Math.floor(ty));
-      if (!plain || (costAt && plain.some(n => !Number.isFinite(costAt(n.x, n.y))))) {
+      const plainBlocked = !plain || (costAt && plain.some(n => !Number.isFinite(costAt(n.x, n.y))));
+      if (plainBlocked && isCampRouteGoal(sim, act)) {
+        // Camp and tent routes: accept a higher-cost path through the soft-avoid zone.
+        const softCost = makeAnimalCost(sim, act, Math.floor(tx), Math.floor(ty), true);
+        const soft = findPathAStar(sim.world, hx, hy, Math.floor(tx), Math.floor(ty), softCost, P.maxNodeExpansions);
+        if (soft.path) {
+          res.path = soft.path;
+        } else if (plain) {
+          res.path = plain;
+        } else {
+          h.path = null;
+          h.campRouteWaitUntil = sim.tick + (P.campWaitRetryTicks ?? 12);
+          h.thought = 'Waiting for a way back to camp';
+          return false;
+        }
+      } else if (plainBlocked) {
         h.path = null;
         h.noRoute = { tx, ty, tick: sim.tick };
         return false;
+      } else {
+        res.path = plain;
       }
-      res.path = plain;
     }
     const animals = {};
     for (const a of sim.world.animals) if (a.alive) animals[a.id] = [a.x, a.y];
@@ -1158,15 +1262,36 @@ function executeHumanAction(sim, dt) {
         return;
       }
     }
-    if (h.actionCooldown > 0) return;
-    h.actionCooldown = 8;
 
-    const alreadyKnown = hasDiscovery(sim.memory, recipe.id);
-    const intelBonus = (h.stats.intelligence - 5) * T.learning.intelligenceExperimentSlope;
-    const coldBoost = (recipe.category === 'warmth' && sim.climateId === 'cold') ? 0.22 : 0;
-    const successChance = alreadyKnown ? 0.96 : clamp(recipe.baseDiscoverChance + intelBonus + coldBoost, 0.2, 0.92);
+    // Walk to a preferred crafting spot (camp or nearby fire) before starting.
+    if (!h.crafting && act.craftSpot && dist(h.x, h.y, act.craftSpot.x, act.craftSpot.y) > 1.2) {
+      moveToward(sim, act.craftSpot.x, act.craftSpot.y, dt, 1.0);
+      return;
+    }
 
-    if (sim.rng.chance(successChance)) {
+    const threatR = T.crafting?.interruptThreatRadius ?? 3.4;
+    const threatened = sim.world.animals.some(a => {
+      if (!a.alive) return false;
+      const def = T.animals[a.kind];
+      return def && def.attack > 0 && def.behavior !== 'prey' && dist(h.x, h.y, a.x, a.y) < threatR && (a.state === 'hunt' || a.state === 'attack' || a.state === 'charge');
+    });
+    if (threatened && h.crafting && h.crafting.recipeId === recipe.id) {
+      pushLog(sim, `Stopped crafting ${recipe.label}; a threat came close.`, 'info');
+      h.crafting = null;
+      h.craftProgress = null;
+      h.action = null;
+      return;
+    }
+
+    if (!h.crafting || h.crafting.recipeId !== recipe.id) {
+      if (recipeIntelBlocked(T, recipe.id, h.stats.intelligence) && act.type === 'experiment') {
+        h.action = null;
+        return;
+      }
+      if (craftSafeguardBlocks(sim, recipe.id)) {
+        h.action = null;
+        return;
+      }
       let inputsToUse = recipe.inputs;
       if (recipe.requiresTool && (h.inventory[recipe.requiresTool] || 0) <= 0) {
         if (recipe.altInputs) inputsToUse = recipe.altInputs;
@@ -1175,8 +1300,29 @@ function executeHumanAction(sim, dt) {
       for (const [k, qty] of Object.entries(inputsToUse)) {
         if ((h.inventory[k] || 0) < qty) { h.action = null; return; }
       }
+      h.crafting = {
+        recipeId: recipe.id,
+        inputs: inputsToUse,
+        ticks: 0,
+        duration: craftDurationTicks(T, recipe.id, craftSkillLevel(sim, recipe.id))
+      };
+    }
+
+    h.pose = 'idle';
+    h.crafting.ticks += 1;
+    const pct = Math.min(100, Math.round((h.crafting.ticks / h.crafting.duration) * 100));
+    h.craftProgress = { recipeId: recipe.id, label: recipe.label, pct };
+    h.thought = `Crafting ${recipe.label}… ${pct}%`;
+    if (h.crafting.ticks < h.crafting.duration) return;
+
+    const skillId = craftSkillId(T, recipe.id);
+    const known = hasDiscovery(sim.memory, recipe.id);
+    const successChance = craftSuccessChance(T, recipe.id, craftSkillLevel(sim, recipe.id), h.stats.intelligence, known);
+    const inputsToUse = h.crafting.inputs || recipe.inputs;
+
+    if (sim.rng.chance(successChance)) {
       for (const [k, qty] of Object.entries(inputsToUse)) {
-        h.inventory[k] -= qty;
+        h.inventory[k] = (h.inventory[k] || 0) - qty;
       }
 
       if (recipe.output === 'fire_tile') {
@@ -1192,7 +1338,6 @@ function executeHumanAction(sim, dt) {
           isCampFire: Boolean(!camp || !litAtCamp)
         });
         markSeen(sim.memory, 'places', 'fire', sim.tick);
-        addSkillUse(sim, 'firemaking');
         if (!sim.world.camp) {
           const markerPos = findCampSpot(sim.world, fx, fy, 1.2, 2.2, [{ x: fx, y: fy }]);
           sim.world.camp = {
@@ -1218,27 +1363,22 @@ function executeHumanAction(sim, dt) {
         const c = sim.world.camp;
         const avoid = [{ x: c.x, y: c.y }, c.markerPos, c.bed].filter(Boolean);
         c.tent = findCampSpot(sim.world, c.x, c.y, 1.4, (T.camp?.radius ?? 3.4) - 0.3, avoid);
-        addSkillUse(sim, 'sewing');
         markSeen(sim.memory, 'items', 'tent', sim.tick);
       } else if (recipe.output === 'bed_placeable') {
         const c = sim.world.camp;
         const avoid = [{ x: c.x, y: c.y }, c.markerPos, c.tent].filter(Boolean);
         c.bed = findCampSpot(sim.world, c.x, c.y, 1.2, (T.camp?.radius ?? 3.4) - 0.3, avoid);
-        addSkillUse(sim, 'sewing');
         markSeen(sim.memory, 'items', 'bed', sim.tick);
       } else if (recipe.output === 'clothing') {
         h.wearingClothing = true;
-        addSkillUse(sim, 'sewing');
         markSeen(sim.memory, 'items', 'clothing', sim.tick);
       } else {
         const qty = recipe.outputCount || 1;
         h.inventory[recipe.output] = (h.inventory[recipe.output] || 0) + qty;
         markSeen(sim.memory, 'items', recipe.output, sim.tick);
-        if (recipe.id === 'cooking') addSkillUse(sim, 'cooking');
-        else if (recipe.id === 'string') addSkillUse(sim, 'sewing');
-        else if (['spear', 'knife', 'axe', 'arrows', 'bow'].includes(recipe.id)) addSkillUse(sim, 'knapping');
       }
 
+      addSkillXp(sim, skillId, T.crafting?.successXp ?? 1);
       const newlyDiscovered = recordDiscovery(sim.memory, recipe.id, recipe.label, sim.tick, sim.day);
       const obsRel = recipe.id === 'cooking' ? 'cook' : 'craft';
       const obsSub = recipe.id === 'cooking' ? 'meat_raw' : recipe.id;
@@ -1256,8 +1396,25 @@ function executeHumanAction(sim, dt) {
         pushPopup(sim, `Made ${recipe.label}`, '#f4d35e');
       }
     } else {
-      pushPopup(sim, 'Tried & fumbled...', '#cccccc');
+      const loss = T.crafting?.consumedOnFail?.[recipe.id] || {};
+      for (const [k, qty] of Object.entries(loss)) {
+        h.inventory[k] = Math.max(0, (h.inventory[k] || 0) - qty);
+      }
+      addSkillXp(sim, skillId, T.crafting?.failXp ?? 0.4);
+      h.craftFailures = (h.craftFailures || 0) + 1;
+      const msg = T.crafting?.failLog?.[recipe.id] || `Fumbled the ${recipe.label}.`;
+      pushPopup(sim, 'Fumbled...', '#cccccc');
+      pushLog(sim, msg, 'craft');
+      recordObservation(sim.memory, {
+        subject: recipe.id === 'cooking' ? 'meat_raw' : recipe.id,
+        relation: recipe.id === 'cooking' ? 'cook' : 'craft',
+        object: recipe.id === 'cooking' ? 'fire' : '-',
+        success: false, value: -0.25,
+        tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
+      });
     }
+    h.crafting = null;
+    h.craftProgress = null;
     h.action = null;
     return;
   }
