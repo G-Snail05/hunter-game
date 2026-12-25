@@ -3,6 +3,7 @@
 
 import { formatBelief, confidenceLabel, listLearnedBeliefs } from './memory.js';
 import { itemArtKey } from './render.js';
+import { WEAR_TOOLS, toolsItemArtKey, durabilityBarKey } from './tools.js';
 import { createJournal } from './journal.js';
 
 const NEED_META = [
@@ -336,9 +337,15 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       const itemsHtml = Object.entries(h.inventory)
         .filter(([, qty]) => qty > 0)
         .map(([k, qty]) => {
-          const src = art.getIconSrc(itemArtKey(k, qty));
+          const dur = WEAR_TOOLS.includes(k) ? (h.durability?.[k] ?? 100) : null;
+          const src = art.getIconSrc(toolsItemArtKey(k, dur, h.waterskinWater || 0) || itemArtKey(k, qty));
           const lbl = tuning.items[k]?.label || k;
-          return `<span class="inv-tag">${src ? `<img class="px" src="${src}" alt="" />` : ''}${lbl} ×${qty}</span>`;
+          const barKey = dur == null ? null : durabilityBarKey(dur);
+          const barSrc = barKey ? (art.getIconSrc(barKey) || art.getSprite && null) : null;
+          const barImg = barKey ? art.getIconSrc(barKey) : null;
+          const durHtml = dur == null ? '' : ` <span class="dur-wrap">${barImg ? `<img class="dur-bar-img px" src="${barImg}" alt="">` : ''}<span class="dur-num">${Math.round(dur)}%</span></span>`;
+          const skin = k === 'waterskin' ? ` (${h.waterskinWater || 0}/3)` : '';
+          return `<span class="inv-tag">${src ? `<img class="px" src="${src}" alt="">` : ''}${lbl} ×${qty}${skin}${durHtml}</span>`;
         }).join('');
       const clothHtml = h.wearingClothing
         ? `<span class="inv-tag cloth">Wearing Hide Clothing</span>`

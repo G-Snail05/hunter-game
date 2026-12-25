@@ -686,7 +686,7 @@ export function camp2Candidates(inputs, mem, tuning, pushCandidate) {
     if (!recipe) return;
     const minIntel = tuning.crafting?.minIntel?.[recipeId];
     if (minIntel !== undefined && intel < minIntel) return;
-    if (recipeId === 'palisade' && (inv.axe || 0) <= 0) return;
+    if (recipeId === 'palisade' && ((inv.axe || 0) <= 0 || (inv.hammer || 0) <= 0)) return;
     if (inputs.blockedCrafts && inputs.blockedCrafts.includes(recipeId)) return;
     const known = hasDiscovery(mem, recipeId);
     pushCandidate({

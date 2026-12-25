@@ -16,6 +16,10 @@ import {
   noteCampPressure, predatorLightResponse, animalStepBlocked, routeAnimalAroundWalls, humanCanStand,
   wallBlocksHuman, executeCamp2Action, ringTiles, ensureCampStructures
 } from './camp2.js';
+import {
+  ensureToolState, markCarcass, updateCarcasses, wearTool, noteToolMade, wearPenalty,
+  hammerSpeed, needleFactor, rootBonus, executeToolsAction, fishNearby, WEAR_TOOLS
+} from './tools.js';
 
 export function deriveStats(genes, tuning) {
   const g = { ...tuning.genes.defaults, ...genes };
@@ -95,7 +99,9 @@ export function createSim({ seed = 42, climate = 'temperate', genes = {}, tuning
         cooking: { uses: 0, level: 0 },
         sewing: { uses: 0, level: 0 },
         archery: { uses: 0, level: 0 },
-        woodcutting: { uses: 0, level: 0 }
+        woodcutting: { uses: 0, level: 0 },
+        fishing: { uses: 0, level: 0 },
+        skinning: { uses: 0, level: 0 }
       }
     },
     nudgeCooldowns: {},
@@ -156,6 +162,21 @@ export function addSkillUse(sim, skillId) {
   sk.uses += 1;
   sk.level = Math.min(maxLevel, Math.floor(sk.uses / perLevel));
   sk.lastUsedTick = sim.tick;
+}
+
+
+function craftTimeFactor(sim, recipeId) {
+  let f = 1;
+  if (recipeId === 'fence' || recipeId === 'palisade') f *= hammerSpeed(sim);
+  if (recipeId === 'clothing' || recipeId === 'string') f *= needleFactor(sim).duration;
+  const tool = sim.tuning.recipes[recipeId]?.requiresTool;
+  if (tool) f *= 1 + wearPenalty(sim, tool);
+  return f;
+}
+
+function craftSuccessBonus(sim, recipeId) {
+  if (recipeId === 'clothing' || recipeId === 'string') return needleFactor(sim).success;
+  return 0;
 }
 
 export function craftSkillId(tuning, recipeId) {
@@ -278,6 +299,8 @@ export function stepSim(sim) {
   }
 
   updateSpoilage(sim);
+  ensureToolState(sim);
+  updateCarcasses(sim);
   updateTorches(sim);
   updateWallDamage(sim);
   noteCampPressure(sim);
@@ -617,7 +640,16 @@ export function gatherPerceptions(sim) {
     nearestTree,
     nearbyPlants,
     nearbyItems,
-    nearbyAnimals
+    nearbyAnimals,
+    nearbyCarcasses: sim.world.animals.filter(a => a.carcass && !a.skinned).map(a => ({
+      id: a.id, kind: a.kind, x: a.x, y: a.y, spoiled: Boolean(a.spoiled),
+      dist: dist(h.x, h.y, a.x, a.y)
+    })).filter(a => a.dist <= (T.sim.perceptionRadius ?? 12) + 4),
+    durability: { ...(h.durability || {}) },
+    waterskinWater: h.waterskinWater || 0,
+    toolBroke: h.toolBroke || null,
+    fishNearShore: nearestWaterShore ? fishNearby(sim, nearestWaterShore.x, nearestWaterShore.y) : 0,
+    storageHas: sim.world.camp?.basket?.items || {}
   };
 }
 
@@ -924,6 +956,11 @@ function executeHumanAction(sim, dt) {
     return;
   }
 
+  if (act.type === 'skin' || act.type === 'fish_rod' || act.type === 'fill_waterskin' || act.type === 'drink_waterskin' || act.type === 'repair_tool') {
+    executeToolsAction(sim, act, dt, moveToward);
+    return;
+  }
+
   if (act.type === 'return_camp') {
     if (act.targetPos && dist(h.x, h.y, act.targetPos.x, act.targetPos.y) > 1.3) {
       moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0);
@@ -1048,7 +1085,9 @@ function executeHumanAction(sim, dt) {
       plant.regrowAt = sim.tick + def.regrowTicks;
       h.pose = 'eat';
       h.poseTimer = 8;
-      h.needs.hunger = clamp(h.needs.hunger + def.food, 0, 100);
+      const dug = rootBonus(sim, plant.kind);
+      if (dug > 0) wearTool(sim, 'digging_stick', T.tools?.wearDig ?? 2);
+      h.needs.hunger = clamp(h.needs.hunger + def.food + dug, 0, 100);
       h.needs.thirst = clamp(h.needs.thirst + def.thirst, 0, 100);
       h.needs.health = clamp(h.needs.health + def.healthDelta, 0, h.stats.maxHealth);
       h.needs.stamina = clamp(h.needs.stamina + def.staminaDelta, 0, 100);
@@ -1109,6 +1148,7 @@ function executeHumanAction(sim, dt) {
     h.facing = act.targetPos.x < h.x ? 'left' : 'right';
     h.needs.stamina = clamp(h.needs.stamina - wc.staminaCost, 0, 100);
     addSkillUse(sim, 'woodcutting');
+    wearTool(sim, 'axe', T.tools?.wearChop ?? 3);
     const level = h.skills.woodcutting.level;
     const sticks = wc.baseSticks + (sim.rng.chance(level * wc.bonusStickChancePerLevel) ? 1 : 0);
     h.inventory.stick = (h.inventory.stick || 0) + sticks;
@@ -1337,6 +1377,14 @@ function executeHumanAction(sim, dt) {
         if (recipe.altInputs) inputsToUse = recipe.altInputs;
         else { h.action = null; return; }
       }
+      if (recipe.requiresTools) {
+        for (const tool of recipe.requiresTools) {
+          if ((h.inventory[tool] || 0) <= 0) { h.action = null; return; }
+        }
+      }
+      if (recipe.id === 'cooking' && (h.inventory.meat_raw || 0) <= 0 && (h.inventory.fish_raw || 0) > 0) {
+        inputsToUse = { fish_raw: 1 };
+      }
       for (const [k, qty] of Object.entries(inputsToUse)) {
         if ((h.inventory[k] || 0) < qty) { h.action = null; return; }
       }
@@ -1344,7 +1392,7 @@ function executeHumanAction(sim, dt) {
         recipeId: recipe.id,
         inputs: inputsToUse,
         ticks: 0,
-        duration: craftDurationTicks(T, recipe.id, craftSkillLevel(sim, recipe.id))
+        duration: Math.max(1, Math.round(craftDurationTicks(T, recipe.id, craftSkillLevel(sim, recipe.id)) * craftTimeFactor(sim, recipe.id)))
       };
     }
 
@@ -1357,7 +1405,8 @@ function executeHumanAction(sim, dt) {
 
     const skillId = craftSkillId(T, recipe.id);
     const known = hasDiscovery(sim.memory, recipe.id);
-    const successChance = craftSuccessChance(T, recipe.id, craftSkillLevel(sim, recipe.id), h.stats.intelligence, known);
+    let successChance = craftSuccessChance(T, recipe.id, craftSkillLevel(sim, recipe.id), h.stats.intelligence, known);
+    successChance = Math.min(0.97, successChance + craftSuccessBonus(sim, recipe.id));
     const inputsToUse = h.crafting.inputs || recipe.inputs;
 
     if (sim.rng.chance(successChance)) {
@@ -1418,10 +1467,20 @@ function executeHumanAction(sim, dt) {
         markSeen(sim.memory, 'items', recipe.id, sim.tick);
       } else {
         const qty = recipe.outputCount || 1;
-        h.inventory[recipe.output] = (h.inventory[recipe.output] || 0) + qty;
-        markSeen(sim.memory, 'items', recipe.output, sim.tick);
+        const out = (recipe.id === 'cooking' && inputsToUse.fish_raw) ? 'fish_cooked' : recipe.output;
+        h.inventory[out] = (h.inventory[out] || 0) + qty;
+        markSeen(sim.memory, 'items', out, sim.tick);
+        noteToolMade(sim, out);
       }
 
+      if (recipe.requiresTool) wearTool(sim, recipe.requiresTool, T.tools?.wearSew ?? 3);
+      if (recipe.id === 'clothing' || recipe.id === 'string') wearTool(sim, 'bone_needle', T.tools?.wearSew ?? 3);
+      if (recipe.id === 'fence' || recipe.id === 'palisade' || recipe.id === 'basket') {
+        if ((h.inventory.hammer || 0) > 0) wearTool(sim, 'hammer', T.tools?.wearBuild ?? 4);
+      }
+      if (recipe.requiresTools) {
+        for (const tool of recipe.requiresTools) wearTool(sim, tool, T.tools?.wearBuild ?? 4);
+      }
       addSkillXp(sim, skillId, T.crafting?.successXp ?? 1);
       const newlyDiscovered = recordDiscovery(sim.memory, recipe.id, recipe.label, sim.tick, sim.day);
       const obsRel = recipe.id === 'cooking' ? 'cook' : 'craft';
@@ -1481,14 +1540,18 @@ function grantAnimalKill(sim, animal, weapon, damageTaken = 0) {
   bumpAnimal(h.animalKills, animal.kind);
   if (damageTaken > 0) bumpAnimal(h.animalHarm, animal.kind);
   markSeen(sim.memory, 'animals', animal.kind, sim.tick);
-  h.inventory.meat_raw = (h.inventory.meat_raw || 0) + def.meatCount;
-  grantKillExtras(sim, animal);
-  enforceCarryLimit(sim);
-  markSeen(sim.memory, 'items', 'meat_raw', sim.tick);
-  if (def.hide > 0) {
-    h.inventory.hide = (h.inventory.hide || 0) + def.hide;
-    markSeen(sim.memory, 'items', 'hide', sim.tick);
+  if (animal.kind === 'fish') {
+    h.inventory.meat_raw = (h.inventory.meat_raw || 0) + def.meatCount;
+    grantKillExtras(sim, animal);
+    enforceCarryLimit(sim);
+    markSeen(sim.memory, 'items', 'meat_raw', sim.tick);
+  } else {
+    markCarcass(sim, animal);
+    pushLog(sim, 'A ' + def.label + ' carcass is left to skin.', 'hunt');
+    h.action = { type: 'skin', targetId: animal.id, targetPos: { x: animal.x, y: animal.y }, label: 'Skin carcass' };
+    h.decisionTimer = 0;
   }
+  if (weapon === 'spear' || weapon === 'bow' || weapon === 'knife') wearTool(sim, weapon, T.tools?.wearHunt ?? 3);
   if (def.featherMin > 0) {
     const feathers = sim.rng.int(def.featherMin, def.featherMax || def.featherMin);
     h.inventory.feather = (h.inventory.feather || 0) + feathers;

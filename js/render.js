@@ -4,6 +4,7 @@
 
 import { TILE, isWater } from './world.js';
 import { CAMP2_SPRITES, wallSpriteKey } from './camp2.js';
+import { carcassSpriteKey, toolsItemArtKey } from './tools.js';
 
 export function renderWorld(canvas, sim, art, timeSec) {
   const ctx = canvas.getContext('2d');
@@ -202,8 +203,22 @@ export function renderWorld(canvas, sim, art, timeSec) {
     drawList.push({
       y: a.y * step,
       draw() {
+        if (a.skeletonGone) return;
         const sp = resolveAnimalSprite(art, a, timeSec);
         if (sp) drawAnchored(ctx, sp, a.x * step, a.y * step + 4, scale);
+      }
+    });
+  }
+
+  if (sim.human.action && sim.human.action.type === 'fish_rod' && sim.human.fishing) {
+    drawList.push({
+      y: sim.human.y * step + 0.2,
+      draw() {
+        const bob = art.getAnim('fx_bobber', timeSec);
+        const shore = sim.human.action.targetPos;
+        if (bob && shore) drawAnchored(ctx, bob, shore.x * step, shore.y * step + 2, scale);
+        const rip = art.getAnim('fx_ripple', timeSec);
+        if (rip && shore) drawAnchored(ctx, rip, shore.x * step, shore.y * step + 4, scale);
       }
     });
   }
@@ -475,6 +490,10 @@ function resolveHumanSpriteBase(art, h, timeSec) {
     return art.getAnim('human_sleep', timeSec);
   }
   const dir = h.facing === 'right' ? 'side' : h.facing; // side, left, down, up
+  if (h.pose === 'fish' || h.pose === 'skin' || h.pose === 'hammer') {
+    const aDir = h.facing === 'left' ? 'left' : 'side';
+    return art.getAnim('human_' + h.pose + '_' + aDir, timeSec) || art.getAnim('human_' + h.pose + '_side', timeSec);
+  }
   if (h.pose === 'shoot') {
     const sDir = h.facing === 'left' ? 'left' : 'side';
     return art.getAnim(`human_shoot_${sDir}`, timeSec);
@@ -500,6 +519,11 @@ function resolveHumanSpriteBase(art, h, timeSec) {
 function resolveAnimalSprite(art, a, timeSec) {
   const left = a.facing === 'left';
   if (!a.alive) {
+    const ck = carcassSpriteKey(a);
+    if (ck) {
+      const keyed = art.getSprite(ck + (left ? '_left' : '')) || art.getSprite(ck);
+      if (keyed && !keyed.placeholder) return keyed;
+    }
     return art.getSprite(`animal_${a.kind}_dead${left ? '_left' : ''}`) || art.getSprite(`animal_${a.kind}_dead`);
   }
   let action = 'idle';
@@ -526,6 +550,8 @@ export function itemArtKey(kind, qty = 1) {
   if (kind === 'torch_placeable') return CAMP2_SPRITES.iconTorch;
   if (kind === 'fence_section') return CAMP2_SPRITES.iconFence;
   if (kind === 'palisade_section') return CAMP2_SPRITES.iconPalisade;
+  const toolsKey = toolsItemArtKey(kind);
+  if (toolsKey) return toolsKey;
   if (kind === 'knife') return 'item_knife_stone';
   if (kind === 'clothing') return 'item_clothing_hide';
   if (kind === 'axe') return 'item_axe_stone';

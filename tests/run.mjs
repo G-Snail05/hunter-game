@@ -18,6 +18,11 @@ import {
   updateWallDamage, repairWall, ringTiles, tileLitByTorch, predatorLightResponse
 } from '../js/camp2.js';
 import * as journalModule from '../js/journal.js';
+import {
+  markCarcass, finishSkin, wearTool, repairTool, fillWaterskin, drinkWaterskin,
+  fishingSuccess, hammerSpeed, needleFactor, rootBonus, toolsItemArtKey, carcassSpriteKey,
+  durabilityBarKey, updateCarcasses
+} from '../js/tools.js';
 
 const tuning = await loadTuning();
 
@@ -402,7 +407,12 @@ test('Chicken drops raw meat and 2 to 3 feathers on kill', () => {
     stepSim(sim);
   }
   assert.equal(chicken.alive, false, 'chicken should be killed');
+  assert.ok(chicken.carcass, 'chicken kill should leave a carcass');
+  assert.equal((sim.human.inventory.meat_raw || 0), meatBefore, 'meat waits until the carcass is skinned');
+  sim.human.inventory.knife = 1;
+  finishSkin(sim, chicken);
   assert.ok((sim.human.inventory.meat_raw || 0) > meatBefore, 'chicken should drop raw meat');
+  assert.ok(chicken.skeleton, 'skinning leaves a skeleton');
   const gained = (sim.human.inventory.feather || 0) - featBefore;
   assert.ok(gained >= 2 && gained <= 3, 'chicken should drop 2-3 feathers, got ' + gained);
 });
@@ -785,6 +795,129 @@ test('Walls block animals, gate lets the human through, damage and repair work',
   assert.equal(camp.walls[0].state, 'intact');
   assert.equal(wallBlocksAnimal(sim, wall.tx, wall.ty, 'wolf'), true);
 });
+
+
+test('Skinning with a knife yields meat, hide, fat and 1-3 bones and leaves a skeleton', () => {
+  const sim = createSim({ seed: 11, climate: 'temperate', tuning, enableEvents: false });
+  const deer = sim.world.animals.find(a => a.kind === 'deer');
+  assert.ok(deer, 'deer');
+  deer.alive = false;
+  deer.deadAtTick = sim.tick;
+  markCarcass(sim, deer);
+  sim.human.inventory.knife = 1;
+  const meat = sim.human.inventory.meat_raw || 0;
+  finishSkin(sim, deer);
+  assert.ok((sim.human.inventory.meat_raw || 0) > meat, 'meat from skinning');
+  assert.ok((sim.human.inventory.hide || 0) >= 1, 'hide from knife skinning');
+  assert.ok((sim.human.inventory.bone || 0) >= 1 && (sim.human.inventory.bone || 0) <= 3, '1-3 bones');
+  assert.ok(deer.skeleton, 'skeleton remains');
+  assert.equal(carcassSpriteKey(deer), 'animal_deer_skeleton');
+});
+
+test('Skinning without a knife gives a reduced yield', () => {
+  const sim = createSim({ seed: 12, climate: 'temperate', tuning, enableEvents: false });
+  const deer = sim.world.animals.find(a => a.kind === 'deer');
+  deer.alive = false;
+  deer.deadAtTick = sim.tick;
+  markCarcass(sim, deer);
+  sim.human.inventory.knife = 0;
+  finishSkin(sim, deer);
+  assert.ok((sim.human.inventory.meat_raw || 0) >= 1, 'meat without knife');
+  assert.equal(sim.human.inventory.bone || 0, 0, 'no bones without knife');
+  assert.equal(sim.human.inventory.fat || 0, 0, 'no fat without knife');
+});
+
+test('Carcasses spoil and skeletons fade', () => {
+  const sim = createSim({ seed: 13, climate: 'temperate', tuning, enableEvents: false });
+  const rabbit = sim.world.animals.find(a => a.kind === 'rabbit');
+  rabbit.alive = false;
+  rabbit.deadAtTick = sim.tick;
+  markCarcass(sim, rabbit);
+  rabbit.carcassTick = sim.tick - (tuning.tools.carcassSpoilTicks + 1);
+  updateCarcasses(sim);
+  assert.equal(rabbit.spoiled, true, 'carcass spoils');
+  rabbit.carcass = false;
+  rabbit.skeleton = true;
+  rabbit.skeletonTick = sim.tick - tuning.tools.skeletonFadeTicks - 1;
+  updateCarcasses(sim);
+  assert.equal(rabbit.skeletonGone, true, 'skeleton is cleaned up');
+});
+
+test('Hammer recipe and palisade requires hammer and axe', () => {
+  const r = tuning.recipes.hammer;
+  assert.deepEqual(r.inputs, { stone: 1, stick: 1, string: 1 });
+  assert.deepEqual(tuning.recipes.palisade.requiresTools, ['axe', 'hammer']);
+  const sim = createSim({ seed: 14, climate: 'temperate', tuning, enableEvents: false });
+  sim.human.inventory.hammer = 1;
+  assert.ok(hammerSpeed(sim) < 1, 'hammer speeds building');
+});
+
+test('Fishing rod uses a bone hook and success rises with nearby fish', () => {
+  assert.deepEqual(tuning.recipes.fishing_rod.inputs, { stick: 1, string: 1, bone: 1 });
+  assert.equal(tuning.recipes.bone_hook.inputs.bone, 1);
+  const sim = createSim({ seed: 15, climate: 'temperate', tuning, enableEvents: false });
+  sim.human.inventory.fishing_rod = 1;
+  const fish = sim.world.animals.filter(a => a.kind === 'fish');
+  const x = fish[0]?.x ?? sim.human.x;
+  const y = fish[0]?.y ?? sim.human.y;
+  const withFish = fishingSuccess(sim, x, y);
+  for (const f of fish) f.alive = false;
+  const without = fishingSuccess(sim, x, y);
+  assert.ok(withFish > without, 'nearby fish improve success ' + withFish + ' vs ' + without);
+});
+
+test('Bone needle speeds clothing and string and improves success', () => {
+  assert.equal(tuning.recipes.bone_needle.inputs.bone, 1);
+  assert.equal(tuning.recipes.bone_needle.requiresTool, 'knife');
+  const sim = createSim({ seed: 16, climate: 'temperate', tuning, enableEvents: false });
+  const before = needleFactor(sim);
+  sim.human.inventory.bone_needle = 1;
+  const after = needleFactor(sim);
+  assert.ok(after.duration < before.duration || after.duration < 1, 'needle is faster');
+  assert.ok(after.success > 0, 'needle improves success');
+});
+
+test('Waterskin fills at water and can be drunk away from the river', () => {
+  assert.deepEqual(tuning.recipes.waterskin.inputs, { hide: 1, string: 1 });
+  const sim = createSim({ seed: 17, climate: 'temperate', tuning, enableEvents: false });
+  sim.human.inventory.waterskin = 1;
+  assert.equal(fillWaterskin(sim), true);
+  assert.ok(sim.human.waterskinWater > 0, 'filled');
+  sim.human.needs.thirst = 20;
+  assert.equal(drinkWaterskin(sim), true);
+  assert.ok(sim.human.needs.thirst > 20, 'drank from waterskin');
+});
+
+test('Digging stick improves root yield', () => {
+  assert.equal(tuning.recipes.digging_stick.requiresTool, 'knife');
+  const sim = createSim({ seed: 18, climate: 'temperate', tuning, enableEvents: false });
+  assert.equal(rootBonus(sim, 'root'), 0);
+  sim.human.inventory.digging_stick = 1;
+  assert.ok(rootBonus(sim, 'root') > 0, 'better roots');
+  assert.equal(rootBonus(sim, 'berry_good'), 0);
+});
+
+test('Tool wear breaks a tool and camp repair restores it', () => {
+  const sim = createSim({ seed: 19, climate: 'temperate', tuning, enableEvents: false });
+  sim.human.inventory.knife = 1;
+  sim.human.durability = { knife: 3 };
+  wearTool(sim, 'knife', 3);
+  assert.equal(sim.human.inventory.knife || 0, 0, 'knife breaks at zero');
+  assert.ok(sim.log.some(l => l.text.includes('broke')), 'breakage logged');
+  sim.world.camp = { x: sim.human.x, y: sim.human.y, markerPos: { x: sim.human.x, y: sim.human.y } };
+  sim.human.inventory.flint = 1;
+  assert.equal(repairTool(sim, 'knife'), true);
+  assert.equal(sim.human.inventory.knife, 1);
+  assert.equal(sim.human.durability.knife, 100);
+  assert.ok(sim.log.some(l => l.text.includes('Repaired the knife')), 'repair logged');
+  assert.equal(durabilityBarKey(100), 'ui_durability_full');
+  assert.equal(durabilityBarKey(50), 'ui_durability_mid');
+  assert.equal(durabilityBarKey(10), 'ui_durability_low');
+  assert.equal(durabilityBarKey(0), 'ui_durability_empty');
+  assert.equal(toolsItemArtKey('hammer', 20), 'item_hammer_stone_worn');
+  assert.equal(toolsItemArtKey('fishing_rod', 100), 'item_rod');
+});
+
 
 console.log('\n=== BALANCE REPORT (' + RUNS_PER_CLIMATE + ' seeded runs per climate, max 12d) ===');
 console.log(JSON.stringify({ temperate: tempSum, cold: coldSum }, null, 2));

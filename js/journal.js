@@ -42,11 +42,14 @@ const SKILL_META = [
   { id: 'sewing',      label: 'Sewing',        art: 'item_clothing_hide', crafts: 'String, clothing, tent, bed, basket, rack' },
   { id: 'archery',     label: 'Archery',       art: 'item_bow' },
   { id: 'woodcutting', label: 'Woodcutting',   art: 'item_axe_stone', crafts: 'Fence, palisade' },
+  { id: 'fishing',     label: 'Fishing',       art: 'item_rod', crafts: 'Fishing rod' },
+  { id: 'skinning',    label: 'Skinning',      art: 'item_knife_stone', crafts: 'Carcasses' },
 ];
 
 const RECIPE_ORDER = [
   'fire', 'knife', 'spear', 'string', 'bow', 'arrows', 'axe', 'cooking', 'clothing', 'bed', 'tent',
-  'basket', 'drying_rack', 'torch', 'fence', 'palisade'
+  'basket', 'drying_rack', 'torch', 'fence', 'palisade',
+  'hammer', 'bone_hook', 'fishing_rod', 'bone_needle', 'waterskin', 'digging_stick'
 ];
 
 const PLACE_META = [
@@ -324,7 +327,7 @@ export function createJournal({ art, tuning, onClose }) {
       const attempts = sim.human.animalAttempts?.[a.id] || 0;
       const sub = !seen
         ? 'Not yet sighted'
-        : (kills > 0 ? (kills + ' caught') : (attempts > 0 ? (attempts + ' tried') : 'Sighted'));
+        : (kills > 0 ? (kills + ' caught' + (a.id !== 'fish' ? ' · carcass to skin' : '')) : (attempts > 0 ? (attempts + ' tried') : 'Sighted'));
       return '<button class="j-card ' + (seen ? '' : 'is-unknown') + '" data-jentry="' + a.id + '" data-jtitle="' + (seen ? a.label : 'Unknown Creature') + '">'
         + '<div class="j-portrait" style="background-image:url(\'' + frameSrc + '\')">'
         +   imgTag(art, artKey, 'j-portrait-img', seen ? a.label : 'Unknown')

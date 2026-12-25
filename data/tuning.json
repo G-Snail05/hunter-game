@@ -429,6 +429,49 @@
       "food": 42,
       "healthDelta": 4,
       "staminaDelta": 8
+    },
+    "bone": {
+      "id": "bone",
+      "label": "Bone"
+    },
+    "hammer": {
+      "id": "hammer",
+      "label": "Hammer"
+    },
+    "fishing_rod": {
+      "id": "fishing_rod",
+      "label": "Fishing Rod"
+    },
+    "bone_needle": {
+      "id": "bone_needle",
+      "label": "Bone Needle"
+    },
+    "waterskin": {
+      "id": "waterskin",
+      "label": "Waterskin"
+    },
+    "digging_stick": {
+      "id": "digging_stick",
+      "label": "Digging Stick"
+    },
+    "fish_raw": {
+      "id": "fish_raw",
+      "label": "Raw Fish",
+      "food": 28,
+      "healthDelta": -1,
+      "staminaDelta": 4
+    },
+    "fish_cooked": {
+      "id": "fish_cooked",
+      "label": "Cooked Fish",
+      "food": 50,
+      "healthDelta": 7,
+      "staminaDelta": 10,
+      "intelligenceBoost": 0.3
+    },
+    "bone_hook": {
+      "id": "bone_hook",
+      "label": "Bone Hook"
     }
   },
   "recipes": {
@@ -625,7 +668,79 @@
       "requiresCamp": true,
       "output": "palisade_section",
       "baseDiscoverChance": 0.42,
-      "category": "defense"
+      "category": "defense",
+      "requiresTools": [
+        "axe",
+        "hammer"
+      ]
+    },
+    "hammer": {
+      "id": "hammer",
+      "label": "Stone Hammer",
+      "inputs": {
+        "stone": 1,
+        "stick": 1,
+        "string": 1
+      },
+      "output": "hammer",
+      "baseDiscoverChance": 0.5,
+      "category": "tool"
+    },
+    "fishing_rod": {
+      "id": "fishing_rod",
+      "label": "Fishing Rod",
+      "inputs": {
+        "stick": 1,
+        "string": 1,
+        "bone": 1
+      },
+      "output": "fishing_rod",
+      "baseDiscoverChance": 0.46,
+      "category": "tool"
+    },
+    "bone_needle": {
+      "id": "bone_needle",
+      "label": "Bone Needle",
+      "inputs": {
+        "bone": 1
+      },
+      "requiresTool": "knife",
+      "output": "bone_needle",
+      "baseDiscoverChance": 0.48,
+      "category": "tool"
+    },
+    "waterskin": {
+      "id": "waterskin",
+      "label": "Waterskin",
+      "inputs": {
+        "hide": 1,
+        "string": 1
+      },
+      "output": "waterskin",
+      "baseDiscoverChance": 0.5,
+      "category": "tool"
+    },
+    "digging_stick": {
+      "id": "digging_stick",
+      "label": "Digging Stick",
+      "inputs": {
+        "stick": 1
+      },
+      "requiresTool": "knife",
+      "output": "digging_stick",
+      "baseDiscoverChance": 0.52,
+      "category": "tool"
+    },
+    "bone_hook": {
+      "id": "bone_hook",
+      "label": "Bone Hook",
+      "inputs": {
+        "bone": 1
+      },
+      "requiresTool": "knife",
+      "output": "bone_hook",
+      "baseDiscoverChance": 0.5,
+      "category": "tool"
     }
   },
   "learning": {
@@ -851,7 +966,7 @@
       "choices": [
         {
           "label": "Let it taste one",
-          "outcome": "Bitter! Its stomach churns \u2014 a hard lesson it won't soon forget.",
+          "outcome": "Bitter! Its stomach churns — a hard lesson it won't soon forget.",
           "effects": {
             "needDelta": {
               "health": -10,
@@ -927,7 +1042,7 @@
         },
         {
           "label": "Steer clear of predators",
-          "outcome": "Wise caution \u2014 a wolf trots past moments later.",
+          "outcome": "Wise caution — a wolf trots past moments later.",
           "effects": {
             "needDelta": {
               "stamina": 5
@@ -1020,6 +1135,14 @@
       "campFireFuelTicks": 600,
       "staminaCost": 7,
       "chopCooldownTicks": 10
+    },
+    "fishing": {
+      "maxLevel": 3,
+      "usesPerLevel": 3
+    },
+    "skinning": {
+      "maxLevel": 3,
+      "usesPerLevel": 3
     }
   },
   "crafting": {
@@ -1039,7 +1162,13 @@
       "drying_rack": "sewing",
       "torch": "firemaking",
       "fence": "woodcutting",
-      "palisade": "woodcutting"
+      "palisade": "woodcutting",
+      "hammer": "knapping",
+      "fishing_rod": "sewing",
+      "bone_needle": "knapping",
+      "waterskin": "sewing",
+      "digging_stick": "knapping",
+      "bone_hook": "knapping"
     },
     "durationSec": {
       "spear": 1.6,
@@ -1057,7 +1186,13 @@
       "drying_rack": 2.8,
       "torch": 2.2,
       "fence": 2.2,
-      "palisade": 3.6
+      "palisade": 3.6,
+      "hammer": 2.8,
+      "fishing_rod": 3.0,
+      "bone_needle": 2.2,
+      "waterskin": 2.6,
+      "digging_stick": 1.8,
+      "bone_hook": 1.6
     },
     "durationSkillReductionPerLevel": 0.14,
     "minDurationSec": 0.6,
@@ -1071,7 +1206,13 @@
       "drying_rack": 5.2,
       "torch": 5.2,
       "fence": 5.0,
-      "palisade": 6.4
+      "palisade": 6.4,
+      "hammer": 5.2,
+      "fishing_rod": 5.4,
+      "bone_needle": 5.3,
+      "waterskin": 5.2,
+      "digging_stick": 5.0,
+      "bone_hook": 5.2
     },
     "intelAttemptSlope": 0.07,
     "baseSuccess": {
@@ -1090,7 +1231,13 @@
       "drying_rack": 0.58,
       "torch": 0.6,
       "fence": 0.66,
-      "palisade": 0.5
+      "palisade": 0.5,
+      "hammer": 0.58,
+      "fishing_rod": 0.52,
+      "bone_needle": 0.6,
+      "waterskin": 0.58,
+      "digging_stick": 0.66,
+      "bone_hook": 0.62
     },
     "successPerSkillLevel": 0.13,
     "successPerIntelPoint": 0.04,
@@ -1147,7 +1294,19 @@
       },
       "palisade": {
         "log": 1
-      }
+      },
+      "hammer": {
+        "string": 1
+      },
+      "fishing_rod": {
+        "string": 1
+      },
+      "bone_needle": {},
+      "waterskin": {
+        "string": 1
+      },
+      "digging_stick": {},
+      "bone_hook": {}
     },
     "safeguardSuccessThreshold": 0.78,
     "freezingTemp": 40,
@@ -1168,7 +1327,12 @@
       "drying_rack": "Fumbled the drying rack; a stick split.",
       "torch": "Fumbled the torch; the fat dripped away.",
       "fence": "Fumbled the fence; the binding slipped.",
-      "palisade": "Fumbled the palisade; a stake split."
+      "palisade": "Fumbled the palisade; a stake split.",
+      "hammer": "The hammer head would not stay bound.",
+      "fishing_rod": "The line slipped off the rod.",
+      "bone_needle": "The bone split while shaping the needle.",
+      "waterskin": "The hide would not hold water.",
+      "digging_stick": "The digging stick snapped."
     }
   },
   "camp2": {
@@ -1191,7 +1355,16 @@
       "fibre": 0.062,
       "fat": 0.1,
       "log": 0.6,
-      "clothing": 0.0
+      "clothing": 0.0,
+      "bone": 0.08,
+      "hammer": 0.4,
+      "fishing_rod": 0.3,
+      "bone_needle": 0.04,
+      "waterskin": 0.25,
+      "digging_stick": 0.22,
+      "fish_raw": 0.22,
+      "fish_cooked": 0.2,
+      "bone_hook": 0.05
     },
     "dropPriority": [
       "stone",
@@ -1265,5 +1438,49 @@
     "wallDamagedAt": 1,
     "torchTendCooldownTicks": 300,
     "storageDesireWeight": 24
+  },
+  "tools": {
+    "maxDurability": 100,
+    "wearPerUse": 3,
+    "wearSkin": 4,
+    "wearFish": 3,
+    "wearHunt": 3,
+    "wearChop": 3,
+    "wearBuild": 4,
+    "wearSew": 3,
+    "wearDig": 2,
+    "wornBelow": 35,
+    "wornPenalty": 0.08,
+    "repairBelow": 42,
+    "repairMaterial": {
+      "knife": "flint",
+      "spear": "stick",
+      "axe": "stone",
+      "hammer": "stone",
+      "fishing_rod": "stick",
+      "bone_needle": "bone",
+      "digging_stick": "stick",
+      "bow": "string"
+    },
+    "skinSeconds": 3.2,
+    "noKnifeMeatLoss": 0,
+    "noKnifeHideChance": 0.5,
+    "boneMin": 1,
+    "boneMax": 3,
+    "carcassSpoilTicks": 1400,
+    "skeletonFadeTicks": 900,
+    "predatorSmellRadius": 7,
+    "predatorSmellChance": 0.18,
+    "fishRadius": 6,
+    "fishBaseSuccess": 0.34,
+    "fishSkillBonus": 0.12,
+    "fishNearbyBonus": 0.14,
+    "fishSeconds": 4.2,
+    "waterskinCapacity": 3,
+    "waterskinDrink": 28,
+    "hammerBuildFactor": 0.72,
+    "needleDurationFactor": 0.7,
+    "needleSuccessBonus": 0.12,
+    "digRootBonus": 8
   }
 }

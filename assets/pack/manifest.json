@@ -32,8 +32,8 @@
   "temp_cold": "#3d8ef0"
  },
  "counts": {
-  "base_keys": 819,
-  "with_hc": 1638
+  "base_keys": 1066,
+  "with_hc": 2132
  },
  "assets": [
   {
@@ -43796,6 +43796,6762 @@
    "hc_of": "item_fibre_dimmed",
    "dimmed_of": "item_fibre",
    "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_hammer_stone",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_hammer_stone.png",
+    "1x": "1x/item_hammer_stone.png",
+    "2x": "2x/item_hammer_stone.png",
+    "3x": "3x/item_hammer_stone.png"
+   },
+   "group": "tools",
+   "note": "stone hammer (stone + stick + string)",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "icon_hammer_stone",
+   "category": "icon",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/icon_hammer_stone.png",
+    "1x": "1x/icon_hammer_stone.png",
+    "2x": "2x/icon_hammer_stone.png",
+    "3x": "3x/icon_hammer_stone.png"
+   },
+   "group": "tools",
+   "note": "journal/crafting icon; same art as item_hammer_stone"
+  },
+  {
+   "key": "item_rod",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_rod.png",
+    "1x": "1x/item_rod.png",
+    "2x": "2x/item_rod.png",
+    "3x": "3x/item_rod.png"
+   },
+   "group": "tools",
+   "note": "fishing rod (stick + string + bone hook)",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "icon_rod",
+   "category": "icon",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/icon_rod.png",
+    "1x": "1x/icon_rod.png",
+    "2x": "2x/icon_rod.png",
+    "3x": "3x/icon_rod.png"
+   },
+   "group": "tools",
+   "note": "journal/crafting icon; same art as item_rod"
+  },
+  {
+   "key": "item_hook_bone",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_hook_bone.png",
+    "1x": "1x/item_hook_bone.png",
+    "2x": "2x/item_hook_bone.png",
+    "3x": "3x/item_hook_bone.png"
+   },
+   "group": "tools",
+   "note": "bone hook",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "icon_hook_bone",
+   "category": "icon",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/icon_hook_bone.png",
+    "1x": "1x/icon_hook_bone.png",
+    "2x": "2x/icon_hook_bone.png",
+    "3x": "3x/icon_hook_bone.png"
+   },
+   "group": "tools",
+   "note": "journal/crafting icon; same art as item_hook_bone"
+  },
+  {
+   "key": "item_needle_bone",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_needle_bone.png",
+    "1x": "1x/item_needle_bone.png",
+    "2x": "2x/item_needle_bone.png",
+    "3x": "3x/item_needle_bone.png"
+   },
+   "group": "tools",
+   "note": "bone needle",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "icon_needle_bone",
+   "category": "icon",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/icon_needle_bone.png",
+    "1x": "1x/icon_needle_bone.png",
+    "2x": "2x/icon_needle_bone.png",
+    "3x": "3x/icon_needle_bone.png"
+   },
+   "group": "tools",
+   "note": "journal/crafting icon; same art as item_needle_bone"
+  },
+  {
+   "key": "item_waterskin",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_waterskin.png",
+    "1x": "1x/item_waterskin.png",
+    "2x": "2x/item_waterskin.png",
+    "3x": "3x/item_waterskin.png"
+   },
+   "group": "tools",
+   "note": "waterskin, empty",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "icon_waterskin",
+   "category": "icon",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/icon_waterskin.png",
+    "1x": "1x/icon_waterskin.png",
+    "2x": "2x/icon_waterskin.png",
+    "3x": "3x/icon_waterskin.png"
+   },
+   "group": "tools",
+   "note": "journal/crafting icon; same art as item_waterskin"
+  },
+  {
+   "key": "item_waterskin_full",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_waterskin_full.png",
+    "1x": "1x/item_waterskin_full.png",
+    "2x": "2x/item_waterskin_full.png",
+    "3x": "3x/item_waterskin_full.png"
+   },
+   "group": "tools",
+   "note": "waterskin, full",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "icon_waterskin_full",
+   "category": "icon",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/icon_waterskin_full.png",
+    "1x": "1x/icon_waterskin_full.png",
+    "2x": "2x/icon_waterskin_full.png",
+    "3x": "3x/icon_waterskin_full.png"
+   },
+   "group": "tools",
+   "note": "journal/crafting icon; same art as item_waterskin_full"
+  },
+  {
+   "key": "item_digging_stick",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_digging_stick.png",
+    "1x": "1x/item_digging_stick.png",
+    "2x": "2x/item_digging_stick.png",
+    "3x": "3x/item_digging_stick.png"
+   },
+   "group": "tools",
+   "note": "digging stick, fire-hardened point",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "icon_digging_stick",
+   "category": "icon",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/icon_digging_stick.png",
+    "1x": "1x/icon_digging_stick.png",
+    "2x": "2x/icon_digging_stick.png",
+    "3x": "3x/icon_digging_stick.png"
+   },
+   "group": "tools",
+   "note": "journal/crafting icon; same art as item_digging_stick"
+  },
+  {
+   "key": "item_bone",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_bone.png",
+    "1x": "1x/item_bone.png",
+    "2x": "2x/item_bone.png",
+    "3x": "3x/item_bone.png"
+   },
+   "group": "tools",
+   "note": "bone",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "icon_bone",
+   "category": "icon",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/icon_bone.png",
+    "1x": "1x/icon_bone.png",
+    "2x": "2x/icon_bone.png",
+    "3x": "3x/icon_bone.png"
+   },
+   "group": "tools",
+   "note": "journal/crafting icon; same art as item_bone"
+  },
+  {
+   "key": "item_fish_raw",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_fish_raw.png",
+    "1x": "1x/item_fish_raw.png",
+    "2x": "2x/item_fish_raw.png",
+    "3x": "3x/item_fish_raw.png"
+   },
+   "group": "tools",
+   "note": "raw fish (the dead fish sprite, used as an item)",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_fish_cooked",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_fish_cooked.png",
+    "1x": "1x/item_fish_cooked.png",
+    "2x": "2x/item_fish_cooked.png",
+    "3x": "3x/item_fish_cooked.png"
+   },
+   "group": "tools",
+   "note": "cooked fish: golden-brown with grill marks",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_knife_stone_worn",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_knife_stone_worn.png",
+    "1x": "1x/item_knife_stone_worn.png",
+    "2x": "2x/item_knife_stone_worn.png",
+    "3x": "3x/item_knife_stone_worn.png"
+   },
+   "group": "tools",
+   "wear_of": "item_knife_stone",
+   "state": "worn",
+   "note": "worn: chips, cracks, dulled colours",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_knife_stone_broken",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_knife_stone_broken.png",
+    "1x": "1x/item_knife_stone_broken.png",
+    "2x": "2x/item_knife_stone_broken.png",
+    "3x": "3x/item_knife_stone_broken.png"
+   },
+   "group": "tools",
+   "wear_of": "item_knife_stone",
+   "state": "broken",
+   "note": "broken: snapped in two, halves apart",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_spear_worn",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_spear_worn.png",
+    "1x": "1x/item_spear_worn.png",
+    "2x": "2x/item_spear_worn.png",
+    "3x": "3x/item_spear_worn.png"
+   },
+   "group": "tools",
+   "wear_of": "item_spear",
+   "state": "worn",
+   "note": "worn: chips, cracks, dulled colours",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_spear_broken",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_spear_broken.png",
+    "1x": "1x/item_spear_broken.png",
+    "2x": "2x/item_spear_broken.png",
+    "3x": "3x/item_spear_broken.png"
+   },
+   "group": "tools",
+   "wear_of": "item_spear",
+   "state": "broken",
+   "note": "broken: snapped in two, halves apart",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_axe_stone_worn",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_axe_stone_worn.png",
+    "1x": "1x/item_axe_stone_worn.png",
+    "2x": "2x/item_axe_stone_worn.png",
+    "3x": "3x/item_axe_stone_worn.png"
+   },
+   "group": "tools",
+   "wear_of": "item_axe_stone",
+   "state": "worn",
+   "note": "worn: chips, cracks, dulled colours",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_axe_stone_broken",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_axe_stone_broken.png",
+    "1x": "1x/item_axe_stone_broken.png",
+    "2x": "2x/item_axe_stone_broken.png",
+    "3x": "3x/item_axe_stone_broken.png"
+   },
+   "group": "tools",
+   "wear_of": "item_axe_stone",
+   "state": "broken",
+   "note": "broken: snapped in two, halves apart",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_hammer_stone_worn",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_hammer_stone_worn.png",
+    "1x": "1x/item_hammer_stone_worn.png",
+    "2x": "2x/item_hammer_stone_worn.png",
+    "3x": "3x/item_hammer_stone_worn.png"
+   },
+   "group": "tools",
+   "wear_of": "item_hammer_stone",
+   "state": "worn",
+   "note": "worn: chips, cracks, dulled colours",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_hammer_stone_broken",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_hammer_stone_broken.png",
+    "1x": "1x/item_hammer_stone_broken.png",
+    "2x": "2x/item_hammer_stone_broken.png",
+    "3x": "3x/item_hammer_stone_broken.png"
+   },
+   "group": "tools",
+   "wear_of": "item_hammer_stone",
+   "state": "broken",
+   "note": "broken: snapped in two, halves apart",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_rod_worn",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_rod_worn.png",
+    "1x": "1x/item_rod_worn.png",
+    "2x": "2x/item_rod_worn.png",
+    "3x": "3x/item_rod_worn.png"
+   },
+   "group": "tools",
+   "wear_of": "item_rod",
+   "state": "worn",
+   "note": "worn: chips, cracks, dulled colours",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_rod_broken",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_rod_broken.png",
+    "1x": "1x/item_rod_broken.png",
+    "2x": "2x/item_rod_broken.png",
+    "3x": "3x/item_rod_broken.png"
+   },
+   "group": "tools",
+   "wear_of": "item_rod",
+   "state": "broken",
+   "note": "broken: snapped in two, halves apart",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_needle_bone_worn",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_needle_bone_worn.png",
+    "1x": "1x/item_needle_bone_worn.png",
+    "2x": "2x/item_needle_bone_worn.png",
+    "3x": "3x/item_needle_bone_worn.png"
+   },
+   "group": "tools",
+   "wear_of": "item_needle_bone",
+   "state": "worn",
+   "note": "worn: chips, cracks, dulled colours",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_needle_bone_broken",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_needle_bone_broken.png",
+    "1x": "1x/item_needle_bone_broken.png",
+    "2x": "2x/item_needle_bone_broken.png",
+    "3x": "3x/item_needle_bone_broken.png"
+   },
+   "group": "tools",
+   "wear_of": "item_needle_bone",
+   "state": "broken",
+   "note": "broken: snapped in two, halves apart",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_digging_stick_worn",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_digging_stick_worn.png",
+    "1x": "1x/item_digging_stick_worn.png",
+    "2x": "2x/item_digging_stick_worn.png",
+    "3x": "3x/item_digging_stick_worn.png"
+   },
+   "group": "tools",
+   "wear_of": "item_digging_stick",
+   "state": "worn",
+   "note": "worn: chips, cracks, dulled colours",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_digging_stick_broken",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_digging_stick_broken.png",
+    "1x": "1x/item_digging_stick_broken.png",
+    "2x": "2x/item_digging_stick_broken.png",
+    "3x": "3x/item_digging_stick_broken.png"
+   },
+   "group": "tools",
+   "wear_of": "item_digging_stick",
+   "state": "broken",
+   "note": "broken: snapped in two, halves apart",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_bow_worn",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_bow_worn.png",
+    "1x": "1x/item_bow_worn.png",
+    "2x": "2x/item_bow_worn.png",
+    "3x": "3x/item_bow_worn.png"
+   },
+   "group": "tools",
+   "wear_of": "item_bow",
+   "state": "worn",
+   "note": "worn: chips, cracks, dulled colours",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_bow_broken",
+   "category": "item",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_bow_broken.png",
+    "1x": "1x/item_bow_broken.png",
+    "2x": "2x/item_bow_broken.png",
+    "3x": "3x/item_bow_broken.png"
+   },
+   "group": "tools",
+   "wear_of": "item_bow",
+   "state": "broken",
+   "note": "broken: snapped in two, halves apart",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "ui_durability_full",
+   "category": "ui",
+   "native_size": [
+    16,
+    3
+   ],
+   "css_size_1x": [
+    32,
+    6
+   ],
+   "files": {
+    "native": "native/ui_durability_full.png",
+    "1x": "1x/ui_durability_full.png",
+    "2x": "2x/ui_durability_full.png",
+    "3x": "3x/ui_durability_full.png"
+   },
+   "group": "tools",
+   "state": "full",
+   "note": "16x3 durability bar for inventory chips; draw along the bottom of the chip. full green, mid yellow, low red, empty dark"
+  },
+  {
+   "key": "ui_durability_mid",
+   "category": "ui",
+   "native_size": [
+    16,
+    3
+   ],
+   "css_size_1x": [
+    32,
+    6
+   ],
+   "files": {
+    "native": "native/ui_durability_mid.png",
+    "1x": "1x/ui_durability_mid.png",
+    "2x": "2x/ui_durability_mid.png",
+    "3x": "3x/ui_durability_mid.png"
+   },
+   "group": "tools",
+   "state": "mid",
+   "note": "16x3 durability bar for inventory chips; draw along the bottom of the chip. full green, mid yellow, low red, empty dark"
+  },
+  {
+   "key": "ui_durability_low",
+   "category": "ui",
+   "native_size": [
+    16,
+    3
+   ],
+   "css_size_1x": [
+    32,
+    6
+   ],
+   "files": {
+    "native": "native/ui_durability_low.png",
+    "1x": "1x/ui_durability_low.png",
+    "2x": "2x/ui_durability_low.png",
+    "3x": "3x/ui_durability_low.png"
+   },
+   "group": "tools",
+   "state": "low",
+   "note": "16x3 durability bar for inventory chips; draw along the bottom of the chip. full green, mid yellow, low red, empty dark"
+  },
+  {
+   "key": "ui_durability_empty",
+   "category": "ui",
+   "native_size": [
+    16,
+    3
+   ],
+   "css_size_1x": [
+    32,
+    6
+   ],
+   "files": {
+    "native": "native/ui_durability_empty.png",
+    "1x": "1x/ui_durability_empty.png",
+    "2x": "2x/ui_durability_empty.png",
+    "3x": "3x/ui_durability_empty.png"
+   },
+   "group": "tools",
+   "state": "empty",
+   "note": "16x3 durability bar for inventory chips; draw along the bottom of the chip. full green, mid yellow, low red, empty dark"
+  },
+  {
+   "key": "animal_deer_carcass",
+   "category": "animal",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_carcass.png",
+    "1x": "1x/animal_deer_carcass.png",
+    "2x": "2x/animal_deer_carcass.png",
+    "3x": "3x/animal_deer_carcass.png"
+   },
+   "group": "tools",
+   "note": "carcass: hide opened along the belly, flesh and ribs showing",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_deer_carcass_left",
+   "category": "animal",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_carcass_left.png",
+    "1x": "1x/animal_deer_carcass_left.png",
+    "2x": "2x/animal_deer_carcass_left.png",
+    "3x": "3x/animal_deer_carcass_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_deer_carcass",
+   "note": "carcass: hide opened along the belly, flesh and ribs showing",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_deer_skeleton",
+   "category": "animal",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_skeleton.png",
+    "1x": "1x/animal_deer_skeleton.png",
+    "2x": "2x/animal_deer_skeleton.png",
+    "3x": "3x/animal_deer_skeleton.png"
+   },
+   "group": "tools",
+   "note": "skeleton: bones",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_deer_skeleton_left",
+   "category": "animal",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_skeleton_left.png",
+    "1x": "1x/animal_deer_skeleton_left.png",
+    "2x": "2x/animal_deer_skeleton_left.png",
+    "3x": "3x/animal_deer_skeleton_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_deer_skeleton",
+   "note": "skeleton: bones",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_deer_skeleton_faded",
+   "category": "animal",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_skeleton_faded.png",
+    "1x": "1x/animal_deer_skeleton_faded.png",
+    "2x": "2x/animal_deer_skeleton_faded.png",
+    "3x": "3x/animal_deer_skeleton_faded.png"
+   },
+   "group": "tools",
+   "note": "faded skeleton: bones dulled and partly gone, semi-transparent",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_deer_skeleton_faded_left",
+   "category": "animal",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_skeleton_faded_left.png",
+    "1x": "1x/animal_deer_skeleton_faded_left.png",
+    "2x": "2x/animal_deer_skeleton_faded_left.png",
+    "3x": "3x/animal_deer_skeleton_faded_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_deer_skeleton_faded",
+   "note": "faded skeleton: bones dulled and partly gone, semi-transparent",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_boar_carcass",
+   "category": "animal",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_carcass.png",
+    "1x": "1x/animal_boar_carcass.png",
+    "2x": "2x/animal_boar_carcass.png",
+    "3x": "3x/animal_boar_carcass.png"
+   },
+   "group": "tools",
+   "note": "carcass: hide opened along the belly, flesh and ribs showing",
+   "canvas": [
+    24,
+    16
+   ],
+   "anchor": [
+    12,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_boar_carcass_left",
+   "category": "animal",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_carcass_left.png",
+    "1x": "1x/animal_boar_carcass_left.png",
+    "2x": "2x/animal_boar_carcass_left.png",
+    "3x": "3x/animal_boar_carcass_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_boar_carcass",
+   "note": "carcass: hide opened along the belly, flesh and ribs showing",
+   "canvas": [
+    24,
+    16
+   ],
+   "anchor": [
+    12,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_boar_skeleton",
+   "category": "animal",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_skeleton.png",
+    "1x": "1x/animal_boar_skeleton.png",
+    "2x": "2x/animal_boar_skeleton.png",
+    "3x": "3x/animal_boar_skeleton.png"
+   },
+   "group": "tools",
+   "note": "skeleton: bones",
+   "canvas": [
+    24,
+    16
+   ],
+   "anchor": [
+    12,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_boar_skeleton_left",
+   "category": "animal",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_skeleton_left.png",
+    "1x": "1x/animal_boar_skeleton_left.png",
+    "2x": "2x/animal_boar_skeleton_left.png",
+    "3x": "3x/animal_boar_skeleton_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_boar_skeleton",
+   "note": "skeleton: bones",
+   "canvas": [
+    24,
+    16
+   ],
+   "anchor": [
+    12,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_boar_skeleton_faded",
+   "category": "animal",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_skeleton_faded.png",
+    "1x": "1x/animal_boar_skeleton_faded.png",
+    "2x": "2x/animal_boar_skeleton_faded.png",
+    "3x": "3x/animal_boar_skeleton_faded.png"
+   },
+   "group": "tools",
+   "note": "faded skeleton: bones dulled and partly gone, semi-transparent",
+   "canvas": [
+    24,
+    16
+   ],
+   "anchor": [
+    12,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_boar_skeleton_faded_left",
+   "category": "animal",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_skeleton_faded_left.png",
+    "1x": "1x/animal_boar_skeleton_faded_left.png",
+    "2x": "2x/animal_boar_skeleton_faded_left.png",
+    "3x": "3x/animal_boar_skeleton_faded_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_boar_skeleton_faded",
+   "note": "faded skeleton: bones dulled and partly gone, semi-transparent",
+   "canvas": [
+    24,
+    16
+   ],
+   "anchor": [
+    12,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_wolf_carcass",
+   "category": "animal",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_carcass.png",
+    "1x": "1x/animal_wolf_carcass.png",
+    "2x": "2x/animal_wolf_carcass.png",
+    "3x": "3x/animal_wolf_carcass.png"
+   },
+   "group": "tools",
+   "note": "carcass: hide opened along the belly, flesh and ribs showing",
+   "canvas": [
+    32,
+    16
+   ],
+   "anchor": [
+    16,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_wolf_carcass_left",
+   "category": "animal",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_carcass_left.png",
+    "1x": "1x/animal_wolf_carcass_left.png",
+    "2x": "2x/animal_wolf_carcass_left.png",
+    "3x": "3x/animal_wolf_carcass_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_wolf_carcass",
+   "note": "carcass: hide opened along the belly, flesh and ribs showing",
+   "canvas": [
+    32,
+    16
+   ],
+   "anchor": [
+    16,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_wolf_skeleton",
+   "category": "animal",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_skeleton.png",
+    "1x": "1x/animal_wolf_skeleton.png",
+    "2x": "2x/animal_wolf_skeleton.png",
+    "3x": "3x/animal_wolf_skeleton.png"
+   },
+   "group": "tools",
+   "note": "skeleton: bones",
+   "canvas": [
+    32,
+    16
+   ],
+   "anchor": [
+    16,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_wolf_skeleton_left",
+   "category": "animal",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_skeleton_left.png",
+    "1x": "1x/animal_wolf_skeleton_left.png",
+    "2x": "2x/animal_wolf_skeleton_left.png",
+    "3x": "3x/animal_wolf_skeleton_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_wolf_skeleton",
+   "note": "skeleton: bones",
+   "canvas": [
+    32,
+    16
+   ],
+   "anchor": [
+    16,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_wolf_skeleton_faded",
+   "category": "animal",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_skeleton_faded.png",
+    "1x": "1x/animal_wolf_skeleton_faded.png",
+    "2x": "2x/animal_wolf_skeleton_faded.png",
+    "3x": "3x/animal_wolf_skeleton_faded.png"
+   },
+   "group": "tools",
+   "note": "faded skeleton: bones dulled and partly gone, semi-transparent",
+   "canvas": [
+    32,
+    16
+   ],
+   "anchor": [
+    16,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_wolf_skeleton_faded_left",
+   "category": "animal",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_skeleton_faded_left.png",
+    "1x": "1x/animal_wolf_skeleton_faded_left.png",
+    "2x": "2x/animal_wolf_skeleton_faded_left.png",
+    "3x": "3x/animal_wolf_skeleton_faded_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_wolf_skeleton_faded",
+   "note": "faded skeleton: bones dulled and partly gone, semi-transparent",
+   "canvas": [
+    32,
+    16
+   ],
+   "anchor": [
+    16,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_bear_carcass",
+   "category": "animal",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_carcass.png",
+    "1x": "1x/animal_bear_carcass.png",
+    "2x": "2x/animal_bear_carcass.png",
+    "3x": "3x/animal_bear_carcass.png"
+   },
+   "group": "tools",
+   "note": "carcass: hide opened along the belly, flesh and ribs showing",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_bear_carcass_left",
+   "category": "animal",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_carcass_left.png",
+    "1x": "1x/animal_bear_carcass_left.png",
+    "2x": "2x/animal_bear_carcass_left.png",
+    "3x": "3x/animal_bear_carcass_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_bear_carcass",
+   "note": "carcass: hide opened along the belly, flesh and ribs showing",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_bear_skeleton",
+   "category": "animal",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_skeleton.png",
+    "1x": "1x/animal_bear_skeleton.png",
+    "2x": "2x/animal_bear_skeleton.png",
+    "3x": "3x/animal_bear_skeleton.png"
+   },
+   "group": "tools",
+   "note": "skeleton: bones",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_bear_skeleton_left",
+   "category": "animal",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_skeleton_left.png",
+    "1x": "1x/animal_bear_skeleton_left.png",
+    "2x": "2x/animal_bear_skeleton_left.png",
+    "3x": "3x/animal_bear_skeleton_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_bear_skeleton",
+   "note": "skeleton: bones",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_bear_skeleton_faded",
+   "category": "animal",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_skeleton_faded.png",
+    "1x": "1x/animal_bear_skeleton_faded.png",
+    "2x": "2x/animal_bear_skeleton_faded.png",
+    "3x": "3x/animal_bear_skeleton_faded.png"
+   },
+   "group": "tools",
+   "note": "faded skeleton: bones dulled and partly gone, semi-transparent",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_bear_skeleton_faded_left",
+   "category": "animal",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_skeleton_faded_left.png",
+    "1x": "1x/animal_bear_skeleton_faded_left.png",
+    "2x": "2x/animal_bear_skeleton_faded_left.png",
+    "3x": "3x/animal_bear_skeleton_faded_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_bear_skeleton_faded",
+   "note": "faded skeleton: bones dulled and partly gone, semi-transparent",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_rabbit_carcass",
+   "category": "animal",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_carcass.png",
+    "1x": "1x/animal_rabbit_carcass.png",
+    "2x": "2x/animal_rabbit_carcass.png",
+    "3x": "3x/animal_rabbit_carcass.png"
+   },
+   "group": "tools",
+   "note": "carcass: hide opened along the belly, flesh and ribs showing",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_rabbit_carcass_left",
+   "category": "animal",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_carcass_left.png",
+    "1x": "1x/animal_rabbit_carcass_left.png",
+    "2x": "2x/animal_rabbit_carcass_left.png",
+    "3x": "3x/animal_rabbit_carcass_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_rabbit_carcass",
+   "note": "carcass: hide opened along the belly, flesh and ribs showing",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_rabbit_skeleton",
+   "category": "animal",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_skeleton.png",
+    "1x": "1x/animal_rabbit_skeleton.png",
+    "2x": "2x/animal_rabbit_skeleton.png",
+    "3x": "3x/animal_rabbit_skeleton.png"
+   },
+   "group": "tools",
+   "note": "skeleton: bones",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_rabbit_skeleton_left",
+   "category": "animal",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_skeleton_left.png",
+    "1x": "1x/animal_rabbit_skeleton_left.png",
+    "2x": "2x/animal_rabbit_skeleton_left.png",
+    "3x": "3x/animal_rabbit_skeleton_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_rabbit_skeleton",
+   "note": "skeleton: bones",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_rabbit_skeleton_faded",
+   "category": "animal",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_skeleton_faded.png",
+    "1x": "1x/animal_rabbit_skeleton_faded.png",
+    "2x": "2x/animal_rabbit_skeleton_faded.png",
+    "3x": "3x/animal_rabbit_skeleton_faded.png"
+   },
+   "group": "tools",
+   "note": "faded skeleton: bones dulled and partly gone, semi-transparent",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_rabbit_skeleton_faded_left",
+   "category": "animal",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_skeleton_faded_left.png",
+    "1x": "1x/animal_rabbit_skeleton_faded_left.png",
+    "2x": "2x/animal_rabbit_skeleton_faded_left.png",
+    "3x": "3x/animal_rabbit_skeleton_faded_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_rabbit_skeleton_faded",
+   "note": "faded skeleton: bones dulled and partly gone, semi-transparent",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_chicken_carcass",
+   "category": "animal",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_carcass.png",
+    "1x": "1x/animal_chicken_carcass.png",
+    "2x": "2x/animal_chicken_carcass.png",
+    "3x": "3x/animal_chicken_carcass.png"
+   },
+   "group": "tools",
+   "note": "carcass: hide opened along the belly, flesh and ribs showing",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_chicken_carcass_left",
+   "category": "animal",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_carcass_left.png",
+    "1x": "1x/animal_chicken_carcass_left.png",
+    "2x": "2x/animal_chicken_carcass_left.png",
+    "3x": "3x/animal_chicken_carcass_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_chicken_carcass",
+   "note": "carcass: hide opened along the belly, flesh and ribs showing",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_chicken_skeleton",
+   "category": "animal",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_skeleton.png",
+    "1x": "1x/animal_chicken_skeleton.png",
+    "2x": "2x/animal_chicken_skeleton.png",
+    "3x": "3x/animal_chicken_skeleton.png"
+   },
+   "group": "tools",
+   "note": "skeleton: bones",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_chicken_skeleton_left",
+   "category": "animal",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_skeleton_left.png",
+    "1x": "1x/animal_chicken_skeleton_left.png",
+    "2x": "2x/animal_chicken_skeleton_left.png",
+    "3x": "3x/animal_chicken_skeleton_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_chicken_skeleton",
+   "note": "skeleton: bones",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_chicken_skeleton_faded",
+   "category": "animal",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_skeleton_faded.png",
+    "1x": "1x/animal_chicken_skeleton_faded.png",
+    "2x": "2x/animal_chicken_skeleton_faded.png",
+    "3x": "3x/animal_chicken_skeleton_faded.png"
+   },
+   "group": "tools",
+   "note": "faded skeleton: bones dulled and partly gone, semi-transparent",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_chicken_skeleton_faded_left",
+   "category": "animal",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_skeleton_faded_left.png",
+    "1x": "1x/animal_chicken_skeleton_faded_left.png",
+    "2x": "2x/animal_chicken_skeleton_faded_left.png",
+    "3x": "3x/animal_chicken_skeleton_faded_left.png"
+   },
+   "group": "tools",
+   "mirror_of": "animal_chicken_skeleton_faded",
+   "note": "faded skeleton: bones dulled and partly gone, semi-transparent",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "fx_bobber_f0",
+   "category": "fx",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/fx_bobber_f0.png",
+    "1x": "1x/fx_bobber_f0.png",
+    "2x": "2x/fx_bobber_f0.png",
+    "3x": "3x/fx_bobber_f0.png"
+   },
+   "group": "tools",
+   "anim": "fx_bobber",
+   "frame": 0,
+   "frames": 2,
+   "fps": 2,
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    9
+   ],
+   "note": "bobber on the water; anchor at the water line"
+  },
+  {
+   "key": "fx_bobber_f1",
+   "category": "fx",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/fx_bobber_f1.png",
+    "1x": "1x/fx_bobber_f1.png",
+    "2x": "2x/fx_bobber_f1.png",
+    "3x": "3x/fx_bobber_f1.png"
+   },
+   "group": "tools",
+   "anim": "fx_bobber",
+   "frame": 1,
+   "frames": 2,
+   "fps": 2,
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    9
+   ],
+   "note": "bobber on the water; anchor at the water line"
+  },
+  {
+   "key": "fx_ripple_f0",
+   "category": "fx",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/fx_ripple_f0.png",
+    "1x": "1x/fx_ripple_f0.png",
+    "2x": "2x/fx_ripple_f0.png",
+    "3x": "3x/fx_ripple_f0.png"
+   },
+   "group": "tools",
+   "anim": "fx_ripple",
+   "frame": 0,
+   "frames": 3,
+   "fps": 6,
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    8
+   ],
+   "note": "expanding ripple on water, transparent background"
+  },
+  {
+   "key": "fx_ripple_f1",
+   "category": "fx",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/fx_ripple_f1.png",
+    "1x": "1x/fx_ripple_f1.png",
+    "2x": "2x/fx_ripple_f1.png",
+    "3x": "3x/fx_ripple_f1.png"
+   },
+   "group": "tools",
+   "anim": "fx_ripple",
+   "frame": 1,
+   "frames": 3,
+   "fps": 6,
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    8
+   ],
+   "note": "expanding ripple on water, transparent background"
+  },
+  {
+   "key": "fx_ripple_f2",
+   "category": "fx",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/fx_ripple_f2.png",
+    "1x": "1x/fx_ripple_f2.png",
+    "2x": "2x/fx_ripple_f2.png",
+    "3x": "3x/fx_ripple_f2.png"
+   },
+   "group": "tools",
+   "anim": "fx_ripple",
+   "frame": 2,
+   "frames": 3,
+   "fps": 6,
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    8
+   ],
+   "note": "expanding ripple on water, transparent background"
+  },
+  {
+   "key": "human_fish_side_f0",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_fish_side_f0.png",
+    "1x": "1x/human_fish_side_f0.png",
+    "2x": "2x/human_fish_side_f0.png",
+    "3x": "3x/human_fish_side_f0.png"
+   },
+   "group": "tools",
+   "anim": "human_fish_side",
+   "frame": 0,
+   "frames": 3,
+   "fps": 3,
+   "direction": "side",
+   "faces": "right",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_fish_side_f1",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_fish_side_f1.png",
+    "1x": "1x/human_fish_side_f1.png",
+    "2x": "2x/human_fish_side_f1.png",
+    "3x": "3x/human_fish_side_f1.png"
+   },
+   "group": "tools",
+   "anim": "human_fish_side",
+   "frame": 1,
+   "frames": 3,
+   "fps": 3,
+   "direction": "side",
+   "faces": "right",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_fish_side_f2",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_fish_side_f2.png",
+    "1x": "1x/human_fish_side_f2.png",
+    "2x": "2x/human_fish_side_f2.png",
+    "3x": "3x/human_fish_side_f2.png"
+   },
+   "group": "tools",
+   "anim": "human_fish_side",
+   "frame": 2,
+   "frames": 3,
+   "fps": 3,
+   "direction": "side",
+   "faces": "right",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_fish_left_f0",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_fish_left_f0.png",
+    "1x": "1x/human_fish_left_f0.png",
+    "2x": "2x/human_fish_left_f0.png",
+    "3x": "3x/human_fish_left_f0.png"
+   },
+   "group": "tools",
+   "anim": "human_fish_left",
+   "frame": 0,
+   "frames": 3,
+   "fps": 3,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_fish_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_fish_left_f1",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_fish_left_f1.png",
+    "1x": "1x/human_fish_left_f1.png",
+    "2x": "2x/human_fish_left_f1.png",
+    "3x": "3x/human_fish_left_f1.png"
+   },
+   "group": "tools",
+   "anim": "human_fish_left",
+   "frame": 1,
+   "frames": 3,
+   "fps": 3,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_fish_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_fish_left_f2",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_fish_left_f2.png",
+    "1x": "1x/human_fish_left_f2.png",
+    "2x": "2x/human_fish_left_f2.png",
+    "3x": "3x/human_fish_left_f2.png"
+   },
+   "group": "tools",
+   "anim": "human_fish_left",
+   "frame": 2,
+   "frames": 3,
+   "fps": 3,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_fish_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_fish_side_f0",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_fish_side_f0.png",
+    "1x": "1x/human_dress_fish_side_f0.png",
+    "2x": "2x/human_dress_fish_side_f0.png",
+    "3x": "3x/human_dress_fish_side_f0.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_fish_side",
+   "frame": 0,
+   "frames": 3,
+   "fps": 3,
+   "direction": "side",
+   "faces": "right",
+   "dressed_version_of": "human_fish_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_fish_side_f1",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_fish_side_f1.png",
+    "1x": "1x/human_dress_fish_side_f1.png",
+    "2x": "2x/human_dress_fish_side_f1.png",
+    "3x": "3x/human_dress_fish_side_f1.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_fish_side",
+   "frame": 1,
+   "frames": 3,
+   "fps": 3,
+   "direction": "side",
+   "faces": "right",
+   "dressed_version_of": "human_fish_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_fish_side_f2",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_fish_side_f2.png",
+    "1x": "1x/human_dress_fish_side_f2.png",
+    "2x": "2x/human_dress_fish_side_f2.png",
+    "3x": "3x/human_dress_fish_side_f2.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_fish_side",
+   "frame": 2,
+   "frames": 3,
+   "fps": 3,
+   "direction": "side",
+   "faces": "right",
+   "dressed_version_of": "human_fish_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_fish_left_f0",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_fish_left_f0.png",
+    "1x": "1x/human_dress_fish_left_f0.png",
+    "2x": "2x/human_dress_fish_left_f0.png",
+    "3x": "3x/human_dress_fish_left_f0.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_fish_left",
+   "frame": 0,
+   "frames": 3,
+   "fps": 3,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_dress_fish_side",
+   "dressed_version_of": "human_fish_left",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_fish_left_f1",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_fish_left_f1.png",
+    "1x": "1x/human_dress_fish_left_f1.png",
+    "2x": "2x/human_dress_fish_left_f1.png",
+    "3x": "3x/human_dress_fish_left_f1.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_fish_left",
+   "frame": 1,
+   "frames": 3,
+   "fps": 3,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_dress_fish_side",
+   "dressed_version_of": "human_fish_left",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_fish_left_f2",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_fish_left_f2.png",
+    "1x": "1x/human_dress_fish_left_f2.png",
+    "2x": "2x/human_dress_fish_left_f2.png",
+    "3x": "3x/human_dress_fish_left_f2.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_fish_left",
+   "frame": 2,
+   "frames": 3,
+   "fps": 3,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_dress_fish_side",
+   "dressed_version_of": "human_fish_left",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_skin_side_f0",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_skin_side_f0.png",
+    "1x": "1x/human_skin_side_f0.png",
+    "2x": "2x/human_skin_side_f0.png",
+    "3x": "3x/human_skin_side_f0.png"
+   },
+   "group": "tools",
+   "anim": "human_skin_side",
+   "frame": 0,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_skin_side_f1",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_skin_side_f1.png",
+    "1x": "1x/human_skin_side_f1.png",
+    "2x": "2x/human_skin_side_f1.png",
+    "3x": "3x/human_skin_side_f1.png"
+   },
+   "group": "tools",
+   "anim": "human_skin_side",
+   "frame": 1,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_skin_side_f2",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_skin_side_f2.png",
+    "1x": "1x/human_skin_side_f2.png",
+    "2x": "2x/human_skin_side_f2.png",
+    "3x": "3x/human_skin_side_f2.png"
+   },
+   "group": "tools",
+   "anim": "human_skin_side",
+   "frame": 2,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_skin_side_f3",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_skin_side_f3.png",
+    "1x": "1x/human_skin_side_f3.png",
+    "2x": "2x/human_skin_side_f3.png",
+    "3x": "3x/human_skin_side_f3.png"
+   },
+   "group": "tools",
+   "anim": "human_skin_side",
+   "frame": 3,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_skin_left_f0",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_skin_left_f0.png",
+    "1x": "1x/human_skin_left_f0.png",
+    "2x": "2x/human_skin_left_f0.png",
+    "3x": "3x/human_skin_left_f0.png"
+   },
+   "group": "tools",
+   "anim": "human_skin_left",
+   "frame": 0,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_skin_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_skin_left_f1",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_skin_left_f1.png",
+    "1x": "1x/human_skin_left_f1.png",
+    "2x": "2x/human_skin_left_f1.png",
+    "3x": "3x/human_skin_left_f1.png"
+   },
+   "group": "tools",
+   "anim": "human_skin_left",
+   "frame": 1,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_skin_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_skin_left_f2",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_skin_left_f2.png",
+    "1x": "1x/human_skin_left_f2.png",
+    "2x": "2x/human_skin_left_f2.png",
+    "3x": "3x/human_skin_left_f2.png"
+   },
+   "group": "tools",
+   "anim": "human_skin_left",
+   "frame": 2,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_skin_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_skin_left_f3",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_skin_left_f3.png",
+    "1x": "1x/human_skin_left_f3.png",
+    "2x": "2x/human_skin_left_f3.png",
+    "3x": "3x/human_skin_left_f3.png"
+   },
+   "group": "tools",
+   "anim": "human_skin_left",
+   "frame": 3,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_skin_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_skin_side_f0",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_skin_side_f0.png",
+    "1x": "1x/human_dress_skin_side_f0.png",
+    "2x": "2x/human_dress_skin_side_f0.png",
+    "3x": "3x/human_dress_skin_side_f0.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_skin_side",
+   "frame": 0,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "dressed_version_of": "human_skin_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_skin_side_f1",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_skin_side_f1.png",
+    "1x": "1x/human_dress_skin_side_f1.png",
+    "2x": "2x/human_dress_skin_side_f1.png",
+    "3x": "3x/human_dress_skin_side_f1.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_skin_side",
+   "frame": 1,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "dressed_version_of": "human_skin_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_skin_side_f2",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_skin_side_f2.png",
+    "1x": "1x/human_dress_skin_side_f2.png",
+    "2x": "2x/human_dress_skin_side_f2.png",
+    "3x": "3x/human_dress_skin_side_f2.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_skin_side",
+   "frame": 2,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "dressed_version_of": "human_skin_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_skin_side_f3",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_skin_side_f3.png",
+    "1x": "1x/human_dress_skin_side_f3.png",
+    "2x": "2x/human_dress_skin_side_f3.png",
+    "3x": "3x/human_dress_skin_side_f3.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_skin_side",
+   "frame": 3,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "dressed_version_of": "human_skin_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_skin_left_f0",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_skin_left_f0.png",
+    "1x": "1x/human_dress_skin_left_f0.png",
+    "2x": "2x/human_dress_skin_left_f0.png",
+    "3x": "3x/human_dress_skin_left_f0.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_skin_left",
+   "frame": 0,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_dress_skin_side",
+   "dressed_version_of": "human_skin_left",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_skin_left_f1",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_skin_left_f1.png",
+    "1x": "1x/human_dress_skin_left_f1.png",
+    "2x": "2x/human_dress_skin_left_f1.png",
+    "3x": "3x/human_dress_skin_left_f1.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_skin_left",
+   "frame": 1,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_dress_skin_side",
+   "dressed_version_of": "human_skin_left",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_skin_left_f2",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_skin_left_f2.png",
+    "1x": "1x/human_dress_skin_left_f2.png",
+    "2x": "2x/human_dress_skin_left_f2.png",
+    "3x": "3x/human_dress_skin_left_f2.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_skin_left",
+   "frame": 2,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_dress_skin_side",
+   "dressed_version_of": "human_skin_left",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_skin_left_f3",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_skin_left_f3.png",
+    "1x": "1x/human_dress_skin_left_f3.png",
+    "2x": "2x/human_dress_skin_left_f3.png",
+    "3x": "3x/human_dress_skin_left_f3.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_skin_left",
+   "frame": 3,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_dress_skin_side",
+   "dressed_version_of": "human_skin_left",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_hammer_side_f0",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_hammer_side_f0.png",
+    "1x": "1x/human_hammer_side_f0.png",
+    "2x": "2x/human_hammer_side_f0.png",
+    "3x": "3x/human_hammer_side_f0.png"
+   },
+   "group": "tools",
+   "anim": "human_hammer_side",
+   "frame": 0,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_hammer_side_f1",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_hammer_side_f1.png",
+    "1x": "1x/human_hammer_side_f1.png",
+    "2x": "2x/human_hammer_side_f1.png",
+    "3x": "3x/human_hammer_side_f1.png"
+   },
+   "group": "tools",
+   "anim": "human_hammer_side",
+   "frame": 1,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_hammer_side_f2",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_hammer_side_f2.png",
+    "1x": "1x/human_hammer_side_f2.png",
+    "2x": "2x/human_hammer_side_f2.png",
+    "3x": "3x/human_hammer_side_f2.png"
+   },
+   "group": "tools",
+   "anim": "human_hammer_side",
+   "frame": 2,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_hammer_side_f3",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_hammer_side_f3.png",
+    "1x": "1x/human_hammer_side_f3.png",
+    "2x": "2x/human_hammer_side_f3.png",
+    "3x": "3x/human_hammer_side_f3.png"
+   },
+   "group": "tools",
+   "anim": "human_hammer_side",
+   "frame": 3,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_hammer_left_f0",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_hammer_left_f0.png",
+    "1x": "1x/human_hammer_left_f0.png",
+    "2x": "2x/human_hammer_left_f0.png",
+    "3x": "3x/human_hammer_left_f0.png"
+   },
+   "group": "tools",
+   "anim": "human_hammer_left",
+   "frame": 0,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_hammer_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_hammer_left_f1",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_hammer_left_f1.png",
+    "1x": "1x/human_hammer_left_f1.png",
+    "2x": "2x/human_hammer_left_f1.png",
+    "3x": "3x/human_hammer_left_f1.png"
+   },
+   "group": "tools",
+   "anim": "human_hammer_left",
+   "frame": 1,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_hammer_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_hammer_left_f2",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_hammer_left_f2.png",
+    "1x": "1x/human_hammer_left_f2.png",
+    "2x": "2x/human_hammer_left_f2.png",
+    "3x": "3x/human_hammer_left_f2.png"
+   },
+   "group": "tools",
+   "anim": "human_hammer_left",
+   "frame": 2,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_hammer_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_hammer_left_f3",
+   "category": "human",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_hammer_left_f3.png",
+    "1x": "1x/human_hammer_left_f3.png",
+    "2x": "2x/human_hammer_left_f3.png",
+    "3x": "3x/human_hammer_left_f3.png"
+   },
+   "group": "tools",
+   "anim": "human_hammer_left",
+   "frame": 3,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_hammer_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_hammer_side_f0",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_hammer_side_f0.png",
+    "1x": "1x/human_dress_hammer_side_f0.png",
+    "2x": "2x/human_dress_hammer_side_f0.png",
+    "3x": "3x/human_dress_hammer_side_f0.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_hammer_side",
+   "frame": 0,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "dressed_version_of": "human_hammer_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_hammer_side_f1",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_hammer_side_f1.png",
+    "1x": "1x/human_dress_hammer_side_f1.png",
+    "2x": "2x/human_dress_hammer_side_f1.png",
+    "3x": "3x/human_dress_hammer_side_f1.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_hammer_side",
+   "frame": 1,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "dressed_version_of": "human_hammer_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_hammer_side_f2",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_hammer_side_f2.png",
+    "1x": "1x/human_dress_hammer_side_f2.png",
+    "2x": "2x/human_dress_hammer_side_f2.png",
+    "3x": "3x/human_dress_hammer_side_f2.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_hammer_side",
+   "frame": 2,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "dressed_version_of": "human_hammer_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_hammer_side_f3",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_hammer_side_f3.png",
+    "1x": "1x/human_dress_hammer_side_f3.png",
+    "2x": "2x/human_dress_hammer_side_f3.png",
+    "3x": "3x/human_dress_hammer_side_f3.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_hammer_side",
+   "frame": 3,
+   "frames": 4,
+   "fps": 6,
+   "direction": "side",
+   "faces": "right",
+   "dressed_version_of": "human_hammer_side",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_hammer_left_f0",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_hammer_left_f0.png",
+    "1x": "1x/human_dress_hammer_left_f0.png",
+    "2x": "2x/human_dress_hammer_left_f0.png",
+    "3x": "3x/human_dress_hammer_left_f0.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_hammer_left",
+   "frame": 0,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_dress_hammer_side",
+   "dressed_version_of": "human_hammer_left",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_hammer_left_f1",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_hammer_left_f1.png",
+    "1x": "1x/human_dress_hammer_left_f1.png",
+    "2x": "2x/human_dress_hammer_left_f1.png",
+    "3x": "3x/human_dress_hammer_left_f1.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_hammer_left",
+   "frame": 1,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_dress_hammer_side",
+   "dressed_version_of": "human_hammer_left",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_hammer_left_f2",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_hammer_left_f2.png",
+    "1x": "1x/human_dress_hammer_left_f2.png",
+    "2x": "2x/human_dress_hammer_left_f2.png",
+    "3x": "3x/human_dress_hammer_left_f2.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_hammer_left",
+   "frame": 2,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_dress_hammer_side",
+   "dressed_version_of": "human_hammer_left",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "human_dress_hammer_left_f3",
+   "category": "human_dress",
+   "native_size": [
+    24,
+    24
+   ],
+   "css_size_1x": [
+    48,
+    48
+   ],
+   "files": {
+    "native": "native/human_dress_hammer_left_f3.png",
+    "1x": "1x/human_dress_hammer_left_f3.png",
+    "2x": "2x/human_dress_hammer_left_f3.png",
+    "3x": "3x/human_dress_hammer_left_f3.png"
+   },
+   "group": "tools",
+   "anim": "human_dress_hammer_left",
+   "frame": 3,
+   "frames": 4,
+   "fps": 6,
+   "direction": "left",
+   "faces": "left",
+   "mirror_of": "human_dress_hammer_side",
+   "dressed_version_of": "human_hammer_left",
+   "canvas": [
+    24,
+    24
+   ],
+   "anchor": [
+    12,
+    23
+   ],
+   "note": "feet on row 22-23, figure centred on x=12; tile footprint 16 wide"
+  },
+  {
+   "key": "item_hammer_stone_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_hammer_stone_unknown.png",
+    "1x": "1x/item_hammer_stone_unknown.png",
+    "2x": "2x/item_hammer_stone_unknown.png",
+    "3x": "3x/item_hammer_stone_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_hammer_stone",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_hammer_stone_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_hammer_stone_dimmed.png",
+    "1x": "1x/item_hammer_stone_dimmed.png",
+    "2x": "2x/item_hammer_stone_dimmed.png",
+    "3x": "3x/item_hammer_stone_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_hammer_stone",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_rod_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_rod_unknown.png",
+    "1x": "1x/item_rod_unknown.png",
+    "2x": "2x/item_rod_unknown.png",
+    "3x": "3x/item_rod_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_rod",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_rod_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_rod_dimmed.png",
+    "1x": "1x/item_rod_dimmed.png",
+    "2x": "2x/item_rod_dimmed.png",
+    "3x": "3x/item_rod_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_rod",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_hook_bone_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_hook_bone_unknown.png",
+    "1x": "1x/item_hook_bone_unknown.png",
+    "2x": "2x/item_hook_bone_unknown.png",
+    "3x": "3x/item_hook_bone_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_hook_bone",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_hook_bone_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_hook_bone_dimmed.png",
+    "1x": "1x/item_hook_bone_dimmed.png",
+    "2x": "2x/item_hook_bone_dimmed.png",
+    "3x": "3x/item_hook_bone_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_hook_bone",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_needle_bone_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_needle_bone_unknown.png",
+    "1x": "1x/item_needle_bone_unknown.png",
+    "2x": "2x/item_needle_bone_unknown.png",
+    "3x": "3x/item_needle_bone_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_needle_bone",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_needle_bone_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_needle_bone_dimmed.png",
+    "1x": "1x/item_needle_bone_dimmed.png",
+    "2x": "2x/item_needle_bone_dimmed.png",
+    "3x": "3x/item_needle_bone_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_needle_bone",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_waterskin_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_waterskin_unknown.png",
+    "1x": "1x/item_waterskin_unknown.png",
+    "2x": "2x/item_waterskin_unknown.png",
+    "3x": "3x/item_waterskin_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_waterskin",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_waterskin_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_waterskin_dimmed.png",
+    "1x": "1x/item_waterskin_dimmed.png",
+    "2x": "2x/item_waterskin_dimmed.png",
+    "3x": "3x/item_waterskin_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_waterskin",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_waterskin_full_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_waterskin_full_unknown.png",
+    "1x": "1x/item_waterskin_full_unknown.png",
+    "2x": "2x/item_waterskin_full_unknown.png",
+    "3x": "3x/item_waterskin_full_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_waterskin_full",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_waterskin_full_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_waterskin_full_dimmed.png",
+    "1x": "1x/item_waterskin_full_dimmed.png",
+    "2x": "2x/item_waterskin_full_dimmed.png",
+    "3x": "3x/item_waterskin_full_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_waterskin_full",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_digging_stick_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_digging_stick_unknown.png",
+    "1x": "1x/item_digging_stick_unknown.png",
+    "2x": "2x/item_digging_stick_unknown.png",
+    "3x": "3x/item_digging_stick_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_digging_stick",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_digging_stick_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_digging_stick_dimmed.png",
+    "1x": "1x/item_digging_stick_dimmed.png",
+    "2x": "2x/item_digging_stick_dimmed.png",
+    "3x": "3x/item_digging_stick_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_digging_stick",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_bone_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_bone_unknown.png",
+    "1x": "1x/item_bone_unknown.png",
+    "2x": "2x/item_bone_unknown.png",
+    "3x": "3x/item_bone_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_bone",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_bone_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_bone_dimmed.png",
+    "1x": "1x/item_bone_dimmed.png",
+    "2x": "2x/item_bone_dimmed.png",
+    "3x": "3x/item_bone_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_bone",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_fish_raw_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_fish_raw_unknown.png",
+    "1x": "1x/item_fish_raw_unknown.png",
+    "2x": "2x/item_fish_raw_unknown.png",
+    "3x": "3x/item_fish_raw_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_fish_raw",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_fish_raw_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_fish_raw_dimmed.png",
+    "1x": "1x/item_fish_raw_dimmed.png",
+    "2x": "2x/item_fish_raw_dimmed.png",
+    "3x": "3x/item_fish_raw_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_fish_raw",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_fish_cooked_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_fish_cooked_unknown.png",
+    "1x": "1x/item_fish_cooked_unknown.png",
+    "2x": "2x/item_fish_cooked_unknown.png",
+    "3x": "3x/item_fish_cooked_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_fish_cooked",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_fish_cooked_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_fish_cooked_dimmed.png",
+    "1x": "1x/item_fish_cooked_dimmed.png",
+    "2x": "2x/item_fish_cooked_dimmed.png",
+    "3x": "3x/item_fish_cooked_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_fish_cooked",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_knife_stone_worn_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_knife_stone_worn_unknown.png",
+    "1x": "1x/item_knife_stone_worn_unknown.png",
+    "2x": "2x/item_knife_stone_worn_unknown.png",
+    "3x": "3x/item_knife_stone_worn_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_knife_stone_worn",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_knife_stone_worn_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_knife_stone_worn_dimmed.png",
+    "1x": "1x/item_knife_stone_worn_dimmed.png",
+    "2x": "2x/item_knife_stone_worn_dimmed.png",
+    "3x": "3x/item_knife_stone_worn_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_knife_stone_worn",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_knife_stone_broken_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_knife_stone_broken_unknown.png",
+    "1x": "1x/item_knife_stone_broken_unknown.png",
+    "2x": "2x/item_knife_stone_broken_unknown.png",
+    "3x": "3x/item_knife_stone_broken_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_knife_stone_broken",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_knife_stone_broken_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_knife_stone_broken_dimmed.png",
+    "1x": "1x/item_knife_stone_broken_dimmed.png",
+    "2x": "2x/item_knife_stone_broken_dimmed.png",
+    "3x": "3x/item_knife_stone_broken_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_knife_stone_broken",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_spear_worn_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_spear_worn_unknown.png",
+    "1x": "1x/item_spear_worn_unknown.png",
+    "2x": "2x/item_spear_worn_unknown.png",
+    "3x": "3x/item_spear_worn_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_spear_worn",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_spear_worn_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_spear_worn_dimmed.png",
+    "1x": "1x/item_spear_worn_dimmed.png",
+    "2x": "2x/item_spear_worn_dimmed.png",
+    "3x": "3x/item_spear_worn_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_spear_worn",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_spear_broken_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_spear_broken_unknown.png",
+    "1x": "1x/item_spear_broken_unknown.png",
+    "2x": "2x/item_spear_broken_unknown.png",
+    "3x": "3x/item_spear_broken_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_spear_broken",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_spear_broken_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_spear_broken_dimmed.png",
+    "1x": "1x/item_spear_broken_dimmed.png",
+    "2x": "2x/item_spear_broken_dimmed.png",
+    "3x": "3x/item_spear_broken_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_spear_broken",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_axe_stone_worn_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_axe_stone_worn_unknown.png",
+    "1x": "1x/item_axe_stone_worn_unknown.png",
+    "2x": "2x/item_axe_stone_worn_unknown.png",
+    "3x": "3x/item_axe_stone_worn_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_axe_stone_worn",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_axe_stone_worn_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_axe_stone_worn_dimmed.png",
+    "1x": "1x/item_axe_stone_worn_dimmed.png",
+    "2x": "2x/item_axe_stone_worn_dimmed.png",
+    "3x": "3x/item_axe_stone_worn_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_axe_stone_worn",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_axe_stone_broken_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_axe_stone_broken_unknown.png",
+    "1x": "1x/item_axe_stone_broken_unknown.png",
+    "2x": "2x/item_axe_stone_broken_unknown.png",
+    "3x": "3x/item_axe_stone_broken_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_axe_stone_broken",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_axe_stone_broken_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_axe_stone_broken_dimmed.png",
+    "1x": "1x/item_axe_stone_broken_dimmed.png",
+    "2x": "2x/item_axe_stone_broken_dimmed.png",
+    "3x": "3x/item_axe_stone_broken_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_axe_stone_broken",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_hammer_stone_worn_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_hammer_stone_worn_unknown.png",
+    "1x": "1x/item_hammer_stone_worn_unknown.png",
+    "2x": "2x/item_hammer_stone_worn_unknown.png",
+    "3x": "3x/item_hammer_stone_worn_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_hammer_stone_worn",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_hammer_stone_worn_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_hammer_stone_worn_dimmed.png",
+    "1x": "1x/item_hammer_stone_worn_dimmed.png",
+    "2x": "2x/item_hammer_stone_worn_dimmed.png",
+    "3x": "3x/item_hammer_stone_worn_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_hammer_stone_worn",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_hammer_stone_broken_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_hammer_stone_broken_unknown.png",
+    "1x": "1x/item_hammer_stone_broken_unknown.png",
+    "2x": "2x/item_hammer_stone_broken_unknown.png",
+    "3x": "3x/item_hammer_stone_broken_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_hammer_stone_broken",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_hammer_stone_broken_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_hammer_stone_broken_dimmed.png",
+    "1x": "1x/item_hammer_stone_broken_dimmed.png",
+    "2x": "2x/item_hammer_stone_broken_dimmed.png",
+    "3x": "3x/item_hammer_stone_broken_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_hammer_stone_broken",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_rod_worn_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_rod_worn_unknown.png",
+    "1x": "1x/item_rod_worn_unknown.png",
+    "2x": "2x/item_rod_worn_unknown.png",
+    "3x": "3x/item_rod_worn_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_rod_worn",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_rod_worn_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_rod_worn_dimmed.png",
+    "1x": "1x/item_rod_worn_dimmed.png",
+    "2x": "2x/item_rod_worn_dimmed.png",
+    "3x": "3x/item_rod_worn_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_rod_worn",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_rod_broken_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_rod_broken_unknown.png",
+    "1x": "1x/item_rod_broken_unknown.png",
+    "2x": "2x/item_rod_broken_unknown.png",
+    "3x": "3x/item_rod_broken_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_rod_broken",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_rod_broken_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_rod_broken_dimmed.png",
+    "1x": "1x/item_rod_broken_dimmed.png",
+    "2x": "2x/item_rod_broken_dimmed.png",
+    "3x": "3x/item_rod_broken_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_rod_broken",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_needle_bone_worn_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_needle_bone_worn_unknown.png",
+    "1x": "1x/item_needle_bone_worn_unknown.png",
+    "2x": "2x/item_needle_bone_worn_unknown.png",
+    "3x": "3x/item_needle_bone_worn_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_needle_bone_worn",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_needle_bone_worn_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_needle_bone_worn_dimmed.png",
+    "1x": "1x/item_needle_bone_worn_dimmed.png",
+    "2x": "2x/item_needle_bone_worn_dimmed.png",
+    "3x": "3x/item_needle_bone_worn_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_needle_bone_worn",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_needle_bone_broken_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_needle_bone_broken_unknown.png",
+    "1x": "1x/item_needle_bone_broken_unknown.png",
+    "2x": "2x/item_needle_bone_broken_unknown.png",
+    "3x": "3x/item_needle_bone_broken_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_needle_bone_broken",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_needle_bone_broken_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_needle_bone_broken_dimmed.png",
+    "1x": "1x/item_needle_bone_broken_dimmed.png",
+    "2x": "2x/item_needle_bone_broken_dimmed.png",
+    "3x": "3x/item_needle_bone_broken_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_needle_bone_broken",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_digging_stick_worn_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_digging_stick_worn_unknown.png",
+    "1x": "1x/item_digging_stick_worn_unknown.png",
+    "2x": "2x/item_digging_stick_worn_unknown.png",
+    "3x": "3x/item_digging_stick_worn_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_digging_stick_worn",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_digging_stick_worn_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_digging_stick_worn_dimmed.png",
+    "1x": "1x/item_digging_stick_worn_dimmed.png",
+    "2x": "2x/item_digging_stick_worn_dimmed.png",
+    "3x": "3x/item_digging_stick_worn_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_digging_stick_worn",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_digging_stick_broken_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_digging_stick_broken_unknown.png",
+    "1x": "1x/item_digging_stick_broken_unknown.png",
+    "2x": "2x/item_digging_stick_broken_unknown.png",
+    "3x": "3x/item_digging_stick_broken_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_digging_stick_broken",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_digging_stick_broken_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_digging_stick_broken_dimmed.png",
+    "1x": "1x/item_digging_stick_broken_dimmed.png",
+    "2x": "2x/item_digging_stick_broken_dimmed.png",
+    "3x": "3x/item_digging_stick_broken_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_digging_stick_broken",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_bow_worn_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_bow_worn_unknown.png",
+    "1x": "1x/item_bow_worn_unknown.png",
+    "2x": "2x/item_bow_worn_unknown.png",
+    "3x": "3x/item_bow_worn_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_bow_worn",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_bow_worn_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_bow_worn_dimmed.png",
+    "1x": "1x/item_bow_worn_dimmed.png",
+    "2x": "2x/item_bow_worn_dimmed.png",
+    "3x": "3x/item_bow_worn_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_bow_worn",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "item_bow_broken_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_bow_broken_unknown.png",
+    "1x": "1x/item_bow_broken_unknown.png",
+    "2x": "2x/item_bow_broken_unknown.png",
+    "3x": "3x/item_bow_broken_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "item_bow_broken",
+   "source_category": "item",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "anchor": [
+    8,
+    14
+   ]
+  },
+  {
+   "key": "item_bow_broken_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/item_bow_broken_dimmed.png",
+    "1x": "1x/item_bow_broken_dimmed.png",
+    "2x": "2x/item_bow_broken_dimmed.png",
+    "3x": "3x/item_bow_broken_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "item_bow_broken",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_deer_carcass_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_carcass_unknown.png",
+    "1x": "1x/animal_deer_carcass_unknown.png",
+    "2x": "2x/animal_deer_carcass_unknown.png",
+    "3x": "3x/animal_deer_carcass_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_deer_carcass",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_deer_carcass_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_carcass_dimmed.png",
+    "1x": "1x/animal_deer_carcass_dimmed.png",
+    "2x": "2x/animal_deer_carcass_dimmed.png",
+    "3x": "3x/animal_deer_carcass_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_deer_carcass",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_deer_carcass_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_carcass_left_unknown.png",
+    "1x": "1x/animal_deer_carcass_left_unknown.png",
+    "2x": "2x/animal_deer_carcass_left_unknown.png",
+    "3x": "3x/animal_deer_carcass_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_deer_carcass_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_deer_carcass_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_carcass_left_dimmed.png",
+    "1x": "1x/animal_deer_carcass_left_dimmed.png",
+    "2x": "2x/animal_deer_carcass_left_dimmed.png",
+    "3x": "3x/animal_deer_carcass_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_deer_carcass_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_deer_skeleton_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_skeleton_unknown.png",
+    "1x": "1x/animal_deer_skeleton_unknown.png",
+    "2x": "2x/animal_deer_skeleton_unknown.png",
+    "3x": "3x/animal_deer_skeleton_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_deer_skeleton",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_deer_skeleton_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_skeleton_dimmed.png",
+    "1x": "1x/animal_deer_skeleton_dimmed.png",
+    "2x": "2x/animal_deer_skeleton_dimmed.png",
+    "3x": "3x/animal_deer_skeleton_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_deer_skeleton",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_deer_skeleton_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_skeleton_left_unknown.png",
+    "1x": "1x/animal_deer_skeleton_left_unknown.png",
+    "2x": "2x/animal_deer_skeleton_left_unknown.png",
+    "3x": "3x/animal_deer_skeleton_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_deer_skeleton_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_deer_skeleton_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_skeleton_left_dimmed.png",
+    "1x": "1x/animal_deer_skeleton_left_dimmed.png",
+    "2x": "2x/animal_deer_skeleton_left_dimmed.png",
+    "3x": "3x/animal_deer_skeleton_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_deer_skeleton_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_deer_skeleton_faded_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_skeleton_faded_unknown.png",
+    "1x": "1x/animal_deer_skeleton_faded_unknown.png",
+    "2x": "2x/animal_deer_skeleton_faded_unknown.png",
+    "3x": "3x/animal_deer_skeleton_faded_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_deer_skeleton_faded",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_deer_skeleton_faded_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_skeleton_faded_dimmed.png",
+    "1x": "1x/animal_deer_skeleton_faded_dimmed.png",
+    "2x": "2x/animal_deer_skeleton_faded_dimmed.png",
+    "3x": "3x/animal_deer_skeleton_faded_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_deer_skeleton_faded",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_deer_skeleton_faded_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_skeleton_faded_left_unknown.png",
+    "1x": "1x/animal_deer_skeleton_faded_left_unknown.png",
+    "2x": "2x/animal_deer_skeleton_faded_left_unknown.png",
+    "3x": "3x/animal_deer_skeleton_faded_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_deer_skeleton_faded_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_deer_skeleton_faded_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_deer_skeleton_faded_left_dimmed.png",
+    "1x": "1x/animal_deer_skeleton_faded_left_dimmed.png",
+    "2x": "2x/animal_deer_skeleton_faded_left_dimmed.png",
+    "3x": "3x/animal_deer_skeleton_faded_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_deer_skeleton_faded_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_boar_carcass_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_carcass_unknown.png",
+    "1x": "1x/animal_boar_carcass_unknown.png",
+    "2x": "2x/animal_boar_carcass_unknown.png",
+    "3x": "3x/animal_boar_carcass_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_boar_carcass",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    24,
+    16
+   ],
+   "anchor": [
+    12,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_boar_carcass_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_carcass_dimmed.png",
+    "1x": "1x/animal_boar_carcass_dimmed.png",
+    "2x": "2x/animal_boar_carcass_dimmed.png",
+    "3x": "3x/animal_boar_carcass_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_boar_carcass",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_boar_carcass_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_carcass_left_unknown.png",
+    "1x": "1x/animal_boar_carcass_left_unknown.png",
+    "2x": "2x/animal_boar_carcass_left_unknown.png",
+    "3x": "3x/animal_boar_carcass_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_boar_carcass_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    24,
+    16
+   ],
+   "anchor": [
+    12,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_boar_carcass_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_carcass_left_dimmed.png",
+    "1x": "1x/animal_boar_carcass_left_dimmed.png",
+    "2x": "2x/animal_boar_carcass_left_dimmed.png",
+    "3x": "3x/animal_boar_carcass_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_boar_carcass_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_boar_skeleton_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_skeleton_unknown.png",
+    "1x": "1x/animal_boar_skeleton_unknown.png",
+    "2x": "2x/animal_boar_skeleton_unknown.png",
+    "3x": "3x/animal_boar_skeleton_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_boar_skeleton",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    24,
+    16
+   ],
+   "anchor": [
+    12,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_boar_skeleton_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_skeleton_dimmed.png",
+    "1x": "1x/animal_boar_skeleton_dimmed.png",
+    "2x": "2x/animal_boar_skeleton_dimmed.png",
+    "3x": "3x/animal_boar_skeleton_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_boar_skeleton",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_boar_skeleton_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_skeleton_left_unknown.png",
+    "1x": "1x/animal_boar_skeleton_left_unknown.png",
+    "2x": "2x/animal_boar_skeleton_left_unknown.png",
+    "3x": "3x/animal_boar_skeleton_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_boar_skeleton_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    24,
+    16
+   ],
+   "anchor": [
+    12,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_boar_skeleton_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_skeleton_left_dimmed.png",
+    "1x": "1x/animal_boar_skeleton_left_dimmed.png",
+    "2x": "2x/animal_boar_skeleton_left_dimmed.png",
+    "3x": "3x/animal_boar_skeleton_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_boar_skeleton_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_boar_skeleton_faded_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_skeleton_faded_unknown.png",
+    "1x": "1x/animal_boar_skeleton_faded_unknown.png",
+    "2x": "2x/animal_boar_skeleton_faded_unknown.png",
+    "3x": "3x/animal_boar_skeleton_faded_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_boar_skeleton_faded",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    24,
+    16
+   ],
+   "anchor": [
+    12,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_boar_skeleton_faded_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_skeleton_faded_dimmed.png",
+    "1x": "1x/animal_boar_skeleton_faded_dimmed.png",
+    "2x": "2x/animal_boar_skeleton_faded_dimmed.png",
+    "3x": "3x/animal_boar_skeleton_faded_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_boar_skeleton_faded",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_boar_skeleton_faded_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_skeleton_faded_left_unknown.png",
+    "1x": "1x/animal_boar_skeleton_faded_left_unknown.png",
+    "2x": "2x/animal_boar_skeleton_faded_left_unknown.png",
+    "3x": "3x/animal_boar_skeleton_faded_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_boar_skeleton_faded_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    24,
+    16
+   ],
+   "anchor": [
+    12,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_boar_skeleton_faded_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    24,
+    16
+   ],
+   "css_size_1x": [
+    48,
+    32
+   ],
+   "files": {
+    "native": "native/animal_boar_skeleton_faded_left_dimmed.png",
+    "1x": "1x/animal_boar_skeleton_faded_left_dimmed.png",
+    "2x": "2x/animal_boar_skeleton_faded_left_dimmed.png",
+    "3x": "3x/animal_boar_skeleton_faded_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_boar_skeleton_faded_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_wolf_carcass_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_carcass_unknown.png",
+    "1x": "1x/animal_wolf_carcass_unknown.png",
+    "2x": "2x/animal_wolf_carcass_unknown.png",
+    "3x": "3x/animal_wolf_carcass_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_wolf_carcass",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    16
+   ],
+   "anchor": [
+    16,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_wolf_carcass_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_carcass_dimmed.png",
+    "1x": "1x/animal_wolf_carcass_dimmed.png",
+    "2x": "2x/animal_wolf_carcass_dimmed.png",
+    "3x": "3x/animal_wolf_carcass_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_wolf_carcass",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_wolf_carcass_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_carcass_left_unknown.png",
+    "1x": "1x/animal_wolf_carcass_left_unknown.png",
+    "2x": "2x/animal_wolf_carcass_left_unknown.png",
+    "3x": "3x/animal_wolf_carcass_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_wolf_carcass_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    16
+   ],
+   "anchor": [
+    16,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_wolf_carcass_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_carcass_left_dimmed.png",
+    "1x": "1x/animal_wolf_carcass_left_dimmed.png",
+    "2x": "2x/animal_wolf_carcass_left_dimmed.png",
+    "3x": "3x/animal_wolf_carcass_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_wolf_carcass_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_wolf_skeleton_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_skeleton_unknown.png",
+    "1x": "1x/animal_wolf_skeleton_unknown.png",
+    "2x": "2x/animal_wolf_skeleton_unknown.png",
+    "3x": "3x/animal_wolf_skeleton_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_wolf_skeleton",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    16
+   ],
+   "anchor": [
+    16,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_wolf_skeleton_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_skeleton_dimmed.png",
+    "1x": "1x/animal_wolf_skeleton_dimmed.png",
+    "2x": "2x/animal_wolf_skeleton_dimmed.png",
+    "3x": "3x/animal_wolf_skeleton_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_wolf_skeleton",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_wolf_skeleton_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_skeleton_left_unknown.png",
+    "1x": "1x/animal_wolf_skeleton_left_unknown.png",
+    "2x": "2x/animal_wolf_skeleton_left_unknown.png",
+    "3x": "3x/animal_wolf_skeleton_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_wolf_skeleton_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    16
+   ],
+   "anchor": [
+    16,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_wolf_skeleton_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_skeleton_left_dimmed.png",
+    "1x": "1x/animal_wolf_skeleton_left_dimmed.png",
+    "2x": "2x/animal_wolf_skeleton_left_dimmed.png",
+    "3x": "3x/animal_wolf_skeleton_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_wolf_skeleton_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_wolf_skeleton_faded_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_skeleton_faded_unknown.png",
+    "1x": "1x/animal_wolf_skeleton_faded_unknown.png",
+    "2x": "2x/animal_wolf_skeleton_faded_unknown.png",
+    "3x": "3x/animal_wolf_skeleton_faded_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_wolf_skeleton_faded",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    16
+   ],
+   "anchor": [
+    16,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_wolf_skeleton_faded_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_skeleton_faded_dimmed.png",
+    "1x": "1x/animal_wolf_skeleton_faded_dimmed.png",
+    "2x": "2x/animal_wolf_skeleton_faded_dimmed.png",
+    "3x": "3x/animal_wolf_skeleton_faded_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_wolf_skeleton_faded",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_wolf_skeleton_faded_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_skeleton_faded_left_unknown.png",
+    "1x": "1x/animal_wolf_skeleton_faded_left_unknown.png",
+    "2x": "2x/animal_wolf_skeleton_faded_left_unknown.png",
+    "3x": "3x/animal_wolf_skeleton_faded_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_wolf_skeleton_faded_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    16
+   ],
+   "anchor": [
+    16,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_wolf_skeleton_faded_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    16
+   ],
+   "css_size_1x": [
+    64,
+    32
+   ],
+   "files": {
+    "native": "native/animal_wolf_skeleton_faded_left_dimmed.png",
+    "1x": "1x/animal_wolf_skeleton_faded_left_dimmed.png",
+    "2x": "2x/animal_wolf_skeleton_faded_left_dimmed.png",
+    "3x": "3x/animal_wolf_skeleton_faded_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_wolf_skeleton_faded_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_bear_carcass_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_carcass_unknown.png",
+    "1x": "1x/animal_bear_carcass_unknown.png",
+    "2x": "2x/animal_bear_carcass_unknown.png",
+    "3x": "3x/animal_bear_carcass_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_bear_carcass",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_bear_carcass_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_carcass_dimmed.png",
+    "1x": "1x/animal_bear_carcass_dimmed.png",
+    "2x": "2x/animal_bear_carcass_dimmed.png",
+    "3x": "3x/animal_bear_carcass_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_bear_carcass",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_bear_carcass_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_carcass_left_unknown.png",
+    "1x": "1x/animal_bear_carcass_left_unknown.png",
+    "2x": "2x/animal_bear_carcass_left_unknown.png",
+    "3x": "3x/animal_bear_carcass_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_bear_carcass_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_bear_carcass_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_carcass_left_dimmed.png",
+    "1x": "1x/animal_bear_carcass_left_dimmed.png",
+    "2x": "2x/animal_bear_carcass_left_dimmed.png",
+    "3x": "3x/animal_bear_carcass_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_bear_carcass_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_bear_skeleton_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_skeleton_unknown.png",
+    "1x": "1x/animal_bear_skeleton_unknown.png",
+    "2x": "2x/animal_bear_skeleton_unknown.png",
+    "3x": "3x/animal_bear_skeleton_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_bear_skeleton",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_bear_skeleton_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_skeleton_dimmed.png",
+    "1x": "1x/animal_bear_skeleton_dimmed.png",
+    "2x": "2x/animal_bear_skeleton_dimmed.png",
+    "3x": "3x/animal_bear_skeleton_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_bear_skeleton",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_bear_skeleton_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_skeleton_left_unknown.png",
+    "1x": "1x/animal_bear_skeleton_left_unknown.png",
+    "2x": "2x/animal_bear_skeleton_left_unknown.png",
+    "3x": "3x/animal_bear_skeleton_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_bear_skeleton_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_bear_skeleton_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_skeleton_left_dimmed.png",
+    "1x": "1x/animal_bear_skeleton_left_dimmed.png",
+    "2x": "2x/animal_bear_skeleton_left_dimmed.png",
+    "3x": "3x/animal_bear_skeleton_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_bear_skeleton_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_bear_skeleton_faded_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_skeleton_faded_unknown.png",
+    "1x": "1x/animal_bear_skeleton_faded_unknown.png",
+    "2x": "2x/animal_bear_skeleton_faded_unknown.png",
+    "3x": "3x/animal_bear_skeleton_faded_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_bear_skeleton_faded",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_bear_skeleton_faded_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_skeleton_faded_dimmed.png",
+    "1x": "1x/animal_bear_skeleton_faded_dimmed.png",
+    "2x": "2x/animal_bear_skeleton_faded_dimmed.png",
+    "3x": "3x/animal_bear_skeleton_faded_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_bear_skeleton_faded",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_bear_skeleton_faded_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_skeleton_faded_left_unknown.png",
+    "1x": "1x/animal_bear_skeleton_faded_left_unknown.png",
+    "2x": "2x/animal_bear_skeleton_faded_left_unknown.png",
+    "3x": "3x/animal_bear_skeleton_faded_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_bear_skeleton_faded_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    32,
+    24
+   ],
+   "anchor": [
+    16,
+    23
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_bear_skeleton_faded_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    32,
+    24
+   ],
+   "css_size_1x": [
+    64,
+    48
+   ],
+   "files": {
+    "native": "native/animal_bear_skeleton_faded_left_dimmed.png",
+    "1x": "1x/animal_bear_skeleton_faded_left_dimmed.png",
+    "2x": "2x/animal_bear_skeleton_faded_left_dimmed.png",
+    "3x": "3x/animal_bear_skeleton_faded_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_bear_skeleton_faded_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_rabbit_carcass_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_carcass_unknown.png",
+    "1x": "1x/animal_rabbit_carcass_unknown.png",
+    "2x": "2x/animal_rabbit_carcass_unknown.png",
+    "3x": "3x/animal_rabbit_carcass_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_rabbit_carcass",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_rabbit_carcass_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_carcass_dimmed.png",
+    "1x": "1x/animal_rabbit_carcass_dimmed.png",
+    "2x": "2x/animal_rabbit_carcass_dimmed.png",
+    "3x": "3x/animal_rabbit_carcass_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_rabbit_carcass",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_rabbit_carcass_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_carcass_left_unknown.png",
+    "1x": "1x/animal_rabbit_carcass_left_unknown.png",
+    "2x": "2x/animal_rabbit_carcass_left_unknown.png",
+    "3x": "3x/animal_rabbit_carcass_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_rabbit_carcass_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_rabbit_carcass_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_carcass_left_dimmed.png",
+    "1x": "1x/animal_rabbit_carcass_left_dimmed.png",
+    "2x": "2x/animal_rabbit_carcass_left_dimmed.png",
+    "3x": "3x/animal_rabbit_carcass_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_rabbit_carcass_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_rabbit_skeleton_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_skeleton_unknown.png",
+    "1x": "1x/animal_rabbit_skeleton_unknown.png",
+    "2x": "2x/animal_rabbit_skeleton_unknown.png",
+    "3x": "3x/animal_rabbit_skeleton_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_rabbit_skeleton",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_rabbit_skeleton_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_skeleton_dimmed.png",
+    "1x": "1x/animal_rabbit_skeleton_dimmed.png",
+    "2x": "2x/animal_rabbit_skeleton_dimmed.png",
+    "3x": "3x/animal_rabbit_skeleton_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_rabbit_skeleton",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_rabbit_skeleton_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_skeleton_left_unknown.png",
+    "1x": "1x/animal_rabbit_skeleton_left_unknown.png",
+    "2x": "2x/animal_rabbit_skeleton_left_unknown.png",
+    "3x": "3x/animal_rabbit_skeleton_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_rabbit_skeleton_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_rabbit_skeleton_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_skeleton_left_dimmed.png",
+    "1x": "1x/animal_rabbit_skeleton_left_dimmed.png",
+    "2x": "2x/animal_rabbit_skeleton_left_dimmed.png",
+    "3x": "3x/animal_rabbit_skeleton_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_rabbit_skeleton_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_rabbit_skeleton_faded_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_skeleton_faded_unknown.png",
+    "1x": "1x/animal_rabbit_skeleton_faded_unknown.png",
+    "2x": "2x/animal_rabbit_skeleton_faded_unknown.png",
+    "3x": "3x/animal_rabbit_skeleton_faded_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_rabbit_skeleton_faded",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_rabbit_skeleton_faded_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_skeleton_faded_dimmed.png",
+    "1x": "1x/animal_rabbit_skeleton_faded_dimmed.png",
+    "2x": "2x/animal_rabbit_skeleton_faded_dimmed.png",
+    "3x": "3x/animal_rabbit_skeleton_faded_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_rabbit_skeleton_faded",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_rabbit_skeleton_faded_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_skeleton_faded_left_unknown.png",
+    "1x": "1x/animal_rabbit_skeleton_faded_left_unknown.png",
+    "2x": "2x/animal_rabbit_skeleton_faded_left_unknown.png",
+    "3x": "3x/animal_rabbit_skeleton_faded_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_rabbit_skeleton_faded_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_rabbit_skeleton_faded_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_rabbit_skeleton_faded_left_dimmed.png",
+    "1x": "1x/animal_rabbit_skeleton_faded_left_dimmed.png",
+    "2x": "2x/animal_rabbit_skeleton_faded_left_dimmed.png",
+    "3x": "3x/animal_rabbit_skeleton_faded_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_rabbit_skeleton_faded_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_chicken_carcass_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_carcass_unknown.png",
+    "1x": "1x/animal_chicken_carcass_unknown.png",
+    "2x": "2x/animal_chicken_carcass_unknown.png",
+    "3x": "3x/animal_chicken_carcass_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_chicken_carcass",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_chicken_carcass_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_carcass_dimmed.png",
+    "1x": "1x/animal_chicken_carcass_dimmed.png",
+    "2x": "2x/animal_chicken_carcass_dimmed.png",
+    "3x": "3x/animal_chicken_carcass_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_chicken_carcass",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_chicken_carcass_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_carcass_left_unknown.png",
+    "1x": "1x/animal_chicken_carcass_left_unknown.png",
+    "2x": "2x/animal_chicken_carcass_left_unknown.png",
+    "3x": "3x/animal_chicken_carcass_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_chicken_carcass_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_chicken_carcass_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_carcass_left_dimmed.png",
+    "1x": "1x/animal_chicken_carcass_left_dimmed.png",
+    "2x": "2x/animal_chicken_carcass_left_dimmed.png",
+    "3x": "3x/animal_chicken_carcass_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_chicken_carcass_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_chicken_skeleton_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_skeleton_unknown.png",
+    "1x": "1x/animal_chicken_skeleton_unknown.png",
+    "2x": "2x/animal_chicken_skeleton_unknown.png",
+    "3x": "3x/animal_chicken_skeleton_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_chicken_skeleton",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_chicken_skeleton_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_skeleton_dimmed.png",
+    "1x": "1x/animal_chicken_skeleton_dimmed.png",
+    "2x": "2x/animal_chicken_skeleton_dimmed.png",
+    "3x": "3x/animal_chicken_skeleton_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_chicken_skeleton",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_chicken_skeleton_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_skeleton_left_unknown.png",
+    "1x": "1x/animal_chicken_skeleton_left_unknown.png",
+    "2x": "2x/animal_chicken_skeleton_left_unknown.png",
+    "3x": "3x/animal_chicken_skeleton_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_chicken_skeleton_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_chicken_skeleton_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_skeleton_left_dimmed.png",
+    "1x": "1x/animal_chicken_skeleton_left_dimmed.png",
+    "2x": "2x/animal_chicken_skeleton_left_dimmed.png",
+    "3x": "3x/animal_chicken_skeleton_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_chicken_skeleton_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_chicken_skeleton_faded_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_skeleton_faded_unknown.png",
+    "1x": "1x/animal_chicken_skeleton_faded_unknown.png",
+    "2x": "2x/animal_chicken_skeleton_faded_unknown.png",
+    "3x": "3x/animal_chicken_skeleton_faded_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_chicken_skeleton_faded",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "right"
+  },
+  {
+   "key": "animal_chicken_skeleton_faded_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_skeleton_faded_dimmed.png",
+    "1x": "1x/animal_chicken_skeleton_faded_dimmed.png",
+    "2x": "2x/animal_chicken_skeleton_faded_dimmed.png",
+    "3x": "3x/animal_chicken_skeleton_faded_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_chicken_skeleton_faded",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
+  },
+  {
+   "key": "animal_chicken_skeleton_faded_left_unknown",
+   "category": "journal_unknown",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_skeleton_faded_left_unknown.png",
+    "1x": "1x/animal_chicken_skeleton_faded_left_unknown.png",
+    "2x": "2x/animal_chicken_skeleton_faded_left_unknown.png",
+    "3x": "3x/animal_chicken_skeleton_faded_left_unknown.png"
+   },
+   "group": "tools",
+   "unknown_of": "animal_chicken_skeleton_faded_left",
+   "source_category": "animal",
+   "note": "blacked-out silhouette with a parchment ? mark; same size and anchor as the source sprite",
+   "canvas": [
+    16,
+    16
+   ],
+   "anchor": [
+    8,
+    15
+   ],
+   "faces": "left"
+  },
+  {
+   "key": "animal_chicken_skeleton_faded_left_dimmed",
+   "category": "journal_crafting",
+   "native_size": [
+    16,
+    16
+   ],
+   "css_size_1x": [
+    32,
+    32
+   ],
+   "files": {
+    "native": "native/animal_chicken_skeleton_faded_left_dimmed.png",
+    "1x": "1x/animal_chicken_skeleton_faded_left_dimmed.png",
+    "2x": "2x/animal_chicken_skeleton_faded_left_dimmed.png",
+    "3x": "3x/animal_chicken_skeleton_faded_left_dimmed.png"
+   },
+   "group": "tools",
+   "dimmed_of": "animal_chicken_skeleton_faded_left",
+   "note": "dimmed treatment for locked recipes: colours blended toward parchment shadow, outline kept"
   }
  ],
  "_newKeys_journal": [
@@ -44102,6 +50858,10 @@
   "camp2": {
    "base_keys": 153,
    "with_hc": 306
+  },
+  "tools": {
+   "base_keys": 247,
+   "with_hc": 494
   }
  },
  "journal_unknown_map": {
@@ -44330,7 +51090,69 @@
   "tile_palisade_gate_v_open": "tile_palisade_gate_v_open_unknown",
   "item_log": "item_log_unknown",
   "item_fat": "item_fat_unknown",
-  "item_fibre": "item_fibre_unknown"
+  "item_fibre": "item_fibre_unknown",
+  "item_hammer_stone": "item_hammer_stone_unknown",
+  "item_rod": "item_rod_unknown",
+  "item_hook_bone": "item_hook_bone_unknown",
+  "item_needle_bone": "item_needle_bone_unknown",
+  "item_waterskin": "item_waterskin_unknown",
+  "item_waterskin_full": "item_waterskin_full_unknown",
+  "item_digging_stick": "item_digging_stick_unknown",
+  "item_bone": "item_bone_unknown",
+  "item_fish_raw": "item_fish_raw_unknown",
+  "item_fish_cooked": "item_fish_cooked_unknown",
+  "item_knife_stone_worn": "item_knife_stone_worn_unknown",
+  "item_knife_stone_broken": "item_knife_stone_broken_unknown",
+  "item_spear_worn": "item_spear_worn_unknown",
+  "item_spear_broken": "item_spear_broken_unknown",
+  "item_axe_stone_worn": "item_axe_stone_worn_unknown",
+  "item_axe_stone_broken": "item_axe_stone_broken_unknown",
+  "item_hammer_stone_worn": "item_hammer_stone_worn_unknown",
+  "item_hammer_stone_broken": "item_hammer_stone_broken_unknown",
+  "item_rod_worn": "item_rod_worn_unknown",
+  "item_rod_broken": "item_rod_broken_unknown",
+  "item_needle_bone_worn": "item_needle_bone_worn_unknown",
+  "item_needle_bone_broken": "item_needle_bone_broken_unknown",
+  "item_digging_stick_worn": "item_digging_stick_worn_unknown",
+  "item_digging_stick_broken": "item_digging_stick_broken_unknown",
+  "item_bow_worn": "item_bow_worn_unknown",
+  "item_bow_broken": "item_bow_broken_unknown",
+  "animal_deer_carcass": "animal_deer_carcass_unknown",
+  "animal_deer_carcass_left": "animal_deer_carcass_left_unknown",
+  "animal_deer_skeleton": "animal_deer_skeleton_unknown",
+  "animal_deer_skeleton_left": "animal_deer_skeleton_left_unknown",
+  "animal_deer_skeleton_faded": "animal_deer_skeleton_faded_unknown",
+  "animal_deer_skeleton_faded_left": "animal_deer_skeleton_faded_left_unknown",
+  "animal_boar_carcass": "animal_boar_carcass_unknown",
+  "animal_boar_carcass_left": "animal_boar_carcass_left_unknown",
+  "animal_boar_skeleton": "animal_boar_skeleton_unknown",
+  "animal_boar_skeleton_left": "animal_boar_skeleton_left_unknown",
+  "animal_boar_skeleton_faded": "animal_boar_skeleton_faded_unknown",
+  "animal_boar_skeleton_faded_left": "animal_boar_skeleton_faded_left_unknown",
+  "animal_wolf_carcass": "animal_wolf_carcass_unknown",
+  "animal_wolf_carcass_left": "animal_wolf_carcass_left_unknown",
+  "animal_wolf_skeleton": "animal_wolf_skeleton_unknown",
+  "animal_wolf_skeleton_left": "animal_wolf_skeleton_left_unknown",
+  "animal_wolf_skeleton_faded": "animal_wolf_skeleton_faded_unknown",
+  "animal_wolf_skeleton_faded_left": "animal_wolf_skeleton_faded_left_unknown",
+  "animal_bear_carcass": "animal_bear_carcass_unknown",
+  "animal_bear_carcass_left": "animal_bear_carcass_left_unknown",
+  "animal_bear_skeleton": "animal_bear_skeleton_unknown",
+  "animal_bear_skeleton_left": "animal_bear_skeleton_left_unknown",
+  "animal_bear_skeleton_faded": "animal_bear_skeleton_faded_unknown",
+  "animal_bear_skeleton_faded_left": "animal_bear_skeleton_faded_left_unknown",
+  "animal_rabbit_carcass": "animal_rabbit_carcass_unknown",
+  "animal_rabbit_carcass_left": "animal_rabbit_carcass_left_unknown",
+  "animal_rabbit_skeleton": "animal_rabbit_skeleton_unknown",
+  "animal_rabbit_skeleton_left": "animal_rabbit_skeleton_left_unknown",
+  "animal_rabbit_skeleton_faded": "animal_rabbit_skeleton_faded_unknown",
+  "animal_rabbit_skeleton_faded_left": "animal_rabbit_skeleton_faded_left_unknown",
+  "animal_chicken_carcass": "animal_chicken_carcass_unknown",
+  "animal_chicken_carcass_left": "animal_chicken_carcass_left_unknown",
+  "animal_chicken_skeleton": "animal_chicken_skeleton_unknown",
+  "animal_chicken_skeleton_left": "animal_chicken_skeleton_left_unknown",
+  "animal_chicken_skeleton_faded": "animal_chicken_skeleton_faded_unknown",
+  "animal_chicken_skeleton_faded_left": "animal_chicken_skeleton_faded_left_unknown"
  },
  "journal_dimmed_map": {
   "item_stone": "item_stone_dimmed",
@@ -44404,7 +51226,69 @@
   "tile_palisade_gate_v_open": "tile_palisade_gate_v_open_dimmed",
   "item_log": "item_log_dimmed",
   "item_fat": "item_fat_dimmed",
-  "item_fibre": "item_fibre_dimmed"
+  "item_fibre": "item_fibre_dimmed",
+  "item_hammer_stone": "item_hammer_stone_dimmed",
+  "item_rod": "item_rod_dimmed",
+  "item_hook_bone": "item_hook_bone_dimmed",
+  "item_needle_bone": "item_needle_bone_dimmed",
+  "item_waterskin": "item_waterskin_dimmed",
+  "item_waterskin_full": "item_waterskin_full_dimmed",
+  "item_digging_stick": "item_digging_stick_dimmed",
+  "item_bone": "item_bone_dimmed",
+  "item_fish_raw": "item_fish_raw_dimmed",
+  "item_fish_cooked": "item_fish_cooked_dimmed",
+  "item_knife_stone_worn": "item_knife_stone_worn_dimmed",
+  "item_knife_stone_broken": "item_knife_stone_broken_dimmed",
+  "item_spear_worn": "item_spear_worn_dimmed",
+  "item_spear_broken": "item_spear_broken_dimmed",
+  "item_axe_stone_worn": "item_axe_stone_worn_dimmed",
+  "item_axe_stone_broken": "item_axe_stone_broken_dimmed",
+  "item_hammer_stone_worn": "item_hammer_stone_worn_dimmed",
+  "item_hammer_stone_broken": "item_hammer_stone_broken_dimmed",
+  "item_rod_worn": "item_rod_worn_dimmed",
+  "item_rod_broken": "item_rod_broken_dimmed",
+  "item_needle_bone_worn": "item_needle_bone_worn_dimmed",
+  "item_needle_bone_broken": "item_needle_bone_broken_dimmed",
+  "item_digging_stick_worn": "item_digging_stick_worn_dimmed",
+  "item_digging_stick_broken": "item_digging_stick_broken_dimmed",
+  "item_bow_worn": "item_bow_worn_dimmed",
+  "item_bow_broken": "item_bow_broken_dimmed",
+  "animal_deer_carcass": "animal_deer_carcass_dimmed",
+  "animal_deer_carcass_left": "animal_deer_carcass_left_dimmed",
+  "animal_deer_skeleton": "animal_deer_skeleton_dimmed",
+  "animal_deer_skeleton_left": "animal_deer_skeleton_left_dimmed",
+  "animal_deer_skeleton_faded": "animal_deer_skeleton_faded_dimmed",
+  "animal_deer_skeleton_faded_left": "animal_deer_skeleton_faded_left_dimmed",
+  "animal_boar_carcass": "animal_boar_carcass_dimmed",
+  "animal_boar_carcass_left": "animal_boar_carcass_left_dimmed",
+  "animal_boar_skeleton": "animal_boar_skeleton_dimmed",
+  "animal_boar_skeleton_left": "animal_boar_skeleton_left_dimmed",
+  "animal_boar_skeleton_faded": "animal_boar_skeleton_faded_dimmed",
+  "animal_boar_skeleton_faded_left": "animal_boar_skeleton_faded_left_dimmed",
+  "animal_wolf_carcass": "animal_wolf_carcass_dimmed",
+  "animal_wolf_carcass_left": "animal_wolf_carcass_left_dimmed",
+  "animal_wolf_skeleton": "animal_wolf_skeleton_dimmed",
+  "animal_wolf_skeleton_left": "animal_wolf_skeleton_left_dimmed",
+  "animal_wolf_skeleton_faded": "animal_wolf_skeleton_faded_dimmed",
+  "animal_wolf_skeleton_faded_left": "animal_wolf_skeleton_faded_left_dimmed",
+  "animal_bear_carcass": "animal_bear_carcass_dimmed",
+  "animal_bear_carcass_left": "animal_bear_carcass_left_dimmed",
+  "animal_bear_skeleton": "animal_bear_skeleton_dimmed",
+  "animal_bear_skeleton_left": "animal_bear_skeleton_left_dimmed",
+  "animal_bear_skeleton_faded": "animal_bear_skeleton_faded_dimmed",
+  "animal_bear_skeleton_faded_left": "animal_bear_skeleton_faded_left_dimmed",
+  "animal_rabbit_carcass": "animal_rabbit_carcass_dimmed",
+  "animal_rabbit_carcass_left": "animal_rabbit_carcass_left_dimmed",
+  "animal_rabbit_skeleton": "animal_rabbit_skeleton_dimmed",
+  "animal_rabbit_skeleton_left": "animal_rabbit_skeleton_left_dimmed",
+  "animal_rabbit_skeleton_faded": "animal_rabbit_skeleton_faded_dimmed",
+  "animal_rabbit_skeleton_faded_left": "animal_rabbit_skeleton_faded_left_dimmed",
+  "animal_chicken_carcass": "animal_chicken_carcass_dimmed",
+  "animal_chicken_carcass_left": "animal_chicken_carcass_left_dimmed",
+  "animal_chicken_skeleton": "animal_chicken_skeleton_dimmed",
+  "animal_chicken_skeleton_left": "animal_chicken_skeleton_left_dimmed",
+  "animal_chicken_skeleton_faded": "animal_chicken_skeleton_faded_dimmed",
+  "animal_chicken_skeleton_faded_left": "animal_chicken_skeleton_faded_left_dimmed"
  },
  "_newKeys_items2": [
   "item_string",
@@ -44695,5 +51579,254 @@
   "item_fat_dimmed",
   "item_fibre_unknown",
   "item_fibre_dimmed"
+ ],
+ "_newKeys_tools": [
+  "item_hammer_stone",
+  "icon_hammer_stone",
+  "item_rod",
+  "icon_rod",
+  "item_hook_bone",
+  "icon_hook_bone",
+  "item_needle_bone",
+  "icon_needle_bone",
+  "item_waterskin",
+  "icon_waterskin",
+  "item_waterskin_full",
+  "icon_waterskin_full",
+  "item_digging_stick",
+  "icon_digging_stick",
+  "item_bone",
+  "icon_bone",
+  "item_fish_raw",
+  "item_fish_cooked",
+  "item_knife_stone_worn",
+  "item_knife_stone_broken",
+  "item_spear_worn",
+  "item_spear_broken",
+  "item_axe_stone_worn",
+  "item_axe_stone_broken",
+  "item_hammer_stone_worn",
+  "item_hammer_stone_broken",
+  "item_rod_worn",
+  "item_rod_broken",
+  "item_needle_bone_worn",
+  "item_needle_bone_broken",
+  "item_digging_stick_worn",
+  "item_digging_stick_broken",
+  "item_bow_worn",
+  "item_bow_broken",
+  "ui_durability_full",
+  "ui_durability_mid",
+  "ui_durability_low",
+  "ui_durability_empty",
+  "animal_deer_carcass",
+  "animal_deer_carcass_left",
+  "animal_deer_skeleton",
+  "animal_deer_skeleton_left",
+  "animal_deer_skeleton_faded",
+  "animal_deer_skeleton_faded_left",
+  "animal_boar_carcass",
+  "animal_boar_carcass_left",
+  "animal_boar_skeleton",
+  "animal_boar_skeleton_left",
+  "animal_boar_skeleton_faded",
+  "animal_boar_skeleton_faded_left",
+  "animal_wolf_carcass",
+  "animal_wolf_carcass_left",
+  "animal_wolf_skeleton",
+  "animal_wolf_skeleton_left",
+  "animal_wolf_skeleton_faded",
+  "animal_wolf_skeleton_faded_left",
+  "animal_bear_carcass",
+  "animal_bear_carcass_left",
+  "animal_bear_skeleton",
+  "animal_bear_skeleton_left",
+  "animal_bear_skeleton_faded",
+  "animal_bear_skeleton_faded_left",
+  "animal_rabbit_carcass",
+  "animal_rabbit_carcass_left",
+  "animal_rabbit_skeleton",
+  "animal_rabbit_skeleton_left",
+  "animal_rabbit_skeleton_faded",
+  "animal_rabbit_skeleton_faded_left",
+  "animal_chicken_carcass",
+  "animal_chicken_carcass_left",
+  "animal_chicken_skeleton",
+  "animal_chicken_skeleton_left",
+  "animal_chicken_skeleton_faded",
+  "animal_chicken_skeleton_faded_left",
+  "fx_bobber_f0",
+  "fx_bobber_f1",
+  "fx_ripple_f0",
+  "fx_ripple_f1",
+  "fx_ripple_f2",
+  "human_fish_side_f0",
+  "human_fish_side_f1",
+  "human_fish_side_f2",
+  "human_fish_left_f0",
+  "human_fish_left_f1",
+  "human_fish_left_f2",
+  "human_dress_fish_side_f0",
+  "human_dress_fish_side_f1",
+  "human_dress_fish_side_f2",
+  "human_dress_fish_left_f0",
+  "human_dress_fish_left_f1",
+  "human_dress_fish_left_f2",
+  "human_skin_side_f0",
+  "human_skin_side_f1",
+  "human_skin_side_f2",
+  "human_skin_side_f3",
+  "human_skin_left_f0",
+  "human_skin_left_f1",
+  "human_skin_left_f2",
+  "human_skin_left_f3",
+  "human_dress_skin_side_f0",
+  "human_dress_skin_side_f1",
+  "human_dress_skin_side_f2",
+  "human_dress_skin_side_f3",
+  "human_dress_skin_left_f0",
+  "human_dress_skin_left_f1",
+  "human_dress_skin_left_f2",
+  "human_dress_skin_left_f3",
+  "human_hammer_side_f0",
+  "human_hammer_side_f1",
+  "human_hammer_side_f2",
+  "human_hammer_side_f3",
+  "human_hammer_left_f0",
+  "human_hammer_left_f1",
+  "human_hammer_left_f2",
+  "human_hammer_left_f3",
+  "human_dress_hammer_side_f0",
+  "human_dress_hammer_side_f1",
+  "human_dress_hammer_side_f2",
+  "human_dress_hammer_side_f3",
+  "human_dress_hammer_left_f0",
+  "human_dress_hammer_left_f1",
+  "human_dress_hammer_left_f2",
+  "human_dress_hammer_left_f3",
+  "item_hammer_stone_unknown",
+  "item_hammer_stone_dimmed",
+  "item_rod_unknown",
+  "item_rod_dimmed",
+  "item_hook_bone_unknown",
+  "item_hook_bone_dimmed",
+  "item_needle_bone_unknown",
+  "item_needle_bone_dimmed",
+  "item_waterskin_unknown",
+  "item_waterskin_dimmed",
+  "item_waterskin_full_unknown",
+  "item_waterskin_full_dimmed",
+  "item_digging_stick_unknown",
+  "item_digging_stick_dimmed",
+  "item_bone_unknown",
+  "item_bone_dimmed",
+  "item_fish_raw_unknown",
+  "item_fish_raw_dimmed",
+  "item_fish_cooked_unknown",
+  "item_fish_cooked_dimmed",
+  "item_knife_stone_worn_unknown",
+  "item_knife_stone_worn_dimmed",
+  "item_knife_stone_broken_unknown",
+  "item_knife_stone_broken_dimmed",
+  "item_spear_worn_unknown",
+  "item_spear_worn_dimmed",
+  "item_spear_broken_unknown",
+  "item_spear_broken_dimmed",
+  "item_axe_stone_worn_unknown",
+  "item_axe_stone_worn_dimmed",
+  "item_axe_stone_broken_unknown",
+  "item_axe_stone_broken_dimmed",
+  "item_hammer_stone_worn_unknown",
+  "item_hammer_stone_worn_dimmed",
+  "item_hammer_stone_broken_unknown",
+  "item_hammer_stone_broken_dimmed",
+  "item_rod_worn_unknown",
+  "item_rod_worn_dimmed",
+  "item_rod_broken_unknown",
+  "item_rod_broken_dimmed",
+  "item_needle_bone_worn_unknown",
+  "item_needle_bone_worn_dimmed",
+  "item_needle_bone_broken_unknown",
+  "item_needle_bone_broken_dimmed",
+  "item_digging_stick_worn_unknown",
+  "item_digging_stick_worn_dimmed",
+  "item_digging_stick_broken_unknown",
+  "item_digging_stick_broken_dimmed",
+  "item_bow_worn_unknown",
+  "item_bow_worn_dimmed",
+  "item_bow_broken_unknown",
+  "item_bow_broken_dimmed",
+  "animal_deer_carcass_unknown",
+  "animal_deer_carcass_dimmed",
+  "animal_deer_carcass_left_unknown",
+  "animal_deer_carcass_left_dimmed",
+  "animal_deer_skeleton_unknown",
+  "animal_deer_skeleton_dimmed",
+  "animal_deer_skeleton_left_unknown",
+  "animal_deer_skeleton_left_dimmed",
+  "animal_deer_skeleton_faded_unknown",
+  "animal_deer_skeleton_faded_dimmed",
+  "animal_deer_skeleton_faded_left_unknown",
+  "animal_deer_skeleton_faded_left_dimmed",
+  "animal_boar_carcass_unknown",
+  "animal_boar_carcass_dimmed",
+  "animal_boar_carcass_left_unknown",
+  "animal_boar_carcass_left_dimmed",
+  "animal_boar_skeleton_unknown",
+  "animal_boar_skeleton_dimmed",
+  "animal_boar_skeleton_left_unknown",
+  "animal_boar_skeleton_left_dimmed",
+  "animal_boar_skeleton_faded_unknown",
+  "animal_boar_skeleton_faded_dimmed",
+  "animal_boar_skeleton_faded_left_unknown",
+  "animal_boar_skeleton_faded_left_dimmed",
+  "animal_wolf_carcass_unknown",
+  "animal_wolf_carcass_dimmed",
+  "animal_wolf_carcass_left_unknown",
+  "animal_wolf_carcass_left_dimmed",
+  "animal_wolf_skeleton_unknown",
+  "animal_wolf_skeleton_dimmed",
+  "animal_wolf_skeleton_left_unknown",
+  "animal_wolf_skeleton_left_dimmed",
+  "animal_wolf_skeleton_faded_unknown",
+  "animal_wolf_skeleton_faded_dimmed",
+  "animal_wolf_skeleton_faded_left_unknown",
+  "animal_wolf_skeleton_faded_left_dimmed",
+  "animal_bear_carcass_unknown",
+  "animal_bear_carcass_dimmed",
+  "animal_bear_carcass_left_unknown",
+  "animal_bear_carcass_left_dimmed",
+  "animal_bear_skeleton_unknown",
+  "animal_bear_skeleton_dimmed",
+  "animal_bear_skeleton_left_unknown",
+  "animal_bear_skeleton_left_dimmed",
+  "animal_bear_skeleton_faded_unknown",
+  "animal_bear_skeleton_faded_dimmed",
+  "animal_bear_skeleton_faded_left_unknown",
+  "animal_bear_skeleton_faded_left_dimmed",
+  "animal_rabbit_carcass_unknown",
+  "animal_rabbit_carcass_dimmed",
+  "animal_rabbit_carcass_left_unknown",
+  "animal_rabbit_carcass_left_dimmed",
+  "animal_rabbit_skeleton_unknown",
+  "animal_rabbit_skeleton_dimmed",
+  "animal_rabbit_skeleton_left_unknown",
+  "animal_rabbit_skeleton_left_dimmed",
+  "animal_rabbit_skeleton_faded_unknown",
+  "animal_rabbit_skeleton_faded_dimmed",
+  "animal_rabbit_skeleton_faded_left_unknown",
+  "animal_rabbit_skeleton_faded_left_dimmed",
+  "animal_chicken_carcass_unknown",
+  "animal_chicken_carcass_dimmed",
+  "animal_chicken_carcass_left_unknown",
+  "animal_chicken_carcass_left_dimmed",
+  "animal_chicken_skeleton_unknown",
+  "animal_chicken_skeleton_dimmed",
+  "animal_chicken_skeleton_left_unknown",
+  "animal_chicken_skeleton_left_dimmed",
+  "animal_chicken_skeleton_faded_unknown",
+  "animal_chicken_skeleton_faded_dimmed",
+  "animal_chicken_skeleton_faded_left_unknown",
+  "animal_chicken_skeleton_faded_left_dimmed"
  ]
 }

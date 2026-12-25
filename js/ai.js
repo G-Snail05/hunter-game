@@ -4,6 +4,7 @@
 
 import { getBelief, beliefKey, hasDiscovery } from './memory.js';
 import { camp2Candidates } from './camp2.js';
+import { toolsCandidates } from './tools.js';
 
 export function computeUrgencies(needs, isNight, tuning) {
   const ai = tuning.ai;
@@ -38,6 +39,9 @@ export function canSatisfyRecipe(recipe, inventory, nearFire, hasCamp = false) {
   }
   if (recipe.requiresNearFire && !nearFire) return false;
   if (recipe.requiresCamp && !hasCamp) return false;
+  if (recipe.requiresTools) {
+    for (const tool of recipe.requiresTools) if ((inventory[tool] || 0) <= 0) return false;
+  }
   if (recipe.requiresTool) {
     if ((inventory[recipe.requiresTool] || 0) > 0 && hasInputs(recipe.inputs, inventory)) return true;
     if (recipe.altInputs && hasInputs(recipe.altInputs, inventory)) return true;
@@ -243,13 +247,13 @@ export function decideAction(inputs, mem, tuning, rng) {
   }
 
   // 6. Eat carried food (cooked meat or raw meat)
-  for (const foodKind of ['meat_dried', 'meat_cooked', 'meat_raw']) {
+  for (const foodKind of ['meat_dried', 'meat_cooked', 'fish_cooked', 'meat_raw', 'fish_raw']) {
     if ((inventory[foodKind] || 0) <= 0) continue;
     const b = getBelief(mem, foodKind, 'eat', '-');
     const exp = b ? b.avgOutcome : (foodKind === 'meat_cooked' || foodKind === 'meat_dried' ? 0.85 : 0.55);
     const conf = b ? b.confidence : 0.2;
     const cur = b ? curiosityScale * (1 - conf) * 0.4 : curiosityScale * 0.8;
-    const holdForCook = foodKind === 'meat_raw' && nearestFire && needs.hunger > 22 ? 0.72 : 1.0;
+    const holdForCook = (foodKind === 'meat_raw' || foodKind === 'fish_raw') && nearestFire && needs.hunger > 22 ? 0.72 : 1.0;
     pushCandidate({
       type: 'eat_item',
       itemKind: foodKind,
@@ -263,7 +267,7 @@ export function decideAction(inputs, mem, tuning, rng) {
   }
 
   // 7. Cook raw meat near fire (known or experiment)
-  if ((inventory.meat_raw || 0) > 0 && nearestFire) {
+  if (((inventory.meat_raw || 0) > 0 || (inventory.fish_raw || 0) > 0) && nearestFire) {
     const known = hasDiscovery(mem, 'cooking');
     const b = getBelief(mem, 'meat_raw', 'cook', 'fire');
     const conf = b ? b.confidence : 0;
@@ -492,6 +496,7 @@ export function decideAction(inputs, mem, tuning, rng) {
 
   // 11b. Camp storage, torches, fences and walls
   if (!tuning.camp2?.disableAi) camp2Candidates(inputs, mem, tuning, pushCandidate);
+  toolsCandidates(inputs, mem, tuning, pushCandidate);
 
   // 12. Explore (always available fallback)
   pushCandidate({
