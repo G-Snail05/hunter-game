@@ -353,10 +353,10 @@ export function toolsCandidates(inputs, mem, tuning, pushCandidate) {
       type: known ? 'craft' : 'experiment',
       recipeId,
       label: known ? `Craft ${recipe.label}` : `Try ${recipe.label}`,
-      needWeight: recipeId === 'hammer' && camp ? 0.42 : 0.34,
+      needWeight: recipeId === 'hammer' && camp ? 0.72 : (recipeId === 'hammer' ? 0.5 : 0.34),
       expectedValue: known ? 0.78 : 0.55,
       confidence: known ? 0.6 : 0.2,
-      curiosity: known ? 0.02 : 0.28
+      curiosity: known ? 0.02 : (recipeId === 'hammer' ? 0.55 : 0.28)
     });
   }
 

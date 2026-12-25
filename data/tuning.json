@@ -683,7 +683,7 @@
         "string": 1
       },
       "output": "hammer",
-      "baseDiscoverChance": 0.5,
+      "baseDiscoverChance": 0.8,
       "category": "tool"
     },
     "fishing_rod": {
@@ -1207,7 +1207,7 @@
       "torch": 5.2,
       "fence": 5.0,
       "palisade": 6.4,
-      "hammer": 5.2,
+      "hammer": 4.6,
       "fishing_rod": 5.4,
       "bone_needle": 5.3,
       "waterskin": 5.2,
@@ -1232,7 +1232,7 @@
       "torch": 0.6,
       "fence": 0.66,
       "palisade": 0.5,
-      "hammer": 0.58,
+      "hammer": 0.78,
       "fishing_rod": 0.52,
       "bone_needle": 0.6,
       "waterskin": 0.58,
@@ -1462,7 +1462,7 @@
       "digging_stick": "stick",
       "bow": "string"
     },
-    "skinSeconds": 3.2,
+    "skinSeconds": 1.4,
     "noKnifeMeatLoss": 0,
     "noKnifeHideChance": 0.5,
     "boneMin": 1,
@@ -1470,7 +1470,7 @@
     "carcassSpoilTicks": 1400,
     "skeletonFadeTicks": 900,
     "predatorSmellRadius": 7,
-    "predatorSmellChance": 0.18,
+    "predatorSmellChance": 0.02,
     "fishRadius": 6,
     "fishBaseSuccess": 0.34,
     "fishSkillBonus": 0.12,

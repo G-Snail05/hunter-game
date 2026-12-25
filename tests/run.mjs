@@ -919,6 +919,14 @@ test('Tool wear breaks a tool and camp repair restores it', () => {
 });
 
 
+
+test('Hammer stays a palisade requirement and is easier to discover', () => {
+  assert.deepEqual(tuning.recipes.palisade.requiresTools, ['axe', 'hammer']);
+  assert.ok(tuning.crafting.minIntel.hammer <= 4.6, 'hammer intel gate lowered');
+  assert.ok(tuning.tools.skinSeconds <= 1.4, 'skinning is shorter');
+  assert.ok(tuning.tools.predatorSmellChance <= 0.05, 'carcass predator pull stays a light touch');
+});
+
 console.log('\n=== BALANCE REPORT (' + RUNS_PER_CLIMATE + ' seeded runs per climate, max 12d) ===');
 console.log(JSON.stringify({ temperate: tempSum, cold: coldSum }, null, 2));
 console.log(`\nResults: ${passed} passed, ${failed} failed`);
