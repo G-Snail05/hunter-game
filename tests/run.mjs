@@ -12,6 +12,7 @@ import {
 import { decideAction, computeUrgencies } from '../js/ai.js';
 import { LOOP_SEEDS, LOOP_ANIMALS, MAX_TICKS as LOOP_MAX_TICKS, MAX_FLIPS, runLoop, loopPassed } from './pathfinding-loop.mjs';
 import { createSim, stepSim, applyNudge, resolveEventChoice, triggerRandomEvent } from '../js/sim.js';
+import * as journalModule from '../js/journal.js';
 
 const tuning = await loadTuning();
 
@@ -468,6 +469,68 @@ test('Journal knowledge pip mapping follows approved confidence thresholds', () 
   assert.equal(confidenceToPips(0.85), 4);
   assert.equal(confidenceToPips(0.86), 5);
   assert.equal(confidenceToPips(0.99), 5);
+});
+
+
+function journalAnimalData(sim, id) {
+  if (typeof journalModule.getAnimalJournalData === 'function') return journalModule.getAnimalJournalData(sim, id);
+  // 092cfc1 has no journal data helper: read the same fields the journal UI reads.
+  return {
+    attempts: sim.human.animalAttempts?.[id] || 0,
+    kills: sim.human.animalKills?.[id] || 0,
+    filledRows: []
+  };
+}
+
+test('Journal animal entry reflects real hunts: attempts, caught, and filled stat rows', () => {
+  const sim = createSim({ seed: 4242, climate: 'temperate', tuning, enableEvents: false });
+  const boar = sim.world.animals.find(a => a.kind === 'boar' && a.alive);
+  assert.ok(boar, 'boar exists');
+  sim.human.inventory.spear = 1;
+  boar.hp = 1;
+  let killed = false;
+  for (let i = 0; i < 120 && boar.alive; i++) {
+    boar.x = sim.human.x + 0.6;
+    boar.y = sim.human.y;
+    sim.human.action = { type: 'hunt', targetId: boar.id, targetPos: { x: boar.x, y: boar.y }, label: 'Hunt Boar (spear)' };
+    stepSim(sim);
+  }
+  killed = !boar.alive;
+  assert.ok(killed, 'spear hunt should kill the boar');
+
+  // Bow kill on a chicken
+  const chicken = sim.world.animals.find(a => a.kind === 'chicken' && a.alive);
+  assert.ok(chicken, 'chicken exists');
+  sim.human.inventory.bow = 1;
+  sim.human.inventory.arrow = 6;
+  chicken.hp = 1;
+  for (let i = 0; i < 160 && chicken.alive; i++) {
+    chicken.x = sim.human.x + 2.4;
+    chicken.y = sim.human.y;
+    sim.human.action = { type: 'hunt', targetId: chicken.id, targetPos: { x: chicken.x, y: chicken.y }, label: 'Hunt Chicken (bow)' };
+    stepSim(sim);
+  }
+  assert.equal(chicken.alive, false, 'bow hunt should kill the chicken');
+
+  // Event kill: Limping Deer, encourage a hunt
+  const deerEvent = tuning.events.find(e => e.id === 'wounded_deer');
+  sim.activeEvent = deerEvent;
+  resolveEventChoice(sim, 0);
+
+  const boarJ = journalAnimalData(sim, 'boar');
+  assert.ok(boarJ.attempts > 0, 'boar attempts should be nonzero, got ' + boarJ.attempts);
+  assert.ok(boarJ.kills > 0, 'boar caught should be nonzero, got ' + boarJ.kills);
+  assert.ok(boarJ.filledRows.length > 0, 'boar should have at least one filled stat row');
+
+  const chickenJ = journalAnimalData(sim, 'chicken');
+  assert.ok(chickenJ.attempts > 0, 'chicken attempts should be nonzero, got ' + chickenJ.attempts);
+  assert.ok(chickenJ.kills > 0, 'chicken caught should be nonzero, got ' + chickenJ.kills);
+  assert.ok(chickenJ.filledRows.length > 0, 'chicken should have at least one filled stat row');
+
+  const deerJ = journalAnimalData(sim, 'deer');
+  assert.ok(deerJ.attempts > 0, 'event deer attempts should be nonzero, got ' + deerJ.attempts);
+  assert.ok(deerJ.kills > 0, 'event deer caught should be nonzero, got ' + deerJ.kills);
+  assert.ok(deerJ.filledRows.length > 0, 'event deer should have at least one filled stat row');
 });
 
 console.log('\n=== BALANCE REPORT (' + RUNS_PER_CLIMATE + ' seeded runs per climate, max 12d) ===');

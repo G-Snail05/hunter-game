@@ -75,6 +75,11 @@ export function createSim({ seed = 42, climate = 'temperate', genes = {}, tuning
       causeOfDeath: null,
       cookedMealsEaten: 0,
       huntsWon: 0,
+      // Journal hunt log per animal kind
+      animalAttempts: {},
+      animalKills: {},
+      animalHarm: {},
+      huntAttemptMemo: {},
       wetness: 0,
       inTent: false,
       skills: {
@@ -118,6 +123,22 @@ export function pushPopup(sim, text, color = '#ffe58f') {
   });
 }
 
+function bumpAnimal(map, kind) {
+  if (!kind) return;
+  map[kind] = (map[kind] || 0) + 1;
+}
+
+// One journal attempt per hunt engagement (a chase or attack on one animal), whatever the weapon.
+function tuningGap(sim) {
+  return Math.round((sim.tuning.sim.dayLengthTicks || 1200) * 0.08);
+}
+
+export function noteAnimalAttempt(sim, kind) {
+  if (!kind) return;
+  bumpAnimal(sim.human.animalAttempts, kind);
+  markSeen(sim.memory, 'animals', kind, sim.tick);
+}
+
 export function addSkillUse(sim, skillId) {
   const sk = sim.human.skills && sim.human.skills[skillId];
   if (!sk) return;
@@ -126,6 +147,7 @@ export function addSkillUse(sim, skillId) {
   const perLevel = cfg?.usesPerLevel ?? 3;
   sk.uses += 1;
   sk.level = Math.min(maxLevel, Math.floor(sk.uses / perLevel));
+  sk.lastUsedTick = sim.tick;
 }
 
 export function stepSim(sim) {
@@ -970,6 +992,15 @@ function executeHumanAction(sim, dt) {
   if (act.type === 'hunt') {
     const animal = sim.world.animals.find(a => a.id === act.targetId && a.alive);
     if (!animal) { h.action = null; return; }
+    // One attempt per continuous hunt of the same animal. Brief interruptions
+    // (fleeing, foraging, picking something up) do not start a new attempt.
+    if (!h.huntAttemptMemo) h.huntAttemptMemo = {};
+    const last = h.huntAttemptMemo[animal.id];
+    const gap = tuningGap(sim);
+    if (last === undefined || (sim.tick - last) > gap) {
+      noteAnimalAttempt(sim, animal.kind);
+    }
+    h.huntAttemptMemo[animal.id] = sim.tick;
     const def = T.animals[animal.kind];
     const weapon = (def.requiresSpear && (h.inventory.spear || 0) > 0) ? 'spear' : bestHeldWeapon(h.inventory);
 
@@ -1068,6 +1099,13 @@ function executeHumanAction(sim, dt) {
       const dmg = Math.round((h.stats.baseAttack + weaponDmg) * sim.rng.range(0.85, 1.2));
       animal.hp -= dmg;
       if (weapon === 'spear') addSkillUse(sim, 'spear_hunting');
+    } else {
+      // Missed strike: remember the failed attempt so the journal can fill speed/catch.
+      recordObservation(sim.memory, {
+        subject: weapon, relation: 'vs', object: animal.kind,
+        success: false, value: -0.18,
+        tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
+      });
     }
 
     // Animal retaliates if still alive and has attack
@@ -1094,6 +1132,7 @@ function executeHumanAction(sim, dt) {
       pushPopup(sim, `-${damageTaken} HP`, '#ff6b6b');
       if (res.isNew) pushLog(sim, `Learned: ${formatBelief(res.belief)}`, 'belief');
       if (h.needs.health < 45) h.action = null;
+      bumpAnimal(h.animalHarm, animal.kind);
     }
     return;
   }
@@ -1238,6 +1277,9 @@ function grantAnimalKill(sim, animal, weapon, damageTaken = 0) {
   animal.alive = false;
   animal.deadAtTick = sim.tick;
   h.huntsWon += 1;
+  bumpAnimal(h.animalKills, animal.kind);
+  if (damageTaken > 0) bumpAnimal(h.animalHarm, animal.kind);
+  markSeen(sim.memory, 'animals', animal.kind, sim.tick);
   h.inventory.meat_raw = (h.inventory.meat_raw || 0) + def.meatCount;
   markSeen(sim.memory, 'items', 'meat_raw', sim.tick);
   if (def.hide > 0) {
@@ -1425,6 +1467,8 @@ function updateAnimals(sim, dt) {
         a.attackCooldown = 14;
         const dmg = Math.round(def.attack * rampMult(sim, def, 'attack') * sim.rng.range(0.75, 1.1));
         h.needs.health = clamp(h.needs.health - dmg, 0, h.stats.maxHealth);
+        bumpAnimal(h.animalHarm, a.kind);
+        markSeen(sim.memory, 'animals', a.kind, sim.tick);
         pushPopup(sim, `${def.label} -${dmg} HP`, '#ff6b6b');
         const weapon = bestHeldWeapon(h.inventory);
         recordObservation(sim.memory, {
@@ -1601,6 +1645,21 @@ export function resolveEventChoice(sim, choiceIndex) {
       intelligence: h.stats.intelligence,
       tuning: sim.tuning
     });
+    const animals = sim.tuning.animals || {};
+    if (eff.belief.relation === 'hunt' && animals[eff.belief.object]) {
+      noteAnimalAttempt(sim, eff.belief.object);
+      if (eff.belief.success) {
+        bumpAnimal(h.animalKills, eff.belief.object);
+        h.huntsWon += 1;
+      }
+    } else if (eff.belief.relation === 'vs' && animals[eff.belief.object]) {
+      noteAnimalAttempt(sim, eff.belief.object);
+    }
+    const tasted = /taste|bitter|ate /i.test(String(choice.outcome || '') + ' ' + String(choice.label || ''));
+    if (tasted && (eff.belief.subject === 'berry_bad' || eff.belief.subject === 'berry_good')) {
+      markBerryTasted(sim.memory, eff.belief.subject);
+      markSeen(sim.memory, 'plants', eff.belief.subject, sim.tick);
+    }
   }
 
   pushLog(sim, `Event "${ev.title}": ${choice.outcome}`, 'event');

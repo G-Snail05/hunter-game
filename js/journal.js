@@ -113,26 +113,67 @@ function renderRankPips(art, level, fading = false) {
   return html;
 }
 
-function animalBeliefRows(sim, animalId) {
-  const beliefs = Object.values(sim.memory.beliefs || {});
-  const tpd = sim.tuning.sim.dayLengthTicks;
-  const findBest = (pred) => {
-    const matches = beliefs.filter(pred);
-    if (!matches.length) return null;
-    matches.sort((a, b) => b.confidence - a.confidence);
-    return matches[0];
+function combineBeliefs(list) {
+  if (!list.length) return null;
+  let wSum = 0, conf = 0, out = 0, trials = 0, lastSeenTick = 0;
+  for (const b of list) {
+    const w = Math.max(1, b.trials || 1);
+    wSum += w;
+    conf += b.confidence * w;
+    out += b.avgOutcome * w;
+    trials += b.trials || 0;
+    lastSeenTick = Math.max(lastSeenTick, b.lastSeenTick || 0);
+  }
+  return {
+    confidence: conf / wSum,
+    avgOutcome: out / wSum,
+    trials,
+    lastSeenTick,
+    instinct: false,
+    object: list.some(b => b.object === 'dangerous') ? 'dangerous' : list[0].object,
   };
+}
 
-  const huntB = findBest(b => b.subject === animalId && (b.relation === 'hunt' || b.object === animalId));
-  const dangerB = findBest(b =>
-    (b.subject === animalId && (b.object === 'dangerous' || b.relation === 'flee' || (b.relation === 'hunt' && b.avgOutcome < -0.15)))
+// Beliefs the human holds about one animal: "<weapon> vs <animal>" from spear/bow/knife/axe/bare hands,
+// plus event beliefs like "hunting deer".
+export function beliefsAboutAnimal(sim, animalId) {
+  return Object.values(sim.memory.beliefs || {}).filter(b =>
+    !b.instinct && b.trials > 0 && b.object === animalId && (b.relation === 'vs' || b.relation === 'hunt')
   );
+}
+
+export function getAnimalJournalData(sim, animalId) {
+  const attempts = sim.human.animalAttempts?.[animalId] || 0;
+  const kills = sim.human.animalKills?.[animalId] || 0;
+  const rows = animalBeliefRows(sim, animalId);
+  return {
+    attempts,
+    kills,
+    seen: hasSeen(sim.memory, 'animals', animalId),
+    filledRows: rows.filter(r => r.known).map(r => r.id),
+    rows,
+  };
+}
+
+function animalBeliefRows(sim, animalId) {
+  const relevant = beliefsAboutAnimal(sim, animalId);
+  const huntB = combineBeliefs(relevant);
+  const harm = sim.human.animalHarm?.[animalId] || 0;
   const kills = sim.human.animalKills?.[animalId] || 0;
   const attempts = sim.human.animalAttempts?.[animalId] || 0;
-  const foodB = kills > 0
-    ? (findBest(b => (b.subject === 'meat_cooked' || b.subject === 'meat_raw') && b.relation === 'eat') || huntB)
-    : (huntB && huntB.avgOutcome > 0.15 ? huntB : null);
-  const speedB = attempts > 0 ? (huntB || dangerB) : null;
+
+  const dangerList = relevant.filter(b => b.avgOutcome < -0.15);
+  let dangerB = combineBeliefs(dangerList);
+  if (!dangerB && harm > 0 && huntB) dangerB = { ...huntB, avgOutcome: -0.6 };
+  // A successful hunt still teaches that the animal was manageable.
+  if (!dangerB && huntB && kills > 0) dangerB = huntB;
+
+  const speedB = attempts > 0 ? huntB : null;
+  const meatB = combineBeliefs(Object.values(sim.memory.beliefs || {}).filter(b =>
+    !b.instinct && b.trials > 0 && b.relation === 'eat' && (b.subject === 'meat_raw' || b.subject === 'meat_cooked')
+  ));
+  const foodB = kills > 0 ? (meatB || huntB) : null;
+  const catchB = huntB;
 
   const row = (id, label, icon, belief, descFn) => {
     if (!belief) {
@@ -149,12 +190,11 @@ function animalBeliefRows(sim, animalId) {
 
   return [
     row('danger', 'Danger', 'journal_row_icon_danger', dangerB, b =>
-      b.avgOutcome < -0.35 || b.object === 'dangerous' ? 'Dangerous' : 'Cautious'),
+      (harm > 0 || b.avgOutcome < -0.35) ? 'Dangerous' : 'Not much threat'),
     row('speed',  'Speed',  'journal_row_icon_speed',  speedB, b =>
-      b.avgOutcome < 0 ? 'Hard to corner' : 'Manageable pace'),
-    row('food',   'Food',   'journal_row_icon_food',   foodB, () =>
-      kills > 0 ? 'Yields meat' : 'Promising prey'),
-    row('catch',  'Catch',  'journal_row_icon_catch',  huntB, b =>
+      (attempts > kills && b.avgOutcome < 0.25) ? 'Hard to corner' : 'Manageable pace'),
+    row('food',   'Food',   'journal_row_icon_food',   foodB, () => 'Yields meat'),
+    row('catch',  'Catch',  'journal_row_icon_catch',  catchB, b =>
       b.avgOutcome >= 0.3 ? 'Reliable prey' : (b.avgOutcome >= 0 ? 'Uncertain' : 'Elusive')),
   ];
 }
