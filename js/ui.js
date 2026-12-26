@@ -303,7 +303,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     const min = Math.floor((sim.dayProgress * 24 - hour) * 60);
     const clock = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
     const wLabel = tuning.weather.states[sim.weather].label;
-    const tempC = Math.round(sim.ambientTempC);
+    const tempText = temperatureText(tempAtTile(sim, h.x, h.y));
     const chips = root.querySelector('#status-chips');
     if (chips) {
       const campChip = sim.world.camp
@@ -312,7 +312,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       chips.innerHTML = `
         <span class="chip">Day ${sim.day} · ${clock}${sim.isNight ? ' 🌙' : ' ☀️'}</span>
         <span class="chip">${tuning.biomes?.[sim.currentBiome]?.label || tuning.climates[sim.climateId].label}</span>
-        <span class="chip">${wLabel} · ${tempC}°C</span>
+        <span class="chip">${wLabel} · ${tempText}</span>
         ${campChip}
       `;
     }
