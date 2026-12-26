@@ -3,6 +3,8 @@
 
 import { formatBelief, confidenceLabel, listLearnedBeliefs } from './memory.js';
 import { normalizeBiome } from './world.js';
+import { tempAtTile } from './sim.js';
+import { temperaturePosition, temperatureText, inventoryCount, randomSeed } from './ui-format.js';
 import { itemArtKey } from './render.js';
 import { WEAR_TOOLS, toolsItemArtKey, durabilityBarKey } from './tools.js';
 import { createJournal } from './journal.js';
@@ -102,6 +104,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
           <div class="seed-row">
             <label for="seed-input" style="color:var(--muted);font-size:12px;">World Seed</label>
             <input id="seed-input" type="number" value="${setupState.seed}" />
+            <button type="button" id="seed-random" class="seed-random" aria-label="Random seed" title="Random seed">🎲</button>
           </div>
         </div>
 
@@ -135,6 +138,10 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     const seedIn = root.querySelector('#seed-input');
     seedIn.addEventListener('change', () => {
       setupState.seed = Number(seedIn.value) || 1000;
+    });
+    root.querySelector('#seed-random').addEventListener('click', () => {
+      setupState.seed = randomSeed(seedIn.value);
+      seedIn.value = String(setupState.seed);
     });
     root.querySelector('[data-act="birth"]').addEventListener('click', () => {
       onStart({
@@ -335,6 +342,24 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
           }
         }
         const src = art.getIconSrc(iconKey);
+        if (m.key === 'temp') {
+          const air = tempAtTile(sim, h.x, h.y);
+          const pos = temperaturePosition(air);
+          const cold = temperaturePosition(5);
+          const hot = temperaturePosition(25);
+          return `
+          <div class="need-item need-temp">
+            ${src ? `<img class="px" src="${src}" alt="Temperature" />` : ''}
+            <div class="need-bar-wrap">
+              <div class="need-label-row"><span>Temperature</span><b>${temperatureText(air)}</b></div>
+              <div class="bar-track temp-track" role="meter" aria-label="Air temperature" aria-valuemin="-10" aria-valuemax="35" aria-valuenow="${Math.max(-10, Math.min(35, Math.round(air)))}" aria-valuetext="${temperatureText(air)}" title="Air temperature, −10 to 35°C" style="background:linear-gradient(to right,#4a9fe8 0%,#4a9fe8 ${cold}%,#58b86b ${cold}%,#58b86b ${hot}%,#e05d52 ${hot}%,#e05d52 100%)">
+                <div class="temp-needle" style="left:${pos}%"></div>
+              </div>
+              <div class="temp-body">Body warmth ${pct}%</div>
+            </div>
+          </div>
+          `;
+        }
         return `
           <div class="need-item">
             ${src ? `<img class="px" src="${src}" alt="${m.label}" />` : ''}
@@ -361,7 +386,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
           const barImg = barKey ? art.getIconSrc(barKey) : null;
           const durHtml = dur == null ? '' : ` <span class="dur-wrap">${barImg ? `<img class="dur-bar-img px" src="${barImg}" alt="">` : ''}<span class="dur-num">${Math.round(dur)}%</span></span>`;
           const skin = k === 'waterskin' ? ` (${h.waterskinWater || 0}/3)` : '';
-          return `<span class="inv-tag">${src ? `<img class="px" src="${src}" alt="">` : ''}${lbl} ×${qty}${skin}${durHtml}</span>`;
+          return `<span class="inv-tag">${src ? `<img class="px" src="${src}" alt="">` : ''}${lbl}${inventoryCount(k, qty, tuning)}${skin}${durHtml}</span>`;
         }).join('');
       const clothHtml = h.wearingClothing
         ? `<span class="inv-tag cloth">Wearing Hide Clothing</span>`

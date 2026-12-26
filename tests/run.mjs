@@ -3,6 +3,8 @@
 
 import assert from 'node:assert/strict';
 import { registerPlannerTests } from './planner.mjs';
+import { temperaturePosition, temperatureText, inventoryCount, randomSeed } from '../js/ui-format.js';
+import { WEAR_TOOLS } from '../js/tools.js';
 import { loadTuning } from '../js/tuning.js';
 import { createRng } from '../js/rng.js';
 import {
@@ -1022,6 +1024,61 @@ test('Animals spawn in home biomes and stay mostly inside them (soft leash)', ()
   }
   const ratio = samples ? inHome / samples : 0;
   assert.ok(ratio >= 0.65, `expected >=65% of land animal samples in home biomes, got ${(ratio * 100).toFixed(1)}%`);
+});
+
+test('UI temperature gauge uses a fixed scale and the air temperature at the current tile', () => {
+  assert.equal(temperaturePosition(-10), 0);
+  assert.equal(temperaturePosition(35), 100);
+  assert.equal(temperaturePosition(-30), 0);
+  assert.equal(temperaturePosition(50), 100);
+  assert.ok(Math.abs(temperaturePosition(5) - 100 / 3) < 1e-9);
+  assert.equal(temperatureText(11.6), '12°C');
+  assert.equal(temperatureText(-3.2), '-3°C');
+  assert.equal(temperatureText(-0.2), '0°C');
+
+  const sim = createSim({ seed: 1000, biome: 'meadow', tuning, enableEvents: false });
+  sim.weather = 'clear';
+  sim.isNight = false;
+  sim.dayProgress = 0;
+  const found = {};
+  for (let y = 0; y < sim.world.height; y++) for (let x = 0; x < sim.world.width; x++) {
+    const b = biomeAt(sim.world, x + 0.5, y + 0.5);
+    if (b && !found[b]) found[b] = { x: x + 0.5, y: y + 0.5 };
+  }
+  assert.ok(found.meadow && found.uplands);
+  assert.ok(tempAtTile(sim, found.uplands.x, found.uplands.y) < tempAtTile(sim, found.meadow.x, found.meadow.y));
+});
+
+test('UI hides single counts for non-stackable items and keeps counts for stackable ones', () => {
+  for (const k of [...WEAR_TOOLS, 'waterskin', 'bone_hook', 'clothing']) {
+    assert.equal(inventoryCount(k, 1, tuning), '', k);
+    assert.equal(inventoryCount(k, 2, tuning), ' ×2', k);
+  }
+  for (const k of ['stick', 'flint', 'fibre', 'meat_raw', 'arrow', 'hide']) {
+    assert.equal(inventoryCount(k, 1, tuning), ' ×1', k);
+    assert.equal(inventoryCount(k, 3, tuning), ' ×3', k);
+  }
+  const a = randomSeed(1000, () => 0);
+  assert.equal(a, 1);
+  assert.notEqual(randomSeed(1, () => 0), 1);
+  assert.equal(randomSeed(1, () => 0.9999999), 999999);
+});
+
+test('Tools remain a single inventory entry per tool during normal play', () => {
+  const seen = new Set();
+  for (const biome of ['meadow', 'woodland']) {
+    const sim = createSim({ seed: 1000, biome, tuning, enableEvents: false });
+    for (let t = 0; t < tuning.sim.dayLengthTicks * 4 && sim.human.alive; t++) {
+      stepSim(sim);
+      if (t % 20 !== 0) continue;
+      for (const k of [...WEAR_TOOLS, 'waterskin']) {
+        const n = sim.human.inventory[k] || 0;
+        if (n > 0) seen.add(k);
+        assert.ok(n <= 1, k + ' count ' + n);
+      }
+    }
+  }
+  assert.ok(seen.size > 0);
 });
 
 registerPlannerTests(test, tuning);

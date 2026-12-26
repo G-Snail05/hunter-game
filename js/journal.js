@@ -1,6 +1,7 @@
 // Portrait book-style Journal UI (Aelfstan's journal pack, 168x280 native, 8 right-hand tabs).
 // All text is rendered in the DOM over text-free pixel art. HC mode uses _hc twins via art.getIconSrc.
 
+import { inventoryCount } from './ui-format.js';
 import {
   hasSeen,
   getBerryJournalEntries,
@@ -458,7 +459,7 @@ export function createJournal({ art, tuning, onClose }) {
 
     const invItems = Object.entries(h.inventory).filter(([, q]) => q > 0);
     const invHtml = invItems.length
-      ? invItems.map(([k, q]) => '<span class="j-inv-pill">' + imgTag(art, itemArtKey(k, q), 'j-inline-ico') + ' ' + esc(tuning.items[k]?.label || k) + ' ×' + q + '</span>').join('')
+      ? invItems.map(([k, q]) => '<span class="j-inv-pill">' + imgTag(art, itemArtKey(k, q), 'j-inline-ico') + ' ' + esc(tuning.items[k]?.label || k) + inventoryCount(k, q, tuning) + '</span>').join('')
       : '<span class="j-muted">Carrying nothing</span>';
 
     return '<div class="j-section"><div class="j-stat-grid">'

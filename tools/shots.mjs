@@ -1,6 +1,6 @@
 // Captures first-playable screenshots at phone360, phone390, and desktop,
 // and verifies zero console errors and zero horizontal overflow.
-// Usage: node tools/shots.mjs [outDir] [--planner]
+// Usage: node tools/shots.mjs [outDir] [--planner | --ui-polish]
 
 import { chromium } from 'playwright-core';
 import http from 'node:http';
@@ -76,6 +76,65 @@ try {
       await p.screenshot({ path: path.join(OUT, `${name}-${file}`), fullPage });
       console.log('shot', `${name}-${file}`);
     };
+
+    if (process.argv.includes('--ui-polish')) {
+      if (name !== 'phone390') { await ctx.close(); continue; }
+      await p.goto(BASE, { waitUntil: 'networkidle' });
+      await p.waitForSelector('#seed-random');
+      const seeds = await p.evaluate(() => {
+        const input = document.querySelector('#seed-input');
+        const before = input.value;
+        document.querySelector('#seed-random').click();
+        const first = input.value;
+        document.querySelector('#seed-random').click();
+        return { before, first, second: input.value };
+      });
+      console.log('seeds', seeds);
+      if (seeds.before === seeds.first || seeds.first === seeds.second || !Number.isInteger(Number(seeds.second))) errs.push('random seed button failed');
+      await p.locator('.seed-row').evaluate(e => e.scrollIntoView({ block: 'center' }));
+      await snap('01-seed-picker.png', 'seed-picker', false);
+      await p.locator('[data-act="birth"]').click();
+      await p.waitForSelector('#needs-grid');
+      const startedSeed = await p.evaluate(() => window.__game.sim.seed);
+      if (String(startedSeed) !== seeds.second) errs.push('game did not start with the randomized seed: ' + startedSeed);
+
+      for (const [biome, file] of [['uplands', '02-temperature-cold.png'], ['meadow', '03-temperature-mild.png']]) {
+        await p.goto(BASE + '?autostart=1&biome=' + biome + '&seed=1000&noevents=1&pause=1', { waitUntil: 'networkidle' });
+        await p.waitForSelector('#needs-grid .need-temp');
+        const state = await p.evaluate(async (biome) => {
+          const g = window.__game, sim = g.sim, h = sim.human;
+          const { tempAtTile } = await import('./js/sim.js');
+          for (let i = 0; i < 2400 && h.alive; i++) {
+            const c = tempAtTile(sim, h.x, h.y);
+            if (biome === 'uplands' ? (c <= 1 && c >= -8) : (c >= 10 && c <= 22)) break;
+            g.stepSim(sim);
+          }
+          h.inventory = { ...h.inventory, spear: 1, knife: 1, axe: 1, waterskin: 1, flint: 1, stick: 3, meat_raw: 1 };
+          h.waterskinWater = 2;
+          h.durability = { ...(h.durability || {}), spear: 94, knife: 83, axe: 60 };
+          g.ui.updateGame(sim, true);
+          const row = document.querySelector('.need-temp .need-label-row');
+          const grid = document.querySelector('#needs-grid').getBoundingClientRect();
+          const parts = [...row.children].map(e => e.getBoundingClientRect());
+          return {
+            text: document.querySelector('.need-temp').innerText.replace(/\s+/g, ' '),
+            overlap: parts[0].right > parts[1].left + 0.5,
+            inside: parts.every(r => r.left >= grid.left && r.right <= grid.right),
+            inventory: [...document.querySelectorAll('#inv-strip .inv-tag')].map(e => e.innerText.replace(/\s+/g, ' ').trim())
+          };
+        }, biome);
+        console.log(biome, state);
+        if (state.overlap || !state.inside) errs.push(name + ' temperature label does not fit');
+        await p.locator('#needs-grid').scrollIntoViewIfNeeded();
+        await snap(file, 'temperature-' + biome, false);
+        if (biome === 'meadow') {
+          await p.locator('#inv-strip').scrollIntoViewIfNeeded();
+          await snap('04-inventory.png', 'inventory', false);
+        }
+      }
+      await ctx.close();
+      continue;
+    }
 
     if (process.argv.includes('--planner')) {
       if (name !== 'phone390') { await ctx.close(); continue; }
