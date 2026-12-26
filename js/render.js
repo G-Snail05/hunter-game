@@ -2,15 +2,49 @@
 // Uses manifest-driven sprite sizes & anchors, Y-sorted overhanging sprites (trees, fire, actors),
 // dynamic water edges, weather particles, firelight glow, and code-driven day/night tint.
 
-import { TILE, isWater } from './world.js';
+import { TILE, BIOME, isWater, isMountain } from './world.js';
 import { CAMP2_SPRITES, wallSpriteKey } from './camp2.js';
 import { carcassSpriteKey, toolsItemArtKey } from './tools.js';
 
-export function renderWorld(canvas, sim, art, timeSec) {
+function autotileKey(prefix, isOther, tx, ty) {
+  const n = isOther(tx, ty - 1);
+  const e = isOther(tx + 1, ty);
+  const s = isOther(tx, ty + 1);
+  const w = isOther(tx - 1, ty);
+  let sides = '';
+  if (n) sides += 'n';
+  if (e) sides += 'e';
+  if (s) sides += 's';
+  if (w) sides += 'w';
+  const inners = [];
+  if (isOther(tx - 1, ty - 1) && !n && !w) inners.push('nw');
+  if (isOther(tx + 1, ty - 1) && !n && !e) inners.push('ne');
+  if (isOther(tx + 1, ty + 1) && !s && !e) inners.push('se');
+  if (isOther(tx - 1, ty + 1) && !s && !w) inners.push('sw');
+  if (!sides && !inners.length) return null;
+  if (sides.length === 1 && inners.length) return `${prefix}_${sides}_inner_${inners[0]}`;
+  if (sides) return `${prefix}_${sides}`;
+  return `${prefix}_inner_${inners[0]}`;
+}
+
+function isDeepWater(world, tx, ty) {
+  for (let dy = -2; dy <= 2; dy++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      const nx = tx + dx, ny = ty + dy;
+      if (nx >= 0 && ny >= 0 && nx < world.width && ny < world.height) {
+        if (world.tiles[ny * world.width + nx] !== TILE.WATER) return false;
+      }
+    }
+  }
+  return true;
+}
+
+export function renderWorld(canvas, sim, art, timeSec, camera = null) {
   const ctx = canvas.getContext('2d');
   const T = sim.tuning;
   const tilePx = T.sim.tileSize; // 16 native px
-  const scale = 2;               // 32 CSS px per tile at 1x
+  const zoom = camera && camera.zoom ? camera.zoom : 1;
+  const scale = 2 * zoom;        // 32 CSS px per tile at zoom=1
   const step = tilePx * scale;
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -31,11 +65,18 @@ export function renderWorld(canvas, sim, art, timeSec) {
   const worldPxW = world.width * step;
   const worldPxH = world.height * step;
 
-  // Camera centered on human, clamped to map edges
-  let camX = sim.human.x * step - cssW / 2;
-  let camY = sim.human.y * step - cssH / 2;
+  // Camera: follows human or uses panned world-tile center, clamped to map edges
+  const focusX = (camera && camera.mode === 'pan') ? camera.x : sim.human.x;
+  const focusY = (camera && camera.mode === 'pan') ? camera.y : sim.human.y;
+  let camX = focusX * step - cssW / 2;
+  let camY = focusY * step - cssH / 2;
   camX = worldPxW <= cssW ? -(cssW - worldPxW) / 2 : clamp(camX, 0, worldPxW - cssW);
   camY = worldPxH <= cssH ? -(cssH - worldPxH) / 2 : clamp(camY, 0, worldPxH - cssH);
+  if (camera) {
+    camera.lastStep = step;
+    camera.clampedX = (camX + cssW / 2) / step;
+    camera.clampedY = (camY + cssH / 2) / step;
+  }
 
   ctx.fillStyle = '#15241c';
   ctx.fillRect(0, 0, cssW, cssH);
@@ -47,76 +88,141 @@ export function renderWorld(canvas, sim, art, timeSec) {
   const maxTx = Math.min(world.width - 1, Math.ceil((camX + cssW) / step) + 1);
   const minTy = Math.max(0, Math.floor(camY / step) - 1);
   const maxTy = Math.min(world.height - 1, Math.ceil((camY + cssH) / step) + 2);
+  const inView = (x, y, pad = 2) => x >= minTx - pad && x <= maxTx + pad && y >= minTy - pad && y <= maxTy + pad;
 
-  // 1. Ground tiles
+  const isLandForWater = (x, y) => {
+    if (x < 0 || y < 0 || x >= world.width || y >= world.height) return false; // outer edge is water
+    return world.tiles[y * world.width + x] !== TILE.WATER;
+  };
+  const isLowForMountain = (x, y) => {
+    if (x < 0 || y < 0 || x >= world.width || y >= world.height) return false; // outer edge is mountain
+    const tt = world.tiles[y * world.width + x];
+    return tt !== TILE.MOUNTAIN && tt !== TILE.CAVE_MOUTH;
+  };
+
+  // 1. Ground tiles (biome floors, shore autotiles, mountain cliff autotiles)
   const snowOverlay = sim.weather === 'snow';
   for (let ty = minTy; ty <= maxTy; ty++) {
     for (let tx = minTx; tx <= maxTx; tx++) {
       const idx = ty * world.width + tx;
       const t = world.tiles[idx];
       const v = world.variants[idx];
+      const b = world.biomes ? world.biomes[idx] : BIOME.MEADOW;
       const px = tx * step;
       const py = ty * step;
 
       if (t === TILE.WATER) {
-        const sp = art.getAnim('tile_water', timeSec);
+        const shoreKey = autotileKey('tile_shore', isLandForWater, tx, ty);
+        if (shoreKey) {
+          const sp = art.getSprite(shoreKey);
+          if (sp) ctx.drawImage(sp.img, px, py, sp.width * scale, sp.height * scale);
+          else { ctx.fillStyle = '#2563c9'; ctx.fillRect(px, py, step, step); }
+        } else {
+          const animKey = isDeepWater(world, tx, ty) ? 'tile_deep_water' : 'tile_water';
+          const sp = art.getAnim(animKey, timeSec) || art.getAnim('tile_water', timeSec);
+          if (sp) ctx.drawImage(sp.img, px, py, sp.width * scale, sp.height * scale);
+          else { ctx.fillStyle = animKey === 'tile_deep_water' ? '#1a428a' : '#2563c9'; ctx.fillRect(px, py, step, step); }
+        }
+      } else if (t === TILE.MOUNTAIN || t === TILE.CAVE_MOUTH) {
+        const cliffKey = autotileKey('tile_cliff', isLowForMountain, tx, ty);
+        const key = cliffKey || (v % 2 === 0 ? 'tile_mountain_top' : 'tile_mountain_top_v1');
+        const sp = art.getSprite(key) || art.getSprite('tile_mountain_top');
         if (sp) ctx.drawImage(sp.img, px, py, sp.width * scale, sp.height * scale);
-        else { ctx.fillStyle = '#2563c9'; ctx.fillRect(px, py, step, step); }
-        // Water shore edge overlays where adjacent to land
-        if (!isWater(world, tx, ty - 1)) drawTileOverlay(ctx, art, 'tile_water_edge_n', px, py, scale);
-        if (!isWater(world, tx, ty + 1)) drawTileOverlay(ctx, art, 'tile_water_edge_s', px, py, scale);
-        if (!isWater(world, tx - 1, ty)) drawTileOverlay(ctx, art, 'tile_water_edge_w', px, py, scale);
-        if (!isWater(world, tx + 1, ty)) drawTileOverlay(ctx, art, 'tile_water_edge_e', px, py, scale);
+        else { ctx.fillStyle = '#5a5366'; ctx.fillRect(px, py, step, step); }
       } else {
-        const isSnow = t === TILE.SNOW || (snowOverlay && v === 2);
-        const key = isSnow
-          ? (v % 2 === 0 ? 'tile_snow' : 'tile_snow_v1')
-          : (v === 0 ? 'tile_grass' : (v === 1 ? 'tile_grass_v1' : 'tile_grass_v2'));
+        const isSnow = t === TILE.SNOW || (snowOverlay && b === BIOME.UPLANDS && v === 2);
+        let key;
+        if (isSnow) {
+          key = v % 2 === 0 ? 'tile_snow' : 'tile_snow_v1';
+        } else if (b === BIOME.WOODLAND) {
+          key = v === 0 ? 'tile_woodland' : (v === 1 ? 'tile_woodland_v1' : 'tile_woodland_v2');
+        } else if (b === BIOME.UPLANDS) {
+          key = v === 0 ? 'tile_upland' : (v === 1 ? 'tile_upland_v1' : 'tile_upland_v2');
+        } else if (b === BIOME.SHORE) {
+          key = v === 0 ? 'tile_marsh' : (v === 1 ? 'tile_marsh_v1' : 'tile_marsh_v2');
+        } else {
+          key = v === 0 ? 'tile_grass' : (v === 1 ? 'tile_grass_v1' : 'tile_grass_v2');
+        }
         const sp = art.getSprite(key) || art.getSprite('tile_grass');
         if (sp) ctx.drawImage(sp.img, px, py, sp.width * scale, sp.height * scale);
         else { ctx.fillStyle = isSnow ? '#d6d6e6' : '#3f9448'; ctx.fillRect(px, py, step, step); }
+
+        // Flat biome props on ground (fallen logs, reeds)
+        const prop = world.props ? world.props[idx] : null;
+        if (prop === 'fallen_log') {
+          const lsp = art.getSprite('tile_fallen_log');
+          if (lsp) ctx.drawImage(lsp.img, px, py, lsp.width * scale, lsp.height * scale);
+        } else if (prop === 'reeds') {
+          const rsp = art.getSprite(v % 2 === 0 ? 'tile_reeds' : 'tile_reeds_v1');
+          if (rsp) ctx.drawImage(rsp.img, px, py, rsp.width * scale, rsp.height * scale);
+        }
       }
     }
   }
 
-  // 2. Ground items & plants
+  // 1b. Sealed cave mouths (32x32 spanning cols x..x+1, rows y-1..y)
+  if (world.caveMouths && world.caveMouths.length) {
+    const cmSp = art.getSprite('tile_cave_mouth');
+    if (cmSp) {
+      for (const cm of world.caveMouths) {
+        if (!inView(cm.tx, cm.ty, 3)) continue;
+        ctx.drawImage(cmSp.img, cm.tx * step, (cm.ty - 1) * step, cmSp.width * scale, cmSp.height * scale);
+      }
+    }
+  }
+
+  // 2. Ground items & plants (culled to viewport)
   for (const p of world.plants) {
+    if (!inView(p.x, p.y, 2)) continue;
     const key = p.available ? `plant_${p.kind}` : (p.kind.startsWith('berry') ? `plant_${p.kind}_empty` : null);
     if (!key) continue;
     const sp = art.getSprite(key);
-    if (sp) drawAnchored(ctx, sp, p.x * step, p.y * step + 4, scale);
+    if (sp) drawAnchored(ctx, sp, p.x * step, p.y * step + 4 * zoom, scale);
   }
 
   for (const it of world.items) {
+    if (!inView(it.x, it.y, 2)) continue;
     const artKey = itemArtKey(it.kind);
     const sp = art.getSprite(artKey);
-    if (sp) drawAnchored(ctx, sp, it.x * step, it.y * step + 3, scale);
-    else if (['fibre', 'fat', 'log', 'meat_dried'].includes(it.kind)) drawCamp2StandIn(ctx, artKey, it.x * step, it.y * step + 3, scale);
+    if (sp) drawAnchored(ctx, sp, it.x * step, it.y * step + 3 * zoom, scale);
+    else if (['fibre', 'fat', 'log', 'meat_dried'].includes(it.kind)) drawCamp2StandIn(ctx, artKey, it.x * step, it.y * step + 3 * zoom, scale);
   }
 
-  // 3. Y-sorted overhanging objects (trees, rocks, fires, animals, human)
+  // 3. Y-sorted overhanging objects (trees, pines, thickets, rocks, fires, animals, human)
   const drawList = [];
 
   for (let ty = minTy; ty <= maxTy; ty++) {
     for (let tx = minTx; tx <= maxTx; tx++) {
-      const t = world.tiles[ty * world.width + tx];
+      const idx = ty * world.width + tx;
+      const t = world.tiles[idx];
+      const b = world.biomes ? world.biomes[idx] : BIOME.MEADOW;
+      const prop = world.props ? world.props[idx] : null;
       if (t === TILE.TREE) {
+        const treeKey = b === BIOME.UPLANDS ? 'tile_pine' : 'tile_tree';
         drawList.push({
           y: (ty + 1) * step,
           draw() {
-            const sp = art.getSprite('tile_tree');
+            const sp = art.getSprite(treeKey) || art.getSprite('tile_tree');
             if (sp) {
-              // 16x24 tree overhangs 8 native px above its tile
               ctx.drawImage(sp.img, tx * step, (ty + 1) * step - sp.height * scale, sp.width * scale, sp.height * scale);
             }
           }
         });
       } else if (t === TILE.ROCK) {
+        const rockKey = b === BIOME.UPLANDS ? 'tile_frozen_rock' : 'tile_rock';
         drawList.push({
           y: (ty + 0.9) * step,
           draw() {
-            const sp = art.getSprite('tile_rock');
+            const sp = art.getSprite(rockKey) || art.getSprite('tile_rock');
             if (sp) ctx.drawImage(sp.img, tx * step, ty * step, sp.width * scale, sp.height * scale);
+          }
+        });
+      } else if (prop === 'thicket') {
+        drawList.push({
+          y: (ty + 1) * step,
+          draw() {
+            const sp = art.getSprite('tile_thicket');
+            if (sp) ctx.drawImage(sp.img, tx * step, (ty + 1) * step - sp.height * scale, sp.width * scale, sp.height * scale);
           }
         });
       }
@@ -175,6 +281,7 @@ export function renderWorld(canvas, sim, art, timeSec) {
 
   // Fires
   for (const f of world.fires) {
+    if (!inView(f.x, f.y, 4)) continue;
     const isCampF = Boolean(camp && campLitFire && f.id === campLitFire.id);
     drawList.push({
       y: f.y * step,
@@ -200,6 +307,7 @@ export function renderWorld(canvas, sim, art, timeSec) {
 
   // Animals
   for (const a of world.animals) {
+    if (!inView(a.x, a.y, 2)) continue;
     drawList.push({
       y: a.y * step,
       draw() {
@@ -285,6 +393,7 @@ export function renderWorld(canvas, sim, art, timeSec) {
     }
     const walls = camp.walls || [];
     for (const w of walls) {
+      if (!inView(w.tx, w.ty, 2)) continue;
       const nearGate = w.gate && distPx(sim.human.x, sim.human.y, w.tx + 0.5, w.ty + 0.5) < 1.35;
       const key = wallSpriteKey(w, walls, nearGate);
       const sp = camp2Sprite(art, key);

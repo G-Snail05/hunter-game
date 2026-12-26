@@ -11,7 +11,8 @@ import {
 } from '../js/memory.js';
 import { decideAction, computeUrgencies } from '../js/ai.js';
 import { LOOP_SEEDS, LOOP_ANIMALS, MAX_TICKS as LOOP_MAX_TICKS, MAX_FLIPS, runLoop, loopPassed } from './pathfinding-loop.mjs';
-import { createSim, stepSim, applyNudge, resolveEventChoice, triggerRandomEvent, craftDurationTicks, craftSuccessChance, recipeIntelBlocked, craftSafeguardBlocks, gatherPerceptions } from '../js/sim.js';
+import { createSim, stepSim, tempAtTile, applyNudge, resolveEventChoice, triggerRandomEvent, craftDurationTicks, craftSuccessChance, recipeIntelBlocked, craftSafeguardBlocks, gatherPerceptions } from '../js/sim.js';
+import { TILE, BIOME, PLAYABLE_BIOMES, isWalkable, biomeAt } from '../js/world.js';
 import {
   carryWeight, carryCapacity, canCarry, enforceCarryLimit, depositSurplus, withdrawNeeded,
   updateSpoilage, placeCampOutput, updateTorches, wallBlocksAnimal, wallBlocksHuman,
@@ -340,7 +341,7 @@ test('Bed speeds up sleep recovery and stacks with tent and fire', () => {
 test('All 11 crafting recipes work and knife is not consumed when making string', () => {
   const sim = createSim({ seed: 2029, climate: 'temperate', tuning, enableEvents: false });
   const h = sim.human;
-  h.inventory = { stick: 4, flint: 3, stone: 3, hide: 3, feather: 2, meat_raw: 1 };
+  h.inventory = { stick: 6, flint: 6, stone: 4, hide: 5, feather: 3, meat_raw: 1 };
   h.stats.intelligence = 10;
   sim.world.animals = [];
   const runCraft = (id) => {
@@ -929,5 +930,98 @@ test('Hammer stays a palisade requirement and is easier to discover', () => {
 
 console.log('\n=== BALANCE REPORT (' + RUNS_PER_CLIMATE + ' seeded runs per climate, max 12d) ===');
 console.log(JSON.stringify({ temperate: tempSum, cold: coldSum }, null, 2));
+
+// ---- BIOME MAP EXPANSION TESTS ----
+
+test('Biome generation produces 48x36 map with all 4 biomes and snow strictly in uplands', () => {
+  for (const seed of [1000, 1037, 1074, 2026]) {
+    const sim = createSim({ seed, biome: 'meadow', tuning, enableEvents: false });
+    const W = sim.world;
+    assert.equal(W.width, 48, 'map width should be 48');
+    assert.equal(W.height, 36, 'map height should be 36');
+    const counts = { meadow: 0, woodland: 0, shore: 0, uplands: 0 };
+    let snowOutsideUplands = 0;
+    let snowInUplands = 0;
+    for (let y = 0; y < W.height; y++) {
+      for (let x = 0; x < W.width; x++) {
+        const idx = y * W.width + x;
+        const b = W.biomes[idx];
+        const t = W.tiles[idx];
+        if (counts[b] != null && isWalkable(W, x, y)) counts[b]++;
+        if (t === TILE.SNOW) {
+          if (b === BIOME.UPLANDS) snowInUplands++;
+          else snowOutsideUplands++;
+        }
+      }
+    }
+    for (const b of PLAYABLE_BIOMES) {
+      assert.ok(counts[b] >= 60, `seed ${seed}: biome ${b} too small (${counts[b]})`);
+    }
+    assert.equal(snowOutsideUplands, 0, `seed ${seed}: snow appeared outside uplands`);
+    assert.ok(snowInUplands > 0, `seed ${seed}: uplands should contain snow tiles`);
+  }
+});
+
+test('Map borders are impassable (mountains north+1 side, water south+other side) with 1-2 sealed cave mouths', () => {
+  for (const seed of [1000, 1037, 1074, 2026]) {
+    const sim = createSim({ seed, biome: 'meadow', tuning, enableEvents: false });
+    const W = sim.world;
+    for (let x = 0; x < W.width; x++) {
+      assert.equal(isWalkable(W, x, 0), false, `seed ${seed}: north edge (${x},0) walkable`);
+      assert.equal(isWalkable(W, x, W.height - 1), false, `seed ${seed}: south edge (${x},${W.height - 1}) walkable`);
+    }
+    for (let y = 0; y < W.height; y++) {
+      assert.equal(isWalkable(W, 0, y), false, `seed ${seed}: west edge (0,${y}) walkable`);
+      assert.equal(isWalkable(W, W.width - 1, y), false, `seed ${seed}: east edge (${W.width - 1},${y}) walkable`);
+    }
+    assert.ok(W.mountainSide === 'west' || W.mountainSide === 'east', 'mountainSide should be west or east');
+    assert.ok(W.caveMouths.length >= 1 && W.caveMouths.length <= 2, `expected 1-2 cave mouths, got ${W.caveMouths.length}`);
+    for (const cm of W.caveMouths) {
+      assert.equal(W.tiles[cm.ty * W.width + cm.tx], TILE.CAVE_MOUTH, 'cave mouth tile should be TILE.CAVE_MOUTH');
+      assert.equal(isWalkable(W, cm.tx, cm.ty), false, 'cave mouth must be impassable');
+    }
+  }
+});
+
+test('Spawn biome picker places human in chosen biome and maps legacy climate params', () => {
+  for (const b of PLAYABLE_BIOMES) {
+    const sim = createSim({ seed: 1000, biome: b, tuning, enableEvents: false });
+    assert.equal(sim.spawnBiome, b);
+    assert.equal(biomeAt(sim.world, sim.human.x, sim.human.y), b, `human should start inside ${b}`);
+  }
+  const legTemp = createSim({ seed: 1000, climate: 'temperate', tuning, enableEvents: false });
+  assert.equal(legTemp.spawnBiome, BIOME.MEADOW, 'temperate should map to meadow');
+  const legCold = createSim({ seed: 1000, climate: 'cold', tuning, enableEvents: false });
+  assert.equal(legCold.spawnBiome, BIOME.UPLANDS, 'cold should map to uplands');
+});
+
+test('Per-tile temperature is colder in uplands than in meadow', () => {
+  const sim = createSim({ seed: 1000, biome: 'meadow', tuning, enableEvents: false });
+  const mTile = sim.world.biomeTiles.meadow[0];
+  const uTile = sim.world.biomeTiles.uplands[0];
+  const tM = tempAtTile(sim, mTile.x, mTile.y);
+  const tU = tempAtTile(sim, uTile.x, uTile.y);
+  assert.ok(tU < tM - 5, `expected uplands (${tU}C) much colder than meadow (${tM}C)`);
+});
+
+test('Animals spawn in home biomes and stay mostly inside them (soft leash)', () => {
+  const sim = createSim({ seed: 1000, biome: 'meadow', tuning, enableEvents: false });
+  let samples = 0;
+  let inHome = 0;
+  for (let t = 0; t < 1200; t++) {
+    stepSim(sim);
+    if (t % 60 === 0) {
+      for (const a of sim.world.animals) {
+        const def = tuning.animals[a.kind];
+        if (!a.alive || def.inWater || !def.homeBiomes) continue;
+        samples++;
+        if (def.homeBiomes.includes(biomeAt(sim.world, a.x, a.y))) inHome++;
+      }
+    }
+  }
+  const ratio = samples ? inHome / samples : 0;
+  assert.ok(ratio >= 0.65, `expected >=65% of land animal samples in home biomes, got ${(ratio * 100).toFixed(1)}%`);
+});
+
 console.log(`\nResults: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

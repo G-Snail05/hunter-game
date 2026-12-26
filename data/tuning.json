@@ -4,8 +4,8 @@
     "ticksPerSecond": 10,
     "dayLengthTicks": 2400,
     "decisionIntervalTicks": 5,
-    "mapWidth": 24,
-    "mapHeight": 18,
+    "mapWidth": 48,
+    "mapHeight": 36,
     "tileSize": 16,
     "traceHistoryLimit": 60,
     "logHistoryLimit": 80,
@@ -170,8 +170,18 @@
       "aggroDist": 0,
       "inWater": false,
       "requiresSpear": false,
-      "spawnCount": 4,
-      "respawnTicks": 900
+      "spawnCount": 15,
+      "respawnTicks": 900,
+      "homeBiomes": [
+        "meadow",
+        "woodland"
+      ],
+      "biomeWeights": {
+        "meadow": 0.45,
+        "woodland": 0.22,
+        "shore": 0.15,
+        "uplands": 0.18
+      }
     },
     "deer": {
       "id": "deer",
@@ -187,8 +197,16 @@
       "aggroDist": 0,
       "inWater": false,
       "requiresSpear": false,
-      "spawnCount": 3,
-      "respawnTicks": 1300
+      "spawnCount": 8,
+      "respawnTicks": 1300,
+      "homeBiomes": [
+        "woodland",
+        "meadow"
+      ],
+      "biomeWeights": {
+        "woodland": 0.7,
+        "meadow": 0.3
+      }
     },
     "boar": {
       "id": "boar",
@@ -204,8 +222,16 @@
       "aggroDist": 2,
       "inWater": false,
       "requiresSpear": false,
-      "spawnCount": 2,
-      "respawnTicks": 1500
+      "spawnCount": 7,
+      "respawnTicks": 1500,
+      "homeBiomes": [
+        "woodland"
+      ],
+      "biomeWeights": {
+        "woodland": 0.68,
+        "meadow": 0.2,
+        "shore": 0.12
+      }
     },
     "wolf": {
       "id": "wolf",
@@ -221,7 +247,7 @@
       "aggroDist": 3.2,
       "inWater": false,
       "requiresSpear": false,
-      "spawnCount": 1,
+      "spawnCount": 10,
       "respawnTicks": 1800,
       "arriveDay": 2,
       "fullStrengthDay": 5.5,
@@ -231,7 +257,18 @@
       "lateExtraCount": 1,
       "lateExtraDay": 6,
       "lateSpeedMult": 2,
-      "lateAttackMult": 1.2
+      "lateAttackMult": 1.2,
+      "homeBiomes": [
+        "woodland",
+        "meadow",
+        "shore"
+      ],
+      "preferEdge": true,
+      "biomeWeights": {
+        "woodland": 0.56,
+        "meadow": 0.26,
+        "shore": 0.18
+      }
     },
     "bear": {
       "id": "bear",
@@ -247,8 +284,17 @@
       "aggroDist": 2.4,
       "inWater": false,
       "requiresSpear": false,
-      "spawnCount": 1,
-      "respawnTicks": 2400
+      "spawnCount": 3,
+      "respawnTicks": 2400,
+      "homeBiomes": [
+        "uplands"
+      ],
+      "biomeWeights": {
+        "uplands": 0.7,
+        "woodland": 0.18,
+        "meadow": 0.08,
+        "shore": 0.04
+      }
     },
     "fish": {
       "id": "fish",
@@ -264,8 +310,14 @@
       "aggroDist": 0,
       "inWater": true,
       "requiresSpear": true,
-      "spawnCount": 4,
-      "respawnTicks": 800
+      "spawnCount": 12,
+      "respawnTicks": 800,
+      "homeBiomes": [
+        "water"
+      ],
+      "biomeWeights": {
+        "water": 1
+      }
     },
     "chicken": {
       "id": "chicken",
@@ -284,8 +336,16 @@
       "aggroDist": 0,
       "inWater": false,
       "requiresSpear": false,
-      "spawnCount": 4,
-      "respawnTicks": 850
+      "spawnCount": 9,
+      "respawnTicks": 850,
+      "homeBiomes": [
+        "meadow",
+        "shore"
+      ],
+      "biomeWeights": {
+        "meadow": 0.7,
+        "shore": 0.3
+      }
     }
   },
   "plants": {
@@ -298,8 +358,14 @@
       "healthDelta": 2,
       "staminaDelta": 4,
       "poisonous": false,
-      "spawnCount": 7,
-      "regrowTicks": 1100
+      "spawnCount": 22,
+      "regrowTicks": 1100,
+      "biomeWeights": {
+        "meadow": 0.5,
+        "woodland": 0.3,
+        "shore": 0.12,
+        "uplands": 0.08
+      }
     },
     "berry_bad": {
       "id": "berry_bad",
@@ -310,8 +376,14 @@
       "healthDelta": -15,
       "staminaDelta": -12,
       "poisonous": true,
-      "spawnCount": 4,
-      "regrowTicks": 1200
+      "spawnCount": 10,
+      "regrowTicks": 1200,
+      "biomeWeights": {
+        "meadow": 0.4,
+        "woodland": 0.35,
+        "shore": 0.15,
+        "uplands": 0.1
+      }
     },
     "root": {
       "id": "root",
@@ -322,28 +394,52 @@
       "healthDelta": 1,
       "staminaDelta": -4,
       "poisonous": false,
-      "spawnCount": 5,
-      "regrowTicks": 1400
+      "spawnCount": 14,
+      "regrowTicks": 1400,
+      "biomeWeights": {
+        "meadow": 0.4,
+        "woodland": 0.3,
+        "shore": 0.2,
+        "uplands": 0.1
+      }
     }
   },
   "items": {
     "stone": {
       "id": "stone",
       "label": "Stone",
-      "spawnCount": 8,
-      "respawnTicks": 1400
+      "spawnCount": 20,
+      "respawnTicks": 1400,
+      "biomeWeights": {
+        "uplands": 0.4,
+        "meadow": 0.25,
+        "woodland": 0.2,
+        "shore": 0.15
+      }
     },
     "stick": {
       "id": "stick",
       "label": "Stick",
-      "spawnCount": 9,
-      "respawnTicks": 1200
+      "spawnCount": 24,
+      "respawnTicks": 1200,
+      "biomeWeights": {
+        "woodland": 0.48,
+        "meadow": 0.26,
+        "shore": 0.14,
+        "uplands": 0.12
+      }
     },
     "flint": {
       "id": "flint",
       "label": "Flint",
-      "spawnCount": 6,
-      "respawnTicks": 1500
+      "spawnCount": 16,
+      "respawnTicks": 1500,
+      "biomeWeights": {
+        "uplands": 0.38,
+        "meadow": 0.28,
+        "woodland": 0.2,
+        "shore": 0.14
+      }
     },
     "spear": {
       "id": "spear",
@@ -412,8 +508,14 @@
     "fibre": {
       "id": "fibre",
       "label": "Plant Fibre",
-      "spawnCount": 5,
-      "respawnTicks": 1600
+      "spawnCount": 16,
+      "respawnTicks": 1600,
+      "biomeWeights": {
+        "shore": 0.55,
+        "meadow": 0.25,
+        "woodland": 0.15,
+        "uplands": 0.05
+      }
     },
     "fat": {
       "id": "fat",
@@ -1188,7 +1290,7 @@
       "fence": 2.2,
       "palisade": 3.6,
       "hammer": 2.8,
-      "fishing_rod": 3.0,
+      "fishing_rod": 3,
       "bone_needle": 2.2,
       "waterskin": 2.6,
       "digging_stick": 1.8,
@@ -1202,16 +1304,16 @@
       "bow": 6.2,
       "axe": 6.4,
       "tent": 6.6,
-      "basket": 5.0,
+      "basket": 5,
       "drying_rack": 5.2,
       "torch": 5.2,
-      "fence": 5.0,
+      "fence": 5,
       "palisade": 6.4,
       "hammer": 4.6,
       "fishing_rod": 5.4,
       "bone_needle": 5.3,
       "waterskin": 5.2,
-      "digging_stick": 5.0,
+      "digging_stick": 5,
       "bone_hook": 5.2
     },
     "intelAttemptSlope": 0.07,
@@ -1355,7 +1457,7 @@
       "fibre": 0.062,
       "fat": 0.1,
       "log": 0.6,
-      "clothing": 0.0,
+      "clothing": 0,
       "bone": 0.08,
       "hammer": 0.4,
       "fishing_rod": 0.3,
@@ -1405,7 +1507,7 @@
       "feather": 2
     },
     "haulAtFraction": 0.98,
-    "fibreSpawnCount": 6,
+    "fibreSpawnCount": 16,
     "fibreRespawnEvery": 240,
     "fatFromKill": {
       "rabbit": 0,
@@ -1482,5 +1584,71 @@
     "needleDurationFactor": 0.7,
     "needleSuccessBonus": 0.12,
     "digRootBonus": 8
+  },
+  "biomes": {
+    "meadow": {
+      "id": "meadow",
+      "label": "Meadow",
+      "description": "Open grassland in the heart of the valley. Mild air, berries, roots and small game.",
+      "baseTempC": 14,
+      "nightDropC": 5,
+      "snowTileChance": 0,
+      "berryMultiplier": 1.15,
+      "coldExperimentBoost": 1,
+      "weatherWeights": {
+        "clear": 0.58,
+        "rain": 0.22,
+        "wind": 0.16,
+        "snow": 0.04
+      }
+    },
+    "woodland": {
+      "id": "woodland",
+      "label": "Woodland",
+      "description": "Dense forest rich in sticks, timber, deer and boar — with wolves prowling the edges.",
+      "baseTempC": 11,
+      "nightDropC": 8,
+      "snowTileChance": 0,
+      "berryMultiplier": 1,
+      "coldExperimentBoost": 1.25,
+      "weatherWeights": {
+        "clear": 0.48,
+        "rain": 0.26,
+        "wind": 0.2,
+        "snow": 0.06
+      }
+    },
+    "shore": {
+      "id": "shore",
+      "label": "Shore",
+      "description": "Marshy wetland by the water. Reeds, fibre and fish in plenty, with damp coastal winds.",
+      "baseTempC": 9,
+      "nightDropC": 7,
+      "snowTileChance": 0,
+      "berryMultiplier": 0.9,
+      "coldExperimentBoost": 1.15,
+      "weatherWeights": {
+        "clear": 0.44,
+        "rain": 0.3,
+        "wind": 0.22,
+        "snow": 0.04
+      }
+    },
+    "uplands": {
+      "id": "uplands",
+      "label": "Uplands",
+      "description": "Cold snowy highlands beneath the northern peaks. Sparse pines, bears and biting chill.",
+      "baseTempC": 3,
+      "nightDropC": 6,
+      "snowTileChance": 0.78,
+      "berryMultiplier": 0.72,
+      "coldExperimentBoost": 2.8,
+      "weatherWeights": {
+        "clear": 0.28,
+        "rain": 0.08,
+        "wind": 0.24,
+        "snow": 0.4
+      }
+    }
   }
 }

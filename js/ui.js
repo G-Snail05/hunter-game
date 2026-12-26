@@ -2,6 +2,7 @@
 // Multiple-Choice Event modal, and Death Summary modal.
 
 import { formatBelief, confidenceLabel, listLearnedBeliefs } from './memory.js';
+import { normalizeBiome } from './world.js';
 import { itemArtKey } from './render.js';
 import { WEAR_TOOLS, toolsItemArtKey, durabilityBarKey } from './tools.js';
 import { createJournal } from './journal.js';
@@ -21,10 +22,10 @@ const GENE_PRESETS = {
   hardy:    { label: 'Hardy Hunter', genes: { strength: 7, stamina: 6, intelligence: 3, speed: 4, size: 5 } }
 };
 
-export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEventChoice, onRestart, onToggleHC }) {
+export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEventChoice, onRestart, onToggleHC, onFollow }) {
   let screen = 'setup';
   let setupState = {
-    climate: 'temperate',
+    biome: 'meadow',
     genes: { ...tuning.genes.defaults },
     seed: 1000
   };
@@ -48,18 +49,24 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       <div class="setup-wrap">
         <div class="setup-header">
           <h1>Hunter-Gatherer AI</h1>
-          <p>Starts with instincts only. Tune its genes, pick a climate, and watch its mind learn.</p>
+          <p>Starts with instincts only. Tune its genes, pick where it spawns, and watch its mind learn.</p>
         </div>
 
         <div class="card">
-          <h2>1. Climate</h2>
+          <h2>1. Spawn Biome</h2>
           <div class="climate-row">
-            ${Object.values(tuning.climates).map(c => `
-              <button class="climate-btn ${setupState.climate === c.id ? 'active' : ''}" data-climate="${c.id}">
-                <strong>${c.label}</strong>
-                <span>${c.description}</span>
+            ${Object.values(tuning.biomes).map(b => {
+              const iconSrc = art.getIconSrc(b.icon || `icon_biome_${b.id}`);
+              return `
+              <button class="climate-btn biome-btn ${setupState.biome === b.id ? 'active' : ''}" data-biome="${b.id}">
+                <div class="biome-head">
+                  ${iconSrc ? `<img class="px biome-ico" src="${iconSrc}" width="24" height="24" alt="" />` : ''}
+                  <strong>${b.label}</strong>
+                </div>
+                <span>${b.description}</span>
               </button>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         </div>
 
@@ -101,9 +108,9 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       </div>
     `;
 
-    root.querySelectorAll('[data-climate]').forEach(btn => {
+    root.querySelectorAll('[data-biome]').forEach(btn => {
       btn.addEventListener('click', () => {
-        setupState.climate = btn.dataset.climate;
+        setupState.biome = normalizeBiome(btn.dataset.biome);
         renderSetup();
       });
     });
@@ -130,7 +137,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     });
     root.querySelector('[data-act="birth"]').addEventListener('click', () => {
       onStart({
-        climate: setupState.climate,
+        biome: setupState.biome,
         genes: { ...setupState.genes },
         seed: Number(seedIn.value) || 1000
       });
@@ -157,6 +164,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
           <div class="world-col">
             <div class="canvas-box">
               <canvas id="world-canvas"></canvas>
+              <button class="follow-btn hidden" id="follow-btn" data-act="follow" title="Snap camera back to human">◎ Follow</button>
               <div class="thought-pill" id="thought-pill"></div>
             </div>
             <div class="needs-grid" id="needs-grid"></div>
@@ -196,6 +204,12 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     root.querySelector('[data-act="new"]').addEventListener('click', () => {
       onRestart();
     });
+    const followBtn = root.querySelector('#follow-btn');
+    if (followBtn) {
+      followBtn.addEventListener('click', () => {
+        if (onFollow) onFollow();
+      });
+    }
     const bookBtn = root.querySelector('[data-act="journal"]');
     if (bookBtn) {
       bookBtn.addEventListener('click', () => {
@@ -288,7 +302,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
         : '';
       chips.innerHTML = `
         <span class="chip">Day ${sim.day} · ${clock}${sim.isNight ? ' 🌙' : ' ☀️'}</span>
-        <span class="chip">${tuning.climates[sim.climateId].label}</span>
+        <span class="chip">${tuning.biomes?.[sim.currentBiome]?.label || tuning.climates[sim.climateId].label}</span>
         <span class="chip">${wLabel} · ${tempC}°C</span>
         ${campChip}
       `;
@@ -547,7 +561,13 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     });
   }
 
+  function setFollowVisible(visible) {
+    const btn = root.querySelector('#follow-btn');
+    if (btn) btn.classList.toggle('hidden', !visible);
+  }
+
   return {
+    setFollowVisible,
     renderSetup,
     mountGame,
     updateGame,

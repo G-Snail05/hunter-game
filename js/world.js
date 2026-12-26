@@ -1,87 +1,442 @@
-// Tile-map biome generator and spatial helpers.
+// Tile-map biome generator and spatial helpers (48x36 multi-biome valley).
 
 export const TILE = {
   GRASS: 'grass',
   WATER: 'water',
   TREE: 'tree',
   ROCK: 'rock',
-  SNOW: 'snow'
+  SNOW: 'snow',
+  MOUNTAIN: 'mountain',
+  CAVE_MOUTH: 'cave_mouth'
 };
+
+export const BIOME = {
+  MEADOW: 'meadow',
+  WOODLAND: 'woodland',
+  SHORE: 'shore',
+  UPLANDS: 'uplands',
+  MOUNTAIN: 'mountain',
+  WATER: 'water'
+};
+
+export const PLAYABLE_BIOMES = [BIOME.MEADOW, BIOME.WOODLAND, BIOME.SHORE, BIOME.UPLANDS];
+
+export function normalizeBiome(id) {
+  if (!id) return BIOME.MEADOW;
+  const s = String(id).toLowerCase();
+  if (s === 'temperate' || s === 'meadow') return BIOME.MEADOW;
+  if (s === 'cold' || s === 'uplands') return BIOME.UPLANDS;
+  if (s === 'woodland' || s === 'forest') return BIOME.WOODLAND;
+  if (s === 'shore' || s === 'wetland') return BIOME.SHORE;
+  return BIOME.MEADOW;
+}
 
 export function dist(ax, ay, bx, by) {
   return Math.hypot(ax - bx, ay - by);
 }
 
-export function createWorld(tuning, climateId, rng) {
+// Smooth deterministic 2D blob noise from seeded wave harmonics.
+function makeBlobNoise(rng) {
+  const waves = [];
+  for (let i = 0; i < 6; i++) {
+    waves.push({
+      fx: (0.09 + rng.next() * 0.14) * (rng.chance(0.5) ? 1 : -1),
+      fy: (0.09 + rng.next() * 0.14) * (rng.chance(0.5) ? 1 : -1),
+      ph: rng.next() * Math.PI * 2,
+      amp: 0.28 / (1 + i * 0.25)
+    });
+  }
+  return (x, y) => {
+    let v = 0;
+    for (const w of waves) v += Math.sin(x * w.fx + y * w.fy + w.ph) * w.amp;
+    return v;
+  };
+}
+
+export function createWorld(tuning, spawnBiomeOrClimate, rng) {
   const w = tuning.sim.mapWidth;
   const h = tuning.sim.mapHeight;
-  const climate = tuning.climates[climateId] || tuning.climates.temperate;
+  const spawnBiome = normalizeBiome(spawnBiomeOrClimate);
 
   const tiles = new Array(w * h);
+  const biomes = new Array(w * h);
   const variants = new Array(w * h);
+  const props = new Array(w * h).fill(null); // optional decorative tags: 'fallen_log', 'reeds', 'thicket'
 
-  // Base terrain: grass or snow patches depending on climate
+  const nBorder = makeBlobNoise(rng);
+  const nBiomeA = makeBlobNoise(rng);
+  const nBiomeB = makeBlobNoise(rng);
+
+  // Per seed: mountains along North + one side (west or east), water along South + opposite side
+  const mountainSide = rng.chance(0.5) ? 'west' : 'east';
+  const waterSide = mountainSide === 'west' ? 'east' : 'west';
+
+  // 1. Carve impassable border rings (mountains on north + mountainSide, water on south + waterSide)
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const idx = y * w + x;
-      const isSnow = rng.chance(climate.snowTileChance);
-      tiles[idx] = isSnow ? TILE.SNOW : TILE.GRASS;
       variants[idx] = rng.int(0, 2);
+
+      const wobN = nBorder(x, 0) * 1.4;
+      const wobS = nBorder(x, h) * 1.5;
+      const wobM = nBorder(0, y) * 1.4;
+      const wobW = nBorder(w, y) * 1.6;
+
+      const northDepth = Math.max(2, Math.round(3.1 + wobN));
+      const southDepth = Math.max(2, Math.round(3.2 + wobS));
+      const mSideDepth = Math.max(2, Math.round(3.0 + wobM));
+      const wSideDepth = Math.max(2, Math.round(3.4 + wobW));
+
+      const distM = mountainSide === 'west' ? x : (w - 1 - x);
+      const distW = waterSide === 'west' ? x : (w - 1 - x);
+
+      const isNorthM = y < northDepth;
+      const isSideM = distM < mSideDepth;
+      const isSouthW = y >= h - southDepth;
+      const isSideW = distW < wSideDepth;
+
+      // Priority at corners: north-waterSide smoothly meets water; south-mountainSide smoothly meets water
+      if (isNorthM && !isSideW) {
+        tiles[idx] = TILE.MOUNTAIN;
+        biomes[idx] = BIOME.MOUNTAIN;
+      } else if (isSideM && !isSouthW) {
+        tiles[idx] = TILE.MOUNTAIN;
+        biomes[idx] = BIOME.MOUNTAIN;
+      } else if (isSouthW || isSideW) {
+        tiles[idx] = TILE.WATER;
+        biomes[idx] = BIOME.WATER;
+      } else {
+        tiles[idx] = TILE.GRASS;
+        biomes[idx] = BIOME.MEADOW;
+      }
     }
   }
 
-  // Carve a natural pond / stream in the lower-right / center-right area
-  const pondCx = Math.floor(w * 0.68);
-  const pondCy = Math.floor(h * 0.56);
+  // Strictly guarantee every outer edge tile is impassable (mountain or water)
+  for (let x = 0; x < w; x++) {
+    if (tiles[x] !== TILE.MOUNTAIN && tiles[x] !== TILE.WATER) {
+      tiles[x] = TILE.MOUNTAIN; biomes[x] = BIOME.MOUNTAIN;
+    }
+    const bIdx = (h - 1) * w + x;
+    if (tiles[bIdx] !== TILE.MOUNTAIN && tiles[bIdx] !== TILE.WATER) {
+      tiles[bIdx] = TILE.WATER; biomes[bIdx] = BIOME.WATER;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    const lIdx = y * w;
+    const rIdx = y * w + (w - 1);
+    if (tiles[lIdx] !== TILE.MOUNTAIN && tiles[lIdx] !== TILE.WATER) {
+      tiles[lIdx] = mountainSide === 'west' ? TILE.MOUNTAIN : TILE.WATER;
+      biomes[lIdx] = mountainSide === 'west' ? BIOME.MOUNTAIN : BIOME.WATER;
+    }
+    if (tiles[rIdx] !== TILE.MOUNTAIN && tiles[rIdx] !== TILE.WATER) {
+      tiles[rIdx] = mountainSide === 'east' ? TILE.MOUNTAIN : TILE.WATER;
+      biomes[rIdx] = mountainSide === 'east' ? BIOME.MOUNTAIN : BIOME.WATER;
+    }
+  }
+
+  // Compute approximate distance to nearest water tile for smooth shore/wetland band
+  const waterDist = new Float32Array(w * h).fill(99);
+  const wQueue = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x;
+      if (tiles[idx] === TILE.WATER) {
+        waterDist[idx] = 0;
+        wQueue.push(idx);
+      }
+    }
+  }
+  let qHead = 0;
+  const dirs4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  while (qHead < wQueue.length) {
+    const cur = wQueue[qHead++];
+    const cx = cur % w, cy = Math.floor(cur / w);
+    const nd = waterDist[cur] + 1;
+    for (const [dx, dy] of dirs4) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const ni = ny * w + nx;
+      if (nd < waterDist[ni]) {
+        waterDist[ni] = nd;
+        wQueue.push(ni);
+      }
+    }
+  }
+
+  // 2. Assign interior playable biomes with smooth blob borders:
+  //    - uplands: northern band below north mountains (cold, snow)
+  //    - shore: wetland/shore band along south & waterSide
+  //    - woodland: on mountainSide below uplands
+  //    - meadow: central heart
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
-      const dx = (x - pondCx) / 3.8;
-      const dy = (y - pondCy) / 2.7;
-      const d = dx * dx + dy * dy + (rng.next() - 0.5) * 0.35;
-      if (d < 1.0) {
-        tiles[y * w + x] = TILE.WATER;
+      const idx = y * w + x;
+      if (tiles[idx] === TILE.MOUNTAIN || tiles[idx] === TILE.WATER) continue;
+
+      const ny = y / h;
+      const mProgress = mountainSide === 'west' ? (x / w) : (1 - x / w);
+      const a = nBiomeA(x, y);
+      const b = nBiomeB(x, y);
+
+      // Northern uplands band (dips slightly further down on mountainSide)
+      const uplandLine = 0.31 + (0.5 - mProgress) * 0.08 + a * 0.09;
+      // Shore band along water edges
+      const shoreBand = 5.4 + b * 2.2;
+      // Woodland on mountainSide
+      const woodlandLine = 0.43 + b * 0.11;
+
+      if (ny < uplandLine && waterDist[idx] > 2.2) {
+        biomes[idx] = BIOME.UPLANDS;
+      } else if (waterDist[idx] <= shoreBand) {
+        biomes[idx] = BIOME.SHORE;
+      } else if (mProgress < woodlandLine) {
+        biomes[idx] = BIOME.WOODLAND;
+      } else {
+        biomes[idx] = BIOME.MEADOW;
       }
     }
   }
-  // Ensure at least a 3x2 core of water
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      const x = pondCx + dx, y = pondCy + dy;
-      if (x > 1 && x < w - 2 && y > 1 && y < h - 2) {
-        tiles[y * w + x] = TILE.WATER;
+
+  // 3. Snow tiles appear ONLY in uplands
+  const uplandsCfg = tuning.biomes?.uplands || { snowTileChance: 0.78 };
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const idx = y * w + x;
+      if (tiles[idx] !== TILE.GRASS) continue;
+      if (biomes[idx] === BIOME.UPLANDS) {
+        const ny = y / h;
+        // Denser snow closer to the north mountains, slightly patchy near the lower upland edge
+        const chance = ny < 0.22 ? 0.92 : uplandsCfg.snowTileChance;
+        if (rng.chance(chance)) tiles[idx] = TILE.SNOW;
       }
     }
   }
 
-  // Keep human spawn area clear around (w*0.35, h*0.5)
-  const spawnX = Math.floor(w * 0.35);
-  const spawnY = Math.floor(h * 0.5);
-
-  // Place trees (clusters near edges & groves)
-  for (let i = 0; i < 26; i++) {
-    const x = rng.int(1, w - 2);
-    const y = rng.int(1, h - 2);
-    if (dist(x, y, spawnX, spawnY) < 2.8) continue;
-    if (tiles[y * w + x] === TILE.WATER) continue;
-    tiles[y * w + x] = TILE.TREE;
+  // 3b. Small mountain tarn (3x2 water pond) near the uplands/meadow border so northern spawns have drinking water
+  {
+    const tarnCandidates = [];
+    for (let y = 6; y < Math.floor(h * 0.45); y++) {
+      for (let x = 6; x < w - 7; x++) {
+        if (biomes[y * w + x] !== BIOME.UPLANDS) continue;
+        let ok = true;
+        for (let dy = -1; dy <= 2 && ok; dy++) {
+          for (let dx = -1; dx <= 3 && ok; dx++) {
+            const tt = tiles[(y + dy) * w + (x + dx)];
+            if (tt === TILE.MOUNTAIN || tt === TILE.WATER) ok = false;
+          }
+        }
+        if (ok) tarnCandidates.push({ x, y });
+      }
+    }
+    if (tarnCandidates.length > 0) {
+      const tPos = rng.pick(tarnCandidates);
+      for (let dy = 0; dy < 2; dy++) {
+        for (let dx = 0; dx < 3; dx++) {
+          tiles[(tPos.y + dy) * w + (tPos.x + dx)] = TILE.WATER;
+        }
+      }
+    }
   }
 
-  // Place rocks
-  for (let i = 0; i < 12; i++) {
-    const x = rng.int(1, w - 2);
-    const y = rng.int(1, h - 2);
-    if (dist(x, y, spawnX, spawnY) < 2.5) continue;
-    const t = tiles[y * w + x];
-    if (t === TILE.WATER || t === TILE.TREE) continue;
-    tiles[y * w + x] = TILE.ROCK;
+  // 4. Reserve 1–2 sealed cave-mouth tiles on the south-facing cliff of the northern mountains (2x2 footprint: cols tx..tx+1, rows ty-1..ty)
+  const caveCandidates = [];
+  for (let y = 2; y < Math.floor(h * 0.35); y++) {
+    for (let x = 5; x < w - 6; x++) {
+      if (
+        tiles[y * w + x] === TILE.MOUNTAIN &&
+        tiles[y * w + (x + 1)] === TILE.MOUNTAIN &&
+        tiles[(y - 1) * w + x] === TILE.MOUNTAIN &&
+        tiles[(y - 1) * w + (x + 1)] === TILE.MOUNTAIN
+      ) {
+        const b0 = tiles[(y + 1) * w + x];
+        const b1 = tiles[(y + 1) * w + (x + 1)];
+        if ((b0 === TILE.GRASS || b0 === TILE.SNOW) && (b1 === TILE.GRASS || b1 === TILE.SNOW)) {
+          caveCandidates.push({ tx: x, ty: y });
+        }
+      }
+    }
+  }
+  const caveMouths = [];
+  if (caveCandidates.length > 0) {
+    const first = caveCandidates[rng.int(0, Math.min(caveCandidates.length - 1, Math.floor(caveCandidates.length * 0.45)))];
+    caveMouths.push({ tx: first.tx, ty: first.ty, x: first.tx + 1, y: first.ty + 0.5 });
+    const far = caveCandidates.filter(c => Math.abs(c.tx - first.tx) >= 10);
+    if (far.length > 0) {
+      const second = rng.pick(far);
+      caveMouths.push({ tx: second.tx, ty: second.ty, x: second.tx + 1, y: second.ty + 0.5 });
+    }
+    for (const cm of caveMouths) {
+      tiles[cm.ty * w + cm.tx] = TILE.CAVE_MOUTH;
+      tiles[cm.ty * w + (cm.tx + 1)] = TILE.CAVE_MOUTH;
+    }
+  }
+
+  // 5. Pick spawn tile inside the chosen spawnBiome (near the centroid of that biome's walkable tiles)
+  const spawnCandidates = [];
+  for (let y = 2; y < h - 2; y++) {
+    for (let x = 2; x < w - 2; x++) {
+      const idx = y * w + x;
+      if ((tiles[idx] === TILE.GRASS || tiles[idx] === TILE.SNOW) && biomes[idx] === spawnBiome) {
+        spawnCandidates.push({ x, y });
+      }
+    }
+  }
+  let spawnX = Math.floor(w * 0.5);
+  let spawnY = Math.floor(h * 0.5);
+  if (spawnCandidates.length > 0) {
+    const cx = spawnCandidates.reduce((s, p) => s + p.x, 0) / spawnCandidates.length;
+    const cy = spawnCandidates.reduce((s, p) => s + p.y, 0) / spawnCandidates.length;
+    spawnCandidates.sort((a, b) => dist(a.x, a.y, cx, cy) - dist(b.x, b.y, cx, cy));
+    // Pick among the 12 most central tiles in that biome for variety across seeds
+    const pick = spawnCandidates[rng.int(0, Math.min(11, spawnCandidates.length - 1))];
+    spawnX = pick.x;
+    spawnY = pick.y;
+  }
+
+  // 6. Place biome-weighted trees, rocks, and decorative props
+  for (let y = 2; y < h - 2; y++) {
+    for (let x = 2; x < w - 2; x++) {
+      const idx = y * w + x;
+      if (tiles[idx] !== TILE.GRASS && tiles[idx] !== TILE.SNOW) continue;
+      if (dist(x, y, spawnX, spawnY) < 2.8) continue;
+      // Keep tile directly below any cave mouth clear
+      if (caveMouths.some(cm => cm.tx === x && cm.ty + 1 === y)) continue;
+
+      const b = biomes[idx];
+      let treeChance = 0.05;
+      let rockChance = 0.02;
+      if (b === BIOME.WOODLAND) { treeChance = 0.22; rockChance = 0.015; }
+      else if (b === BIOME.UPLANDS) { treeChance = 0.045; rockChance = 0.065; }
+      else if (b === BIOME.SHORE) { treeChance = 0.025; rockChance = 0.018; }
+      else if (b === BIOME.MEADOW) { treeChance = 0.045; rockChance = 0.018; }
+
+      const roll = rng.next();
+      if (roll < treeChance) {
+        // Avoid solid 2x2 tree walls in woodland so paths always weave through
+        const adjTrees = (tiles[idx - 1] === TILE.TREE ? 1 : 0) + (tiles[idx - w] === TILE.TREE ? 1 : 0) + (tiles[idx - w - 1] === TILE.TREE ? 1 : 0);
+        if (adjTrees < 2) {
+          tiles[idx] = TILE.TREE;
+          if (b === BIOME.WOODLAND && rng.chance(0.28)) props[idx] = 'thicket';
+        }
+      } else if (roll < treeChance + rockChance) {
+        tiles[idx] = TILE.ROCK;
+      } else {
+        // Decorative walkable biome details
+        if (b === BIOME.SHORE && waterDist[idx] <= 2.5 && rng.chance(0.22)) props[idx] = 'reeds';
+        else if (b === BIOME.WOODLAND && rng.chance(0.035)) props[idx] = 'fallen_log';
+      }
+    }
+  }
+
+  // 7. Ensure connectivity: flood-fill walkable tiles from spawn; clear isolated trees/rocks if needed
+  const visited = new Uint8Array(w * h);
+  const fQueue = [spawnY * w + spawnX];
+  visited[spawnY * w + spawnX] = 1;
+  let fHead = 0;
+  while (fHead < fQueue.length) {
+    const cur = fQueue[fHead++];
+    const cx = cur % w, cy = Math.floor(cur / w);
+    for (const [dx, dy] of dirs4) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const ni = ny * w + nx;
+      if (visited[ni]) continue;
+      if (tiles[ni] === TILE.GRASS || tiles[ni] === TILE.SNOW) {
+        visited[ni] = 1;
+        fQueue.push(ni);
+      }
+    }
+  }
+  // Remove any tree/rock that separates a non-visited walkable tile from the main component
+  for (let y = 2; y < h - 2; y++) {
+    for (let x = 2; x < w - 2; x++) {
+      const idx = y * w + x;
+      if ((tiles[idx] === TILE.GRASS || tiles[idx] === TILE.SNOW) && !visited[idx]) {
+        // Convert isolated pocket tile's neighboring tree/rock to open ground
+        for (const [dx, dy] of dirs4) {
+          const ni = (y + dy) * w + (x + dx);
+          if (tiles[ni] === TILE.TREE || tiles[ni] === TILE.ROCK) {
+            tiles[ni] = biomes[ni] === BIOME.UPLANDS ? TILE.SNOW : TILE.GRASS;
+          }
+        }
+      }
+    }
+  }
+
+  // 8. Precompute spatial caches for fast perception, spawning, and shore lookups
+  const shoreTiles = [];
+  const biomeTiles = { meadow: [], woodland: [], shore: [], uplands: [] };
+  const woodlandEdgeTiles = [];
+  const nearShoreWaterTiles = [];
+  const allWaterTiles = [];
+
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const idx = y * w + x;
+      const t = tiles[idx];
+      const b = biomes[idx];
+      if (t === TILE.WATER) {
+        const pt = { x: x + 0.5, y: y + 0.5, tx: x, ty: y };
+        allWaterTiles.push(pt);
+        // Check if within 2 tiles of walkable land (good spot for catchable fish)
+        let nearLand = false;
+        for (let dy = -2; dy <= 2 && !nearLand; dy++) {
+          for (let dx = -2; dx <= 2 && !nearLand; dx++) {
+            const nx = x + dx, ny = y + dy;
+            if (nx >= 0 && ny >= 0 && nx < w && ny < h) {
+              const nt = tiles[ny * w + nx];
+              if (nt === TILE.GRASS || nt === TILE.SNOW) nearLand = true;
+            }
+          }
+        }
+        if (nearLand) nearShoreWaterTiles.push(pt);
+      } else if (t === TILE.GRASS || t === TILE.SNOW) {
+        const pt = { x: x + 0.5, y: y + 0.5, tx: x, ty: y };
+        if (biomeTiles[b]) biomeTiles[b].push(pt);
+        if (
+          tiles[(y - 1) * w + x] === TILE.WATER ||
+          tiles[(y + 1) * w + x] === TILE.WATER ||
+          tiles[y * w + (x - 1)] === TILE.WATER ||
+          tiles[y * w + (x + 1)] === TILE.WATER
+        ) {
+          shoreTiles.push(pt);
+        }
+        if (b === BIOME.WOODLAND) {
+          // Woodland edge: within 2 tiles of a non-woodland walkable biome
+          let isEdge = false;
+          for (let dy = -2; dy <= 2 && !isEdge; dy++) {
+            for (let dx = -2; dx <= 2 && !isEdge; dx++) {
+              const nx = x + dx, ny = y + dy;
+              if (nx >= 0 && ny >= 0 && nx < w && ny < h) {
+                const nb = biomes[ny * w + nx];
+                if (nb === BIOME.MEADOW || nb === BIOME.SHORE || nb === BIOME.UPLANDS) isEdge = true;
+              }
+            }
+          }
+          if (isEdge) woodlandEdgeTiles.push(pt);
+        }
+      }
+    }
   }
 
   const world = {
     width: w,
     height: h,
     tiles,
+    biomes,
     variants,
+    props,
+    mountainSide,
+    waterSide,
+    caveMouths,
+    spawnBiome,
     spawn: { x: spawnX + 0.5, y: spawnY + 0.5 },
+    shoreTiles,
+    biomeTiles,
+    woodlandEdgeTiles,
+    nearShoreWaterTiles,
+    allWaterTiles,
     plants: [],
     items: [],
     animals: [],
@@ -91,23 +446,24 @@ export function createWorld(tuning, climateId, rng) {
     nextId: 1
   };
 
-  // Spawn initial plants
+  // Spawn initial plants (biome-weighted)
   for (const [kind, def] of Object.entries(tuning.plants)) {
-    const count = Math.max(2, Math.round(def.spawnCount * (kind.startsWith('berry') ? climate.berryMultiplier : 1)));
+    const count = Math.max(2, Math.round(def.spawnCount));
     for (let i = 0; i < count; i++) {
-      spawnPlant(world, kind, rng);
+      spawnPlant(world, kind, rng, def.biomeWeights);
     }
   }
 
-  // Spawn initial ground items (stone, stick, flint)
+  // Spawn initial ground items (stone, stick, flint) biome-weighted
   for (const kind of ['stone', 'stick', 'flint']) {
-    const count = tuning.items[kind].spawnCount;
+    const def = tuning.items[kind];
+    const count = def.spawnCount;
     for (let i = 0; i < count; i++) {
-      spawnGroundItem(world, kind, rng);
+      spawnGroundItem(world, kind, rng, null, def.biomeWeights);
     }
   }
 
-  // Spawn initial animals (predators with arriveDay > 0 arrive later; see updatePredatorArrivals in sim.js)
+  // Spawn initial animals in their home biomes
   for (const [kind, def] of Object.entries(tuning.animals)) {
     if ((def.arriveDay || 0) > 0) continue;
     for (let i = 0; i < def.spawnCount; i++) {
@@ -119,8 +475,15 @@ export function createWorld(tuning, climateId, rng) {
 }
 
 export function tileAt(world, tx, ty) {
-  if (tx < 0 || ty < 0 || tx >= world.width || ty >= world.height) return TILE.ROCK;
+  if (tx < 0 || ty < 0 || tx >= world.width || ty >= world.height) return TILE.MOUNTAIN;
   return world.tiles[ty * world.width + tx];
+}
+
+export function biomeAt(world, x, y) {
+  const tx = Math.floor(x);
+  const ty = Math.floor(y);
+  if (tx < 0 || ty < 0 || tx >= world.width || ty >= world.height) return BIOME.MOUNTAIN;
+  return world.biomes ? world.biomes[ty * world.width + tx] : BIOME.MEADOW;
 }
 
 export function isWalkable(world, tx, ty) {
@@ -130,6 +493,39 @@ export function isWalkable(world, tx, ty) {
 
 export function isWater(world, tx, ty) {
   return tileAt(world, tx, ty) === TILE.WATER;
+}
+
+export function isMountain(world, tx, ty) {
+  const t = tileAt(world, tx, ty);
+  return t === TILE.MOUNTAIN || t === TILE.CAVE_MOUTH;
+}
+
+export function randomBiomePos(world, rng, biomeWeights = null, avoidSpawnDist = 0, preferEdge = false) {
+  if (preferEdge && world.woodlandEdgeTiles && world.woodlandEdgeTiles.length > 0) {
+    for (let tries = 0; tries < 40; tries++) {
+      const pt = rng.pick(world.woodlandEdgeTiles);
+      if (!isWalkable(world, pt.tx, pt.ty)) continue;
+      if (avoidSpawnDist > 0 && dist(pt.x, pt.y, world.spawn.x, world.spawn.y) < avoidSpawnDist) continue;
+      return { x: pt.x, y: pt.y };
+    }
+  }
+  if (biomeWeights && world.biomeTiles) {
+    const validWeights = {};
+    for (const [b, wt] of Object.entries(biomeWeights)) {
+      if (wt > 0 && world.biomeTiles[b] && world.biomeTiles[b].length > 0) validWeights[b] = wt;
+    }
+    if (Object.keys(validWeights).length > 0) {
+      for (let tries = 0; tries < 50; tries++) {
+        const chosenBiome = rng.weightedPick(validWeights);
+        const list = world.biomeTiles[chosenBiome];
+        const pt = rng.pick(list);
+        if (!isWalkable(world, pt.tx, pt.ty)) continue;
+        if (avoidSpawnDist > 0 && dist(pt.x, pt.y, world.spawn.x, world.spawn.y) < avoidSpawnDist) continue;
+        return { x: pt.x, y: pt.y };
+      }
+    }
+  }
+  return randomPassablePos(world, rng, avoidSpawnDist);
 }
 
 export function randomPassablePos(world, rng, avoidSpawnDist = 0) {
@@ -144,19 +540,31 @@ export function randomPassablePos(world, rng, avoidSpawnDist = 0) {
 }
 
 export function randomWaterPos(world, rng) {
-  const waterTiles = [];
-  for (let y = 1; y < world.height - 1; y++) {
-    for (let x = 1; x < world.width - 1; x++) {
-      if (isWater(world, x, y)) waterTiles.push({ x: x + 0.5, y: y + 0.5 });
-    }
+  if (world.nearShoreWaterTiles && world.nearShoreWaterTiles.length > 0 && rng.chance(0.85)) {
+    const pt = rng.pick(world.nearShoreWaterTiles);
+    return { x: pt.x, y: pt.y };
   }
-  if (!waterTiles.length) return { x: world.spawn.x + 2, y: world.spawn.y };
-  return rng.pick(waterTiles);
+  if (world.allWaterTiles && world.allWaterTiles.length > 0) {
+    const pt = rng.pick(world.allWaterTiles);
+    return { x: pt.x, y: pt.y };
+  }
+  return { x: world.spawn.x + 2, y: world.spawn.y };
 }
 
 export function findNearestWaterShore(world, x, y) {
   let best = null;
   let bestD = Infinity;
+  if (world.shoreTiles && world.shoreTiles.length > 0) {
+    for (const pt of world.shoreTiles) {
+      if (!isWalkable(world, pt.tx, pt.ty)) continue;
+      const d = dist(x, y, pt.x, pt.y);
+      if (d < bestD) {
+        bestD = d;
+        best = { x: pt.x, y: pt.y, dist: d };
+      }
+    }
+    return best;
+  }
   for (let ty = 1; ty < world.height - 1; ty++) {
     for (let tx = 1; tx < world.width - 1; tx++) {
       if (!isWalkable(world, tx, ty)) continue;
@@ -172,26 +580,30 @@ export function findNearestWaterShore(world, x, y) {
   return best;
 }
 
-export function spawnPlant(world, kind, rng) {
-  const pos = randomPassablePos(world, rng, 1.5);
+export function spawnPlant(world, kind, rng, biomeWeights = null) {
+  const pos = biomeWeights ? randomBiomePos(world, rng, biomeWeights, 1.5) : randomPassablePos(world, rng, 1.5);
   const p = { id: world.nextId++, kind, x: pos.x, y: pos.y, available: true, regrowAt: 0 };
   world.plants.push(p);
   return p;
 }
 
-export function spawnGroundItem(world, kind, rng, nearPos = null) {
+export function spawnGroundItem(world, kind, rng, nearPos = null, biomeWeights = null) {
   let pos = nearPos;
-  if (!pos) pos = randomPassablePos(world, rng, 1.0);
+  if (!pos) pos = biomeWeights ? randomBiomePos(world, rng, biomeWeights, 1.0) : randomPassablePos(world, rng, 1.0);
   const it = { id: world.nextId++, kind, x: pos.x, y: pos.y };
   world.items.push(it);
   return it;
 }
 
 export function spawnAnimal(world, kind, def, rng, nearPos = null) {
-  const pos = nearPos || (def.inWater ? randomWaterPos(world, rng) : randomPassablePos(world, rng, def.behavior === 'predator' || def.behavior === 'territorial' ? 6.0 : 2.5));
+  const avoidDist = def.behavior === 'predator' || def.behavior === 'territorial' ? 7.5 : 2.5;
+  const pos = nearPos || (def.inWater
+    ? randomWaterPos(world, rng)
+    : randomBiomePos(world, rng, def.biomeWeights || null, avoidDist, Boolean(def.preferEdge)));
   const a = {
     id: world.nextId++,
     kind,
+    homeBiome: def.inWater ? BIOME.WATER : biomeAt(world, pos.x, pos.y),
     x: pos.x,
     y: pos.y,
     vx: 0,
@@ -201,7 +613,7 @@ export function spawnAnimal(world, kind, def, rng, nearPos = null) {
     maxHp: def.hp,
     alive: true,
     deadAtTick: 0,
-    state: 'wander',
+    state: 'idle',
     targetX: pos.x,
     targetY: pos.y,
     stateTimer: rng.int(15, 60),
@@ -272,7 +684,7 @@ export function findPath(world, sx, sy, gx, gy) {
 // --- Grid A* with per-cell extra costs (animal avoidance). 4-neighbour, deterministic tie-breaking. ---
 // costAt(x, y) returns extra cost >= 0 for entering a walkable cell, or Infinity if hard-blocked.
 // Returns { path: [{x,y}...] | null, expansions }.
-export function findPathAStar(world, sx, sy, gx, gy, costAt = null, maxExpansions = 400) {
+export function findPathAStar(world, sx, sy, gx, gy, costAt = null, maxExpansions = 900) {
   const W = world.width, H = world.height;
   if (!isWalkable(world, sx, sy)) return { path: null, expansions: 0 };
   const goal = nearestWalkableTile(world, gx, gy);

@@ -343,7 +343,10 @@ export function toolsCandidates(inputs, mem, tuning, pushCandidate) {
     if (minIntel !== undefined && intel < minIntel) continue;
     if (inputs.blockedCrafts && inputs.blockedCrafts.includes(recipeId)) continue;
     if ((inv[recipe.output] || 0) >= 1) continue;
-    if (recipeId === 'waterskin' && inputs.climateId === 'cold' && !inputs.wearingClothing && (inv.hide || 0) < 2) continue;
+    const isCold = inputs.currentBiome === 'uplands' || inputs.climateId === 'cold';
+    if (recipeId === 'waterskin' && isCold && !inputs.wearingClothing && (inv.hide || 0) < 2) continue;
+    const needWalls = Boolean(camp && ((camp.walls?.length || 0) < 8) && (inv.fibre || 0) >= 1);
+    if (needWalls && (recipeId === 'digging_stick' || recipeId === 'fishing_rod') && (inv.stick || 0) < 3) continue;
     if (recipe.requiresTool && (inv[recipe.requiresTool] || 0) <= 0) continue;
     let ok = true;
     for (const [k, q] of Object.entries(recipe.inputs)) if ((inv[k] || 0) < q) ok = false;

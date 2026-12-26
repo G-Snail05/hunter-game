@@ -2,8 +2,8 @@
 
 import { createRng } from './rng.js';
 import {
-  TILE, createWorld, dist, isWalkable, isWater, findNearestWaterShore,
-  spawnPlant, spawnGroundItem, spawnAnimal, randomPassablePos, randomWaterPos, findPath, findPathAStar, findCampSpot
+  TILE, BIOME, normalizeBiome, biomeAt, createWorld, dist, isWalkable, isWater, findNearestWaterShore,
+  spawnPlant, spawnGroundItem, spawnAnimal, randomPassablePos, randomBiomePos, randomWaterPos, findPath, findPathAStar, findCampSpot
 } from './world.js';
 import {
   createMemory, getBelief, recordObservation, recordDiscovery, hasDiscovery,
@@ -36,24 +36,29 @@ export function deriveStats(genes, tuning) {
   };
 }
 
-export function createSim({ seed = 42, climate = 'temperate', genes = {}, tuning, enableEvents = true }) {
+export function createSim({ seed = 42, biome = null, climate = null, genes = {}, tuning, enableEvents = true }) {
   const rng = createRng(seed);
-  const climateId = tuning.climates[climate] ? climate : 'temperate';
-  const world = createWorld(tuning, climateId, rng);
+  const spawnBiome = normalizeBiome(biome || climate || 'meadow');
+  const climateId = spawnBiome === BIOME.UPLANDS ? 'cold' : 'temperate';
+  const biomeCfg = tuning.biomes?.[spawnBiome] || tuning.climates[climateId] || tuning.climates.temperate;
+  const world = createWorld(tuning, spawnBiome, rng);
   const stats = deriveStats(genes, tuning);
   const mem = createMemory(tuning);
 
   const startNeeds = { ...tuning.needs.start, health: stats.maxHealth };
-  if (climateId === 'cold') {
-    startNeeds.temp = 42;
+  if (spawnBiome === BIOME.UPLANDS) {
+    startNeeds.temp = 60;
   }
 
-  const initialWeather = rng.weightedPick(tuning.climates[climateId].weatherWeights);
+  const initialWeather = rng.weightedPick(biomeCfg.weatherWeights);
 
   const sim = {
     seed: rng.seed,
     tuning,
     rng,
+    spawnBiome,
+    biomeId: spawnBiome,
+    currentBiome: spawnBiome,
     climateId,
     enableEvents,
     tick: 0,
@@ -62,7 +67,7 @@ export function createSim({ seed = 42, climate = 'temperate', genes = {}, tuning
     isNight: false,
     weather: initialWeather,
     weatherTimer: rng.int(tuning.weather.minDurationTicks, tuning.weather.maxDurationTicks),
-    ambientTempC: tuning.climates[climateId].baseTempC,
+    ambientTempC: biomeCfg.baseTempC,
     world,
     memory: mem,
     human: {
@@ -116,7 +121,7 @@ export function createSim({ seed = 42, climate = 'temperate', genes = {}, tuning
 
   seedFibre(sim);
   sim.human.nudgeBias = {};
-  pushLog(sim, `Day 1: Born in a ${tuning.climates[climateId].label.toLowerCase()} land with instincts only.`, 'milestone');
+  pushLog(sim, `Day 1: Born in the ${biomeCfg.label.toLowerCase()} with instincts only.`, 'milestone');
   return sim;
 }
 
@@ -240,6 +245,16 @@ export function craftSafeguardBlocks(sim, recipeId) {
   if (recipe.category === 'warmth') return false;
   const warmthMats = ['hide', 'stick', 'flint'];
   return Object.keys(failLoss).some(k => warmthMats.includes(k) && (failLoss[k] || 0) > 0);
+}
+
+export function tempAtTile(sim, x, y) {
+  const T = sim.tuning;
+  const bId = biomeAt(sim.world, x, y);
+  const b = (T.biomes && T.biomes[bId]) || (T.biomes && T.biomes[sim.spawnBiome]) || T.climates[sim.climateId] || T.climates.temperate;
+  const wState = T.weather.states[sim.weather] || T.weather.states.clear;
+  const sunCurve = Math.sin((sim.dayProgress - 0.25) * Math.PI * 2);
+  const nightDrop = sim.isNight ? b.nightDropC : 0;
+  return b.baseTempC + wState.tempDeltaC - nightDrop + (sunCurve > 0 ? sunCurve * 3 : 0);
 }
 
 export function stepSim(sim) {
@@ -525,7 +540,8 @@ function killHuman(sim, cause) {
     daysSurvived: Number((sim.tick / sim.tuning.sim.dayLengthTicks).toFixed(2)),
     dayReached: sim.day,
     causeOfDeath: cause,
-    climate: sim.tuning.climates[sim.climateId].label,
+    climate: sim.tuning.biomes?.[sim.spawnBiome]?.label || sim.tuning.climates[sim.climateId].label,
+    biome: sim.tuning.biomes?.[sim.spawnBiome]?.label || sim.spawnBiome,
     discoveries: sim.memory.discoveryOrder.map(d => ({ ...d })),
     topBeliefs: beliefs.slice(0, 12).map(b => ({
       text: formatBelief(b),
@@ -620,6 +636,9 @@ export function gatherPerceptions(sim) {
     isNight: sim.isNight,
     dayProgress: sim.dayProgress,
     climateId: sim.climateId,
+    spawnBiome: sim.spawnBiome,
+    currentBiome: sim.currentBiome,
+    ambientTempC: sim.ambientTempC,
     weather: sim.weather,
     needs: h.needs,
     stats: h.stats,
@@ -1770,9 +1789,25 @@ function updateAnimals(sim, dt) {
         }
         a.stateTimer = sim.rng.int(20, 65);
         if (a.state === 'wander') {
-          const dest = def.inWater ? randomWaterPos(sim.world, sim.rng) : randomPassablePos(sim.world, sim.rng, 0);
-          a.targetX = clamp(a.x + (dest.x - a.x) * 0.45, 1.5, sim.world.width - 1.5);
-          a.targetY = clamp(a.y + (dest.y - a.y) * 0.45, 1.5, sim.world.height - 1.5);
+          let dest;
+          if (def.inWater) {
+            dest = randomWaterPos(sim.world, sim.rng);
+          } else {
+            const homeList = def.homeBiomes || (a.homeBiome ? [a.homeBiome] : null);
+            const curB = biomeAt(sim.world, a.x, a.y);
+            const inHome = !homeList || homeList.includes(curB);
+            const stayChance = inHome ? 0.86 : 0.92;
+            if (homeList && sim.rng.chance(stayChance)) {
+              dest = randomBiomePos(sim.world, sim.rng, def.biomeWeights || null, 0, Boolean(def.preferEdge));
+            } else {
+              dest = randomPassablePos(sim.world, sim.rng, 0);
+            }
+          }
+          const curB = biomeAt(sim.world, a.x, a.y);
+          const returning = !def.inWater && def.homeBiomes && !def.homeBiomes.includes(curB);
+          const frac = returning ? 0.65 : 0.42;
+          a.targetX = clamp(a.x + (dest.x - a.x) * frac, 1.5, sim.world.width - 1.5);
+          a.targetY = clamp(a.y + (dest.y - a.y) * frac, 1.5, sim.world.height - 1.5);
         }
       }
     }
@@ -1820,7 +1855,7 @@ function updateRespawns(sim) {
     for (const kind of ['stone', 'stick', 'flint']) {
       const count = sim.world.items.filter(i => i.kind === kind).length;
       if (count < Math.ceil(T.items[kind].spawnCount * 0.6)) {
-        spawnGroundItem(sim.world, kind, sim.rng);
+        spawnGroundItem(sim.world, kind, sim.rng, null, T.items[kind]?.biomeWeights || null);
       }
     }
   }

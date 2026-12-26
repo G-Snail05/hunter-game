@@ -3,6 +3,7 @@
 import { loadTuning } from './tuning.js';
 import { createArtLoader } from './art.js';
 import { createSim, stepSim, applyNudge, resolveEventChoice, triggerRandomEvent } from './sim.js';
+import { normalizeBiome } from './world.js';
 import { renderWorld } from './render.js';
 import { createUI } from './ui.js';
 
@@ -16,11 +17,83 @@ let speed = 1;
 let accum = 0;
 let lastFrameMs = performance.now();
 
+const camera = {
+  mode: 'follow', // 'follow' | 'pan'
+  x: 24,
+  y: 18,
+  zoom: 1,
+  lastStep: 32,
+  clampedX: 24,
+  clampedY: 18,
+  lastPanMs: 0,
+  snapBackMs: 4500,
+  dragging: false,
+  pointerId: null,
+  dragStartClientX: 0,
+  dragStartClientY: 0,
+  dragStartCamX: 24,
+  dragStartCamY: 18,
+  follow() {
+    this.mode = 'follow';
+    this.dragging = false;
+    this.pointerId = null;
+    ui.setFollowVisible(false);
+  },
+  panTo(tx, ty, { snapBack = true } = {}) {
+    this.mode = 'pan';
+    this.x = tx;
+    this.y = ty;
+    this.lastPanMs = snapBack ? performance.now() : Infinity;
+    ui.setFollowVisible(true);
+  }
+};
+
+function attachCanvasPan(canvas) {
+  if (!canvas || canvas.dataset.panBound === '1') return;
+  canvas.dataset.panBound = '1';
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!sim) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    camera.dragging = true;
+    camera.pointerId = e.pointerId;
+    camera.dragStartClientX = e.clientX;
+    camera.dragStartClientY = e.clientY;
+    camera.dragStartCamX = camera.mode === 'pan' ? camera.clampedX : sim.human.x;
+    camera.dragStartCamY = camera.mode === 'pan' ? camera.clampedY : sim.human.y;
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!camera.dragging || e.pointerId !== camera.pointerId || !sim) return;
+    const dx = e.clientX - camera.dragStartClientX;
+    const dy = e.clientY - camera.dragStartClientY;
+    if (camera.mode !== 'pan' && Math.hypot(dx, dy) < 6) return;
+    const step = camera.lastStep || (tuning.sim.tileSize * 2 * camera.zoom);
+    camera.mode = 'pan';
+    camera.x = Math.max(0, Math.min(sim.world.width, camera.dragStartCamX - dx / step));
+    camera.y = Math.max(0, Math.min(sim.world.height, camera.dragStartCamY - dy / step));
+    camera.lastPanMs = performance.now();
+    ui.setFollowVisible(true);
+  });
+
+  const endDrag = (e) => {
+    if (!camera.dragging || e.pointerId !== camera.pointerId) return;
+    camera.dragging = false;
+    camera.pointerId = null;
+    if (camera.mode === 'pan') {
+      camera.lastPanMs = performance.now();
+    }
+  };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+}
+
 const ui = createUI(root, {
   tuning,
   art,
-  onStart({ climate, genes, seed }) {
-    startRun({ climate, genes, seed });
+  onStart({ biome, climate, genes, seed }) {
+    startRun({ biome: normalizeBiome(biome || climate || 'meadow'), genes, seed });
   },
   onSpeed(newSpeed) {
     speed = newSpeed;
@@ -38,30 +111,42 @@ const ui = createUI(root, {
   onRestart() {
     sim = null;
     speed = 1;
+    camera.mode = 'follow';
+    camera.zoom = 1;
     ui.renderSetup();
   },
   onToggleHC() {
     art.setHighContrast(!art.isHighContrast());
     if (sim) ui.updateGame(sim, true);
+  },
+  onFollow() {
+    camera.follow();
   }
 });
 
-function startRun({ climate = 'temperate', genes = {}, seed = 1000, enableEvents = true }) {
-  sim = createSim({ seed, climate, genes, tuning, enableEvents });
+function startRun({ biome = 'meadow', climate = null, genes = {}, seed = 1000, enableEvents = true }) {
+  const spawnBiome = normalizeBiome(biome || climate || 'meadow');
+  sim = createSim({ seed, biome: spawnBiome, genes, tuning, enableEvents });
   speed = 1;
   accum = 0;
+  camera.mode = 'follow';
+  camera.zoom = 1;
+  camera.x = sim.human.x;
+  camera.y = sim.human.y;
   ui.mountGame(sim);
   ui.setSpeedDisplay(speed);
-  window.__game = { sim, art, tuning, stepSim, triggerRandomEvent, applyNudge, ui };
+  ui.setFollowVisible(false);
+  attachCanvasPan(ui.getCanvas());
+  window.__game = { sim, art, tuning, camera, stepSim, triggerRandomEvent, applyNudge, ui };
 }
 
-// URL params for quick testing / demos / screenshots
+// URL params for quick testing / demos / screenshots (supports ?biome=... and legacy ?climate=temperate|cold)
 const params = new URLSearchParams(window.location.search);
 if (params.get('autostart') === '1') {
   const seed = Number(params.get('seed')) || 1000;
-  const climate = params.get('climate') || 'temperate';
+  const biome = normalizeBiome(params.get('biome') || params.get('climate') || 'meadow');
   const disableEv = params.get('noevents') === '1';
-  startRun({ climate, seed, enableEvents: !disableEv });
+  startRun({ biome, seed, enableEvents: !disableEv });
 
   const ff = Number(params.get('ff')) || 0;
   for (let i = 0; i < ff && sim.human.alive; i++) {
@@ -87,6 +172,16 @@ if (params.get('autostart') === '1') {
   if (params.get('hc') === '1') {
     art.setHighContrast(true);
   }
+  if (params.get('zoom')) {
+    const z = Number(params.get('zoom'));
+    if (Number.isFinite(z) && z >= 0.2 && z <= 2) camera.zoom = z;
+  }
+  if (params.get('pan')) {
+    const parts = params.get('pan').split(',').map(Number);
+    if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
+      camera.panTo(parts[0], parts[1], { snapBack: false });
+    }
+  }
   if (params.get('tab')) {
     ui.setActiveTab(params.get('tab'));
   }
@@ -103,7 +198,7 @@ if (params.get('autostart') === '1') {
   ui.updateGame(sim, true);
 } else {
   ui.renderSetup();
-  window.__game = { art, tuning, ui };
+  window.__game = { art, tuning, camera, ui };
 }
 
 function frame(now) {
@@ -125,9 +220,16 @@ function frame(now) {
     }
   }
 
+  // Auto snap-back to following human a few seconds after panning ends
+  if (sim && camera.mode === 'pan' && !camera.dragging && Number.isFinite(camera.lastPanMs)) {
+    if (now - camera.lastPanMs >= camera.snapBackMs) {
+      camera.follow();
+    }
+  }
+
   const canvas = ui.getCanvas();
   if (sim && canvas) {
-    renderWorld(canvas, sim, art, now / 1000);
+    renderWorld(canvas, sim, art, now / 1000, camera);
   }
   requestAnimationFrame(frame);
 }

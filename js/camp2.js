@@ -720,11 +720,13 @@ export function camp2Candidates(inputs, mem, tuning, pushCandidate) {
   const fenceCount = walls.filter(w => w.kind === 'fence' || w.kind === 'palisade').length;
   const ringLen = inputs.ringCount || 16;
   if (fenceCount < ringLen && (inv.stick || 0) >= 2 && (inv.fibre || 0) >= 1) {
-    addCraft('fence', 0.18 + Math.min(0.22, (camp.animalIntrusions || 0) * 0.03), 0.08 + Math.min(0.18, (camp.animalIntrusions || 0) * 0.02) + (nudge.fence || 0));
+    const wallBase = fenceCount < 8 ? 0.40 : 0.20;
+    addCraft('fence', wallBase + Math.min(0.22, (camp.animalIntrusions || 0) * 0.03), 0.12 + Math.min(0.18, (camp.animalIntrusions || 0) * 0.02) + (nudge.fence || 0));
   }
   const palisadeCount = walls.filter(w => w.kind === 'palisade').length;
   if (palisadeCount < ringLen && (inv.log || 0) >= (tuning.recipes.palisade?.inputs?.log || 2) && (inv.axe || 0) > 0) {
-    addCraft('palisade', 0.18 + Math.min(0.18, (camp.animalIntrusions || 0) * 0.02), 0.07 + (nudge.palisade || 0));
+    const palBase = palisadeCount < 8 ? 0.36 : 0.20;
+    addCraft('palisade', palBase + Math.min(0.18, (camp.animalIntrusions || 0) * 0.02), 0.10 + (nudge.palisade || 0));
   }
 
   const carried = carryWeight(tuning, inv);
