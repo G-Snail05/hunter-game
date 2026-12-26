@@ -1650,5 +1650,39 @@
         "snow": 0.4
       }
     }
+  },
+  "planner": {
+    "enabled": true,
+    "midIntel": 4,
+    "highIntel": 6.5,
+    "midTasks": 2,
+    "midTasksUpper": 3,
+    "highTasks": 3,
+    "highTasksUpper": 4,
+    "repairBelow": 50,
+    "baseFoodDays": 1,
+    "highFoodDaysExtra": 0.6,
+    "minFoodDays": 0.5,
+    "maxFoodDays": 2.5,
+    "abundantFoodDays": 1.5,
+    "abundantHuntMult": 0.15,
+    "easyPreyDist": 2.2,
+    "maxHideTarget": 4,
+    "planBonus": 0.55,
+    "suggestionBonus": 0.75,
+    "hysteresisBonus": 0.16,
+    "hysteresisRatio": 0.25,
+    "bundleRadius": 2.6,
+    "bundleRouteWidth": 1.6,
+    "taskTimeoutTicks": 700,
+    "replanDelayTicks": 150,
+    "suggestionsPerDay": 2,
+    "declineChance": 0.35,
+    "nearStarvation": 15,
+    "starvationBufferStep": 0.35,
+    "spoilageBufferStep": 0.15,
+    "coldStart": 38,
+    "coldEnd": 50,
+    "predatorAggroByBiome": { "meadow": 1.28, "woodland": 1.25, "shore": 1, "uplands": 1 }
   }
 }

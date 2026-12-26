@@ -10,6 +10,8 @@ import {
   decayMemory, formatBelief, listLearnedBeliefs, prettyName, markSeen, markBerryTasted
 } from './memory.js';
 import { decideAction, bestHeldWeapon, goalKeyOf } from './ai.js';
+import { updatePlanner, computeStock, applyPlannerDecision, recordPlanWork, planThought, plannerEnabled, plannerTier, isUrgent, recordPlanRouteFailure } from './planner.js';
+export { suggestTask } from './planner.js';
 import {
   seedFibre, spawnCampResources, updateSpoilage, enforceCarryLimit, canCarry, carryWeight, carryCapacity,
   grantKillExtras, grantLogFromChop, placeCampOutput, recipeAlreadyBuilt, updateTorches, updateWallDamage,
@@ -121,6 +123,7 @@ export function createSim({ seed = 42, biome = null, climate = null, genes = {},
 
   seedFibre(sim);
   sim.human.nudgeBias = {};
+  updatePlanner(sim);
   pushLog(sim, `Day 1: Born in the ${biomeCfg.label.toLowerCase()} with instincts only.`, 'milestone');
   return sim;
 }
@@ -367,6 +370,8 @@ export function stepSim(sim) {
     if (sim.activeEvent) return;
   }
 
+  updatePlanner(sim);
+
   // AI decision every decisionIntervalTicks or if idle
   sim.human.prevX = sim.human.x;
   sim.human.prevY = sim.human.y;
@@ -375,8 +380,19 @@ export function stepSim(sim) {
 
   if (!sim.human.action || sim.tick % T.sim.decisionIntervalTicks === 0) {
     const inputs = gatherPerceptions(sim);
-    const { chosen, trace, candidates } = decideAction(inputs, sim.memory, T, sim.rng);
-    const decided = applyCommitment(sim, chosen, trace, inputs, candidates);
+    const decision = decideAction(inputs, sim.memory, T, sim.rng);
+    const { trace, candidates } = decision;
+    const chosen = applyPlannerDecision(sim, decision, inputs);
+    let decided = applyCommitment(sim, chosen, trace, inputs, candidates);
+    // The legacy post-flee commitment must not override the daily plan or an urgent need.
+    if (plannerEnabled(T) && sim.human.plan && decided !== chosen && decided.type !== 'flee') {
+      if (trace.plan?.interruptedBy || trace.plan?.task) {
+        if (!(chosen.type === 'flee') && !goalOnCooldown(sim, goalKeyOf(chosen))) decided = chosen;
+        if (trace.plan?.task && !trace.plan.interruptedBy && decided === chosen) {
+          trace.commitment = { ...(trace.commitment || {}), resumed: trace.plan.task.label, reason: 'resume daily plan' };
+        }
+      }
+    }
     sim.decisionTraces.push(trace);
     if (sim.decisionTraces.length > T.sim.traceHistoryLimit) {
       sim.decisionTraces.shift();
@@ -398,13 +414,16 @@ export function stepSim(sim) {
     } else {
       if (sim.human.crafting && decided.type === 'flee') sim.human.crafting = null;
       sim.human.action = decided;
-      sim.human.thought = decided.label;
+      sim.human.thought = plannerEnabled(T) ? planThought(sim) : decided.label;
     }
   }
 
   executeHumanAction(sim, dt);
-  if (sim.human.noRoute && sim.human.noRoute.tick === sim.tick && sim.human.action && GOAL_TYPES.has(sim.human.action.type) && !isCampRouteGoal(sim, sim.human.action)) {
+  recordPlanWork(sim, dt);
+  const plannedRoute = plannerEnabled(T) && sim.human.action && (sim.human.action.planTaskId || (sim.human.plan && sim.human.action.type !== 'flee'));
+  if (sim.human.noRoute && sim.human.noRoute.tick === sim.tick && sim.human.action && (GOAL_TYPES.has(sim.human.action.type) || plannedRoute) && !isCampRouteGoal(sim, sim.human.action)) {
     const act = sim.human.action;
+    if (plannedRoute) recordPlanRouteFailure(sim, act);
     abandonGoal(sim, act, 'no safe route around a dangerous animal');
     const tr = sim.decisionTraces[sim.decisionTraces.length - 1];
     if (tr) tr.commitment = { abandoned: act.label, goalKey: goalKeyOf(act), reason: 'no safe route; goal on cooldown' };
@@ -668,7 +687,8 @@ export function gatherPerceptions(sim) {
     waterskinWater: h.waterskinWater || 0,
     toolBroke: h.toolBroke || null,
     fishNearShore: nearestWaterShore ? fishNearby(sim, nearestWaterShore.x, nearestWaterShore.y) : 0,
-    storageHas: sim.world.camp?.basket?.items || {}
+    storageHas: sim.world.camp?.basket?.items || {},
+    stock: plannerEnabled(T) && plannerTier(h.stats.intelligence, T) !== 'low' ? computeStock(sim) : null
   };
 }
 
@@ -1746,7 +1766,7 @@ function updateAnimals(sim, dt) {
       const fleeStep = def.fleeStepDist || 4;
       a.targetX = clamp(a.x + (dx / len) * fleeStep, 1.5, sim.world.width - 1.5);
       a.targetY = clamp(a.y + (dy / len) * fleeStep, 1.5, sim.world.height - 1.5);
-    } else if ((def.behavior === 'predator' || def.behavior === 'territorial') && dToHuman < def.aggroDist * rampMult(sim, def, 'aggro')) {
+    } else if ((def.behavior === 'predator' || def.behavior === 'territorial') && dToHuman < def.aggroDist * rampMult(sim, def, 'aggro') * (plannerEnabled(T) ? (T.planner.predatorAggroByBiome?.[sim.spawnBiome] ?? 1) : 1)) {
       a.state = 'hunt';
       a.targetX = h.x;
       a.targetY = h.y;

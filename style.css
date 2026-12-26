@@ -1061,3 +1061,65 @@ details.instincts-box ul {
 .follow-btn.hidden {
   display: none;
 }
+
+/* --- Daily plan and player suggestions --- */
+.plan-panel {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.plan-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+.plan-head strong { color: var(--accent); }
+.plan-head span { color: var(--muted); font-size: 12px; }
+.plan-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.plan-list li { display: flex; align-items: center; gap: 8px; }
+.plan-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1;
+}
+.plan-active { color: #fff6d6; font-weight: 600; }
+.plan-active .plan-mark { border-color: var(--accent); color: var(--accent); }
+.plan-done { color: var(--muted); text-decoration: line-through; }
+.plan-done .plan-mark { color: var(--good); border-color: var(--good); text-decoration: none; }
+.plan-skipped, .plan-empty { color: var(--muted); font-size: 12px; }
+.plan-empty { margin-top: 6px; }
+.plan-suggest-head {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.suggest-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.suggest-chip {
+  min-height: 36px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+}

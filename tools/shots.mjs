@@ -1,6 +1,6 @@
 // Captures first-playable screenshots at phone360, phone390, and desktop,
 // and verifies zero console errors and zero horizontal overflow.
-// Usage: node tools/shots.mjs [outDir]
+// Usage: node tools/shots.mjs [outDir] [--planner]
 
 import { chromium } from 'playwright-core';
 import http from 'node:http';
@@ -76,6 +76,53 @@ try {
       await p.screenshot({ path: path.join(OUT, `${name}-${file}`), fullPage });
       console.log('shot', `${name}-${file}`);
     };
+
+    if (process.argv.includes('--planner')) {
+      if (name !== 'phone390') { await ctx.close(); continue; }
+      await p.goto(BASE + '?autostart=1&biome=meadow&seed=1000&ff=2600&noevents=1&pause=1', { waitUntil: 'networkidle' });
+      await p.waitForSelector('#plan-panel');
+      const state = await p.evaluate(async () => {
+        const g = window.__game;
+        const { generatePlan } = await import('./js/planner.js');
+        const sim = g.sim;
+        // Find a moment where the human is working on a planned task.
+        for (let i = 0; i < 1200 && sim.human.alive; i++) {
+          if (sim.human.plan && /^Task \d\/\d: /.test(sim.human.thought) && sim.human.plan.tasks.some(t => t.status === 'done')) break;
+          g.stepSim(sim);
+        }
+        if (!sim.human.plan || !/^Task \d\/\d: /.test(sim.human.thought)) {
+          generatePlan(sim, 'screenshot');
+          for (let i = 0; i < 200 && sim.human.alive; i++) {
+            g.stepSim(sim);
+            if (/^Task \d\/\d: /.test(sim.human.thought)) break;
+          }
+        }
+        g.ui.updateGame(sim, true);
+        return { thought: sim.human.thought, day: sim.day, alive: sim.human.alive };
+      });
+      console.log('planner state', state);
+      await p.locator('#plan-panel').scrollIntoViewIfNeeded();
+      await snap('01-plan-checklist.png', 'plan-checklist', false);
+      await p.locator('.suggest-chips').scrollIntoViewIfNeeded();
+      await p.evaluate(() => window.scrollBy(0, 180));
+      await snap('02-suggestion-chips.png', 'suggestion-chips', false);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await snap('03-thinking-bubble.png', 'thinking-bubble', false);
+
+      const declined = await p.evaluate(async () => {
+        const g = window.__game, sim = g.sim;
+        const { recordObservation } = await import('./js/memory.js');
+        recordObservation(sim.memory, { subject: 'spear', relation: 'vs', object: 'boar', success: false, value: -0.8, tick: sim.tick, intelligence: sim.human.stats.intelligence, tuning: g.tuning });
+        const res = g.suggestTask(sim, 'hunt', { roll: 0 });
+        g.ui.openJournal('discoveries');
+        g.ui.updateGame(sim, true);
+        return res;
+      });
+      console.log('declined', declined);
+      await snap('04-journal-declined.png', 'journal-declined', false);
+      await ctx.close();
+      continue;
+    }
 
     // 1. Gene setup screen
     await p.goto(BASE, { waitUntil: 'networkidle' });

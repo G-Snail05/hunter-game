@@ -5,6 +5,7 @@
 import { getBelief, beliefKey, hasDiscovery } from './memory.js';
 import { camp2Candidates } from './camp2.js';
 import { toolsCandidates } from './tools.js';
+import { adjustHunt } from './planner.js';
 
 export function computeUrgencies(needs, isNight, tuning) {
   const ai = tuning.ai;
@@ -328,7 +329,9 @@ export function decideAction(inputs, mem, tuning, rng) {
     const cur = b
       ? (b.avgOutcome < -0.25 ? 0 : curiosityScale * (1 - conf) * 0.55)
       : tuning.learning.curiosityUnknownBonus * 0.9 * (0.8 + intel * 0.04);
-    const hideNeed = (def.hide > 0 && ((!wearingClothing && isCold) || (camp && !camp.tent && (inventory.hide || 0) < 2))) ? 0.22 : 0;
+    const baseHideNeed = (def.hide > 0 && ((!wearingClothing && isCold) || (camp && !camp.tent && (inventory.hide || 0) < 2))) ? 0.22 : 0;
+    const adj = adjustHunt(inputs, tuning, a, def, { hideNeed: baseHideNeed, foodNeed: Math.max(0.18, urgencies.hunger * 1.15), curiosity: cur });
+    const hideNeed = adj.hideNeed;
     const featherNeed = (a.kind === 'chicken' && (inventory.feather || 0) < 2 && ((inventory.bow || 0) > 0 || hasDiscovery(mem, 'string'))) ? 0.22 : 0;
     const healthGate = needs.health < 30 ? 0.35 : 1.0;
     pushCandidate({
@@ -339,10 +342,11 @@ export function decideAction(inputs, mem, tuning, rng) {
       targetPos: { x: a.x, y: a.y },
       label: `Hunt ${def.label} (${useWeapon === 'barehanded' ? 'bare hands' : useWeapon})`,
       beliefKey: beliefKey(useWeapon, 'vs', a.kind),
-      needWeight: (Math.max(0.18, urgencies.hunger * 1.15) + hideNeed + featherNeed) * healthGate,
+      needWeight: (adj.foodNeed + hideNeed + featherNeed) * healthGate,
       expectedValue: exp * distPen,
       confidence: conf,
-      curiosity: cur * healthGate
+      curiosity: adj.curiosity * healthGate,
+      ...(adj.reduced ? { abundanceReduced: true } : {})
     });
   }
 

@@ -406,7 +406,8 @@ export function toolsCandidates(inputs, mem, tuning, pushCandidate) {
   }
 
   if (camp && inputs.durability) {
-    const repairBelow = C.repairBelow ?? 42;
+    const plannedRepair = tuning.planner?.enabled !== false && tuning.planner && intel >= tuning.planner.midIntel;
+    const repairBelow = plannedRepair ? Math.max(C.repairBelow ?? 42, tuning.planner.repairBelow - 0.01) : (C.repairBelow ?? 42);
     for (const id of WEAR_TOOLS) {
       const broken = (inv[id] || 0) <= 0 && inputs.toolBroke === id;
       const worn = (inv[id] || 0) > 0 && (inputs.durability[id] ?? 100) <= repairBelow;

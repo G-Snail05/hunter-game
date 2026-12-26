@@ -557,7 +557,13 @@ export function createJournal({ art, tuning, onClose }) {
         }).join('')
       : '<div class="j-muted">Watching its first experiments...</div>';
 
-    return '<div class="j-subhead">Discoveries</div><div class="j-list">' + discHtml + '</div>'
+    const notes = sim.memory.planner?.journal || [];
+    const notesHtml = notes.length
+      ? '<div class="j-subhead">Plans &amp; Suggestions</div><div class="j-list">'
+        + notes.slice(0, 10).map(n => '<div class="j-belief-row"><div class="j-belief-text">Day ' + n.day + ': ' + esc(n.text) + '</div></div>').join('')
+        + '</div>'
+      : '';
+    return notesHtml + '<div class="j-subhead"' + (notes.length ? ' style="margin-top:8px;"' : '') + '>Discoveries</div><div class="j-list">' + discHtml + '</div>'
       + '<div class="j-subhead" style="margin-top:8px;">Learned Beliefs</div><div class="j-list">' + beliefsHtml + '</div>';
   }
 

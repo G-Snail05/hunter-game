@@ -2,6 +2,7 @@
 // Run: node tests/run.mjs
 
 import assert from 'node:assert/strict';
+import { registerPlannerTests } from './planner.mjs';
 import { loadTuning } from '../js/tuning.js';
 import { createRng } from '../js/rng.js';
 import {
@@ -1022,6 +1023,8 @@ test('Animals spawn in home biomes and stay mostly inside them (soft leash)', ()
   const ratio = samples ? inHome / samples : 0;
   assert.ok(ratio >= 0.65, `expected >=65% of land animal samples in home biomes, got ${(ratio * 100).toFixed(1)}%`);
 });
+
+registerPlannerTests(test, tuning);
 
 console.log(`\nResults: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

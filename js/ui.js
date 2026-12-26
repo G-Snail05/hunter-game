@@ -6,6 +6,7 @@ import { normalizeBiome } from './world.js';
 import { itemArtKey } from './render.js';
 import { WEAR_TOOLS, toolsItemArtKey, durabilityBarKey } from './tools.js';
 import { createJournal } from './journal.js';
+import { SUGGESTIONS, suggestionsLeft, plannerTier } from './planner.js';
 
 const NEED_META = [
   { key: 'hunger',  label: 'Hunger',  icon: 'icon_need_hunger',  color: '#e65a5a' },
@@ -22,7 +23,7 @@ const GENE_PRESETS = {
   hardy:    { label: 'Hardy Hunter', genes: { strength: 7, stamina: 6, intelligence: 3, speed: 4, size: 5 } }
 };
 
-export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEventChoice, onRestart, onToggleHC, onFollow }) {
+export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEventChoice, onRestart, onToggleHC, onFollow, onSuggest }) {
   let screen = 'setup';
   let setupState = {
     biome: 'meadow',
@@ -169,6 +170,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
             </div>
             <div class="needs-grid" id="needs-grid"></div>
             <div class="inv-strip" id="inv-strip"></div>
+            <div class="plan-panel" id="plan-panel"></div>
           </div>
 
           <div class="panel-col">
@@ -371,6 +373,8 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       `;
     }
 
+    renderPlanPanel(sim);
+
     // Active tab body (Log / Nudges)
     const tabBody = root.querySelector('#tab-body');
     if (tabBody && (forceTab || sim.tick % 5 === 0 || !h.alive)) {
@@ -440,6 +444,40 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
         <ul>${instincts.map(b => `<li>${escapeHtml(b.note)}</li>`).join('')}</ul>
       </details>
     `;
+  }
+
+  function renderPlanPanel(sim) {
+    const el = root.querySelector('#plan-panel');
+    if (!el) return;
+    const h = sim.human, p = h.plan;
+    const left = suggestionsLeft(sim);
+    const tier = plannerTier(h.stats.intelligence, tuning);
+    let list;
+    if (p && p.tasks.length) {
+      list = '<ul class="plan-list">' + p.tasks.map(t => {
+        const mark = t.status === 'done' ? '✓' : t.status === 'skipped' ? '–' : t.status === 'active' ? '▸' : '';
+        return '<li class="plan-' + t.status + '"><span class="plan-mark" aria-hidden="true">' + mark + '</span><span>' + escapeHtml(t.label) + '</span></li>';
+      }).join('') + '</ul>';
+    } else {
+      list = '<div class="plan-empty">' + (tier === 'low' ? 'Acting on instinct. Planning improves with intelligence.' : 'No tasks right now.') + '</div>';
+    }
+    const food = p && typeof p.foodDays === 'number' ? ' · Food ' + p.foodDays.toFixed(1) + 'd' : '';
+    const horizon = p && p.tier === 'high' ? 'Tonight & tomorrow' : 'Today';
+    const chips = Object.values(SUGGESTIONS).map(sg => {
+      const needsCamp = (sg.id === 'walls' || sg.id === 'camp') && !sim.world.camp;
+      const disabled = left <= 0 || !h.alive || needsCamp;
+      return '<button class="suggest-chip" data-suggest="' + sg.id + '"' + (disabled ? ' disabled' : '') + (needsCamp ? ' title="Needs a camp"' : '') + '>' + escapeHtml(sg.label) + '</button>';
+    }).join('');
+    const html = '<div class="plan-head"><strong>Daily plan</strong><span>' + horizon + food + '</span></div>'
+      + list
+      + '<div class="plan-head plan-suggest-head"><strong>Suggest</strong><span>' + left + ' left today</span></div>'
+      + '<div class="suggest-chips">' + chips + '</div>';
+    if (el.dataset.sig === html) return;
+    el.dataset.sig = html;
+    el.innerHTML = html;
+    el.querySelectorAll('[data-suggest]').forEach(btn => {
+      btn.addEventListener('click', () => { if (onSuggest) onSuggest(btn.dataset.suggest); });
+    });
   }
 
   function renderLogTab(el, sim) {

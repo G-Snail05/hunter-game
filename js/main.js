@@ -2,7 +2,7 @@
 
 import { loadTuning } from './tuning.js';
 import { createArtLoader } from './art.js';
-import { createSim, stepSim, applyNudge, resolveEventChoice, triggerRandomEvent } from './sim.js';
+import { createSim, stepSim, applyNudge, resolveEventChoice, triggerRandomEvent, suggestTask } from './sim.js';
 import { normalizeBiome } from './world.js';
 import { renderWorld } from './render.js';
 import { createUI } from './ui.js';
@@ -103,6 +103,11 @@ const ui = createUI(root, {
     applyNudge(sim, nudgeId);
     ui.updateGame(sim, true);
   },
+  onSuggest(id) {
+    if (!sim) return;
+    suggestTask(sim, id);
+    ui.updateGame(sim, true);
+  },
   onEventChoice(idx) {
     if (!sim) return;
     resolveEventChoice(sim, idx);
@@ -137,7 +142,7 @@ function startRun({ biome = 'meadow', climate = null, genes = {}, seed = 1000, e
   ui.setSpeedDisplay(speed);
   ui.setFollowVisible(false);
   attachCanvasPan(ui.getCanvas());
-  window.__game = { sim, art, tuning, camera, stepSim, triggerRandomEvent, applyNudge, ui };
+  window.__game = { sim, art, tuning, camera, stepSim, triggerRandomEvent, applyNudge, suggestTask, ui };
 }
 
 // URL params for quick testing / demos / screenshots (supports ?biome=... and legacy ?climate=temperate|cold)
