@@ -156,7 +156,7 @@ export function createArtLoader(basePath = './assets/pack') {
     const entry = entries.get(k) || entries.get(key) || {};
     const size = entry.native_size || [img.width || 16, img.height || 16];
     const anchor = entry.anchor || [Math.floor(size[0] / 2), size[1] - 1];
-    return { img, width: size[0], height: size[1], anchor, key: k, placeholder: Boolean(entry.placeholder) };
+    return { img, width: size[0], height: size[1], anchor, key: k, placeholder: Boolean(entry.placeholder), fps: entry.fps, frames: entry.frames, impactFrame: entry.impact_frame, releaseFrame: entry.release_frame };
   }
 
   function getAnim(animName, timeSec) {

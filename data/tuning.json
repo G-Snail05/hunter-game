@@ -99,7 +99,7 @@
       "strength": "Combat damage and carrying power",
       "stamina": "Energy reserve and slower fatigue",
       "intelligence": "Learning speed, curiosity, and slower memory decay",
-      "speed": "Movement speed, dodging, and chasing prey",
+      "speed": "Movement speed, swing speed (especially light weapons), dodging, and chasing prey",
       "size": "Max health and natural warmth retention"
     },
     "effects": {
@@ -538,7 +538,10 @@
     },
     "hammer": {
       "id": "hammer",
-      "label": "Hammer"
+      "label": "Hammer",
+      "weaponDamageBonus": 15,
+      "hitBonus": 0.15,
+      "range": 1.25
     },
     "fishing_rod": {
       "id": "fishing_rod",
@@ -574,6 +577,83 @@
     "bone_hook": {
       "id": "bone_hook",
       "label": "Bone Hook"
+    },
+    "spear_iron": {
+      "id": "spear_iron",
+      "label": "Iron Spear",
+      "weaponDamageBonus": 20,
+      "hitBonus": 0.28,
+      "range": 2,
+      "caveReady": true,
+      "stackable": false
+    },
+    "knife_iron": {
+      "id": "knife_iron",
+      "label": "Iron Knife",
+      "weaponDamageBonus": 10,
+      "hitBonus": 0.15,
+      "range": 1.2,
+      "caveReady": true,
+      "stackable": false
+    },
+    "axe_iron": {
+      "id": "axe_iron",
+      "label": "Iron Axe",
+      "weaponDamageBonus": 16,
+      "hitBonus": 0.2,
+      "range": 1.4,
+      "caveReady": true,
+      "stackable": false
+    },
+    "hammer_iron": {
+      "id": "hammer_iron",
+      "label": "Iron Hammer",
+      "weaponDamageBonus": 20,
+      "hitBonus": 0.17,
+      "range": 1.25,
+      "caveReady": true,
+      "stackable": false
+    },
+    "spear_obsidian": {
+      "id": "spear_obsidian",
+      "label": "Obsidian Spear",
+      "weaponDamageBonus": 18,
+      "hitBonus": 0.27,
+      "range": 1.9,
+      "caveReady": true,
+      "stackable": false
+    },
+    "knife_obsidian": {
+      "id": "knife_obsidian",
+      "label": "Obsidian Knife",
+      "weaponDamageBonus": 11,
+      "hitBonus": 0.16,
+      "range": 1.2,
+      "caveReady": true,
+      "stackable": false
+    },
+    "axe_obsidian": {
+      "id": "axe_obsidian",
+      "label": "Obsidian Axe",
+      "weaponDamageBonus": 14,
+      "hitBonus": 0.2,
+      "range": 1.4,
+      "caveReady": true,
+      "stackable": false
+    },
+    "hammer_obsidian": {
+      "id": "hammer_obsidian",
+      "label": "Obsidian Hammer",
+      "weaponDamageBonus": 16,
+      "hitBonus": 0.16,
+      "range": 1.25,
+      "caveReady": true,
+      "stackable": false
+    },
+    "arrow_obsidian": {
+      "id": "arrow_obsidian",
+      "label": "Obsidian Arrow",
+      "caveReady": true
     }
   },
   "recipes": {
@@ -1472,7 +1552,16 @@
       "digging_stick": 0.22,
       "fish_raw": 0.22,
       "fish_cooked": 0.2,
-      "bone_hook": 0.05
+      "bone_hook": 0.05,
+      "spear_iron": 0.4,
+      "knife_iron": 0.2,
+      "axe_iron": 0.45,
+      "hammer_iron": 0.4,
+      "spear_obsidian": 0.4,
+      "knife_obsidian": 0.2,
+      "axe_obsidian": 0.45,
+      "hammer_obsidian": 0.4,
+      "arrow_obsidian": 0.037
     },
     "dropPriority": [
       "stone",
@@ -1689,7 +1778,12 @@
     "spoilageBufferStep": 0.15,
     "coldStart": 38,
     "coldEnd": 50,
-    "predatorAggroByBiome": { "meadow": 1.39, "woodland": 1.25, "shore": 1.3, "uplands": 1.41 }
+    "predatorAggroByBiome": {
+      "meadow": 1.39,
+      "woodland": 1.25,
+      "shore": 1.3,
+      "uplands": 1.41
+    }
   },
   "ledger": {
     "enabled": true,
@@ -1902,6 +1996,354 @@
       "storage": 2,
       "walls": 3,
       "torches": 3
+    }
+  },
+  "combat": {
+    "enabled": true,
+    "decision": {
+      "contactDistance": 1.25,
+      "packRadius": 5.5,
+      "packSize": 2,
+      "engageRadius": 4.6,
+      "disengageRadius": 5.5,
+      "fightThreshold": 0.45,
+      "avoidBeliefBelow": -0.4,
+      "avoidBeliefConfidence": 0.35,
+      "minHealth": 35,
+      "baseScore": -0.05,
+      "weaponWeight": 0.32,
+      "healthWeight": 0.45,
+      "strengthWeight": 0.025,
+      "staminaWeight": 0.015,
+      "beliefWeight": 0.35,
+      "animalPenalty": {
+        "wolf": 0,
+        "boar": -0.05,
+        "bear": 0.65
+      },
+      "commitTicks": 15,
+      "fightCooldownTicks": 20,
+      "breakOffHealth": 25,
+      "packMemoryTicks": 40,
+      "speedWeight": 0.015
+    },
+    "flee": {
+      "searchRadiusTiles": 10,
+      "lookaheadTiles": 4,
+      "cacheTicks": 10,
+      "stableCacheTicks": 20,
+      "edgeMarginTiles": 4,
+      "edgePenalty": 1.4,
+      "cornerPenalty": 4,
+      "deadEndPenalty": 8,
+      "minEscapeArea": 10,
+      "campWeight": 2.2,
+      "fireWeight": 3,
+      "wallWeight": 2.5,
+      "refugeRadius": 20,
+      "travelWeight": 0.12,
+      "pathDangerWeight": 3,
+      "minSafetyGain": 0.5
+    },
+    "fire": {
+      "fireRadius": 2.4,
+      "torchRadius": 2.2,
+      "campTorchRadius": 2.2,
+      "heldTorchTicks": 600,
+      "lightFromFireRadius": 1.8,
+      "lightWhenThreatRadius": 5,
+      "deterKinds": [
+        "wolf"
+      ]
+    },
+    "wolf": {
+      "retreatHealthFraction": 0.25,
+      "retreatTicks": 300,
+      "retreatDistance": 8,
+      "retreatSpeedMult": 1.25,
+      "recoverHealthFraction": 0.55
+    },
+    "weapons": {
+      "barehanded": {
+        "type": "barehanded",
+        "damage": 0,
+        "reach": 1.15,
+        "weight": 0.3,
+        "hitBonus": 0
+      },
+      "knife": {
+        "type": "knife",
+        "damage": 6,
+        "reach": 1.2,
+        "weight": 0.7,
+        "hitBonus": 0.12
+      },
+      "spear": {
+        "type": "spear",
+        "damage": 14,
+        "reach": 1.9,
+        "weight": 2,
+        "hitBonus": 0.25,
+        "throwable": true
+      },
+      "axe": {
+        "type": "axe",
+        "damage": 11,
+        "reach": 1.4,
+        "weight": 2.8,
+        "hitBonus": 0.18
+      },
+      "hammer": {
+        "type": "hammer",
+        "damage": 15,
+        "reach": 1.25,
+        "weight": 3.5,
+        "hitBonus": 0.15
+      },
+      "spear_iron": {
+        "type": "spear",
+        "material": "iron",
+        "damage": 20,
+        "reach": 2,
+        "weight": 2.3,
+        "hitBonus": 0.28,
+        "throwable": true
+      },
+      "knife_iron": {
+        "type": "knife",
+        "material": "iron",
+        "damage": 10,
+        "reach": 1.2,
+        "weight": 0.8,
+        "hitBonus": 0.15
+      },
+      "axe_iron": {
+        "type": "axe",
+        "material": "iron",
+        "damage": 16,
+        "reach": 1.4,
+        "weight": 3,
+        "hitBonus": 0.2
+      },
+      "hammer_iron": {
+        "type": "hammer",
+        "material": "iron",
+        "damage": 20,
+        "reach": 1.25,
+        "weight": 3.8,
+        "hitBonus": 0.17
+      },
+      "spear_obsidian": {
+        "type": "spear",
+        "material": "obsidian",
+        "damage": 18,
+        "reach": 1.9,
+        "weight": 1.8,
+        "hitBonus": 0.27,
+        "throwable": true
+      },
+      "knife_obsidian": {
+        "type": "knife",
+        "material": "obsidian",
+        "damage": 11,
+        "reach": 1.2,
+        "weight": 0.6,
+        "hitBonus": 0.16
+      },
+      "axe_obsidian": {
+        "type": "axe",
+        "material": "obsidian",
+        "damage": 14,
+        "reach": 1.4,
+        "weight": 2.4,
+        "hitBonus": 0.2
+      },
+      "hammer_obsidian": {
+        "type": "hammer",
+        "material": "obsidian",
+        "damage": 16,
+        "reach": 1.25,
+        "weight": 3,
+        "hitBonus": 0.16
+      }
+    },
+    "swing": {
+      "baseIntervalTicks": 3.5,
+      "intervalPerWeight": 1.35,
+      "minIntervalTicks": 2,
+      "baseStamina": 2.5,
+      "staminaPerWeight": 1.6,
+      "heavyAboveWeight": 1.2,
+      "strengthReliefPerPoint": 0.12,
+      "reserveBase": 60,
+      "reservePerStamina": 8,
+      "reserveRecoverPerSec": 4,
+      "generalStaminaShare": 0.5,
+      "exhaustedIntervalMult": 1.6,
+      "exhaustedStaminaMult": 0.5,
+      "spearHoldTicks": 12,
+      "spearPushTiles": 0.35,
+      "meleeWear": 1,
+      "animationTicks": 6,
+      "hitFxTicks": 5,
+      "speedSwingPerPoint": 0.055,
+      "speedWeightFalloff": 0.65
+    },
+    "learning": {
+      "initialReachWeight": 0.12,
+      "learnedWeight": 1,
+      "exploreEvery": 5,
+      "hitValue": 0.55,
+      "missValue": -0.05,
+      "hurtValue": -0.12,
+      "retreatValue": 0.8
+    },
+    "throwing": {
+      "enabled": true,
+      "minRange": 2.2,
+      "maxRange": 5.5,
+      "damageMult": 0.5,
+      "durabilityLoss": 8,
+      "speedTilesPerSec": 9,
+      "hitChance": 0.72,
+      "cooldownTicks": 40,
+      "huntChance": 0.35,
+      "releaseFrame": 2,
+      "animationFps": 10,
+      "defend": true
+    },
+    "arrows": {
+      "intactChanceOnKill": 0.72,
+      "intactChanceOnHit": 0.55,
+      "intactChanceOnMiss": 0.4,
+      "brokenItem": "stick"
+    },
+    "recovery": {
+      "enabled": true,
+      "maxDistance": 16,
+      "timeoutTicks": 160,
+      "expireTicks": 4800,
+      "safeDistance": 3.5,
+      "pickupDistance": 0.9
+    },
+    "pressure": {
+      "attackByBiome": {
+        "meadow": 1.15,
+        "woodland": 1.15,
+        "shore": 1.15,
+        "uplands": 1.1
+      },
+      "bearAttackByBiome": {
+        "meadow": 1.65,
+        "woodland": 1.9,
+        "shore": 2,
+        "uplands": 1.8
+      },
+      "extraWolvesByBiome": {
+        "meadow": 0,
+        "woodland": 0,
+        "shore": 0,
+        "uplands": 0
+      },
+      "wolfHpMult": 1.25,
+      "defensiveDamageMult": 0.8,
+      "attackCooldownTicks": 14,
+      "pursuitTicks": 50,
+      "pursuitRadius": 9,
+      "aggroByBiome": {
+        "meadow": 1.1,
+        "woodland": 1.1,
+        "shore": 1.1,
+        "uplands": 1
+      },
+      "speedByBiome": {
+        "meadow": 1,
+        "woodland": 1,
+        "shore": 1,
+        "uplands": 1
+      },
+      "bearAggroByBiome": {
+        "meadow": 1.5,
+        "woodland": 1.5,
+        "shore": 1.5,
+        "uplands": 1.15
+      },
+      "bearAttackCooldownTicks": 11,
+      "bearPursuitTicks": 65,
+      "bearSpeedByBiome": {
+        "meadow": 1.18,
+        "woodland": 1.18,
+        "shore": 1.15,
+        "uplands": 1.15
+      },
+      "extraBearsByBiome": {
+        "meadow": 4,
+        "woodland": 5,
+        "shore": 5,
+        "uplands": 1
+      },
+      "extraBearsArriveDay": 1.5
+    },
+    "dodge": {
+      "enabled": true,
+      "baseChance": 0.05,
+      "perSpeedPoint": 0.03,
+      "cap": 0.4,
+      "lowStaminaBelow": 24,
+      "lowStaminaPenalty": 0.05,
+      "fxTicks": 6
+    },
+    "survival": {
+      "meadow": {
+        "hunger": 1.85,
+        "thirst": 1.75,
+        "cold": 1.6,
+        "wetness": 2,
+        "hungerDamage": 2.3,
+        "thirstDamage": 2,
+        "coldDamage": 1.6,
+        "healing": 0.7,
+        "toolWear": 2
+      },
+      "woodland": {
+        "hunger": 1.9,
+        "thirst": 2,
+        "cold": 2.2,
+        "wetness": 2,
+        "hungerDamage": 2,
+        "thirstDamage": 2,
+        "coldDamage": 2.2,
+        "healing": 0.6,
+        "toolWear": 2
+      },
+      "shore": {
+        "hunger": 2,
+        "thirst": 2.2,
+        "cold": 2.1,
+        "wetness": 2,
+        "hungerDamage": 2,
+        "thirstDamage": 2,
+        "coldDamage": 2.2,
+        "healing": 0.6,
+        "toolWear": 2
+      },
+      "uplands": {
+        "hunger": 1.5,
+        "thirst": 1.5,
+        "cold": 1.5,
+        "wetness": 1.4,
+        "hungerDamage": 1.5,
+        "thirstDamage": 1.5,
+        "coldDamage": 1.5,
+        "healing": 0.8,
+        "toolWear": 1.5
+      }
+    },
+    "survivalRamp": {
+      "startDay": 3,
+      "fullDay": 12,
+      "earlyMult": 0.55,
+      "lateMult": 1.8
     }
   }
 }

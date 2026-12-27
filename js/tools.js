@@ -86,7 +86,8 @@ export function wearTool(sim, id, amount) {
   ensureToolState(sim);
   const C = cfg(sim);
   const before = h.durability[id] ?? (C.maxDurability ?? 100);
-  const next = Math.max(0, before - (amount ?? C.wearPerUse ?? 3));
+  const wearMult = sim.tuning.combat?.enabled ? (sim.tuning.combat.survival?.[sim.spawnBiome]?.toolWear ?? 1) : 1;
+  const next = Math.max(0, before - (amount ?? C.wearPerUse ?? 3) * wearMult);
   h.durability[id] = next;
   if (next <= 0) {
     h.inventory[id] = Math.max(0, (h.inventory[id] || 0) - 1);

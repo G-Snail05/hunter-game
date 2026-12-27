@@ -32,7 +32,8 @@ export function normalizeBiome(id) {
 }
 
 export function dist(ax, ay, bx, by) {
-  return Math.hypot(ax - bx, ay - by);
+  const dx = ax - bx, dy = ay - by;
+  return Math.sqrt(dx * dx + dy * dy);
 }
 
 // Smooth deterministic 2D blob noise from seeded wave harmonics.
@@ -684,6 +685,7 @@ export function findPath(world, sx, sy, gx, gy) {
 // --- Grid A* with per-cell extra costs (animal avoidance). 4-neighbour, deterministic tie-breaking. ---
 // costAt(x, y) returns extra cost >= 0 for entering a walkable cell, or Infinity if hard-blocked.
 // Returns { path: [{x,y}...] | null, expansions }.
+let aStarScratch = null;
 export function findPathAStar(world, sx, sy, gx, gy, costAt = null, maxExpansions = 900) {
   const W = world.width, H = world.height;
   if (!isWalkable(world, sx, sy)) return { path: null, expansions: 0 };
@@ -691,9 +693,13 @@ export function findPathAStar(world, sx, sy, gx, gy, costAt = null, maxExpansion
   if (!goal) return { path: null, expansions: 0 };
   if (goal.x === sx && goal.y === sy) return { path: [], expansions: 0 };
   const N = W * H;
-  const g = new Float64Array(N).fill(Infinity);
-  const prev = new Int32Array(N).fill(-1);
-  const closed = new Uint8Array(N);
+  if (!aStarScratch || aStarScratch.g.length < N) {
+    aStarScratch = { g: new Float64Array(N), prev: new Int32Array(N), closed: new Uint8Array(N) };
+  }
+  const { g, prev, closed } = aStarScratch;
+  g.fill(Infinity, 0, N);
+  prev.fill(-1, 0, N);
+  closed.fill(0, 0, N);
   const start = sy * W + sx, end = goal.y * W + goal.x;
   g[start] = 0;
   // Binary heap of [f, tie, idx]

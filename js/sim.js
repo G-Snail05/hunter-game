@@ -1,6 +1,7 @@
 // Pure fixed-timestep simulation (10 ticks/sec) for the Hunter-Gatherer AI game.
 
 import { createRng } from './rng.js';
+import * as Combat from './combat.js';
 import { isPlacementRecipe, approachPlacement, approachTree, chopTree, updateFelledTrees, } from './placement.js';
 import {
   TILE, BIOME, normalizeBiome, biomeAt, createWorld, dist, isWalkable, isWater, findNearestWaterShore,
@@ -416,15 +417,36 @@ export function stepSim(sim) {
     }
     const prevCraft = sim.human.action;
     const craftingNow = sim.human.crafting && prevCraft && (prevCraft.type === 'craft' || prevCraft.type === 'experiment');
-    if (craftingNow && decided.type !== 'flee') {
+    const continuingCombat = Combat.combatOn(T) && prevCraft && (
+      ((prevCraft.type === 'fight' || prevCraft.type === 'flee') && (decided.type === 'fight' || decided.type === 'flee'))
+      || (prevCraft.recover && decided.type !== 'flee' && decided.type !== 'fight'
+          && sim.human.needs.thirst >= 20 && sim.human.needs.hunger >= 15 && sim.human.needs.temp >= 25)
+    );
+    if (continuingCombat) {
+      // The combat controller reassesses this action immediately below.
+      sim.human.action = prevCraft;
+    } else if (craftingNow && decided.type !== 'flee' && decided.type !== 'fight') {
       sim.human.action = prevCraft;
     } else {
       if (sim.human.crafting && decided.type === 'flee') sim.human.crafting = null;
+      if (Combat.combatOn(T) && prevCraft?.type === 'hunt' && decided.type === 'hunt' && prevCraft.targetId === decided.targetId) {
+        decided.combatWeapon = prevCraft.combatWeapon;
+        decided.throwRoll = prevCraft.throwRoll;
+      }
       sim.human.action = decided;
       sim.human.thought = plannerEnabled(T) ? planThought(sim) : decided.label;
     }
   }
 
+  if (Combat.combatOn(T)) {
+    const before = sim.human.action;
+    Combat.controlCombat(sim, combatHooks);
+    const after = sim.human.action;
+    if (after !== before && after && (after.type === 'fight' || after.type === 'flee' || after.recover)) {
+      const tr = sim.decisionTraces[sim.decisionTraces.length - 1];
+      if (tr && tr.tick === sim.tick) tr.chosen = { type: after.type, label: after.label, total: 1 };
+    }
+  }
   executeHumanAction(sim, dt);
   recordPlanWork(sim, dt);
   const plannedRoute = plannerEnabled(T) && sim.human.action && (sim.human.action.planTaskId || (sim.human.plan && sim.human.action.type !== 'flee'));
@@ -438,6 +460,7 @@ export function stepSim(sim) {
   sim.human.noRoute = null;
 }
 
+const survivalScratch = new WeakMap();
 function updateNeeds(sim, dt) {
   const T = sim.tuning;
   const h = sim.human;
@@ -458,7 +481,7 @@ function updateNeeds(sim, dt) {
   // Wetness from rain / snow (blocked by tent)
   const isPrecip = sim.weather === 'rain' || sim.weather === 'snow';
   if (isPrecip && !sheltered) {
-    h.wetness = clamp((h.wetness || 0) + (T.needs.temp.wetnessGainPerSec ?? 0.08) * dt, 0, 1);
+    h.wetness = clamp((h.wetness || 0) + (T.needs.temp.wetnessGainPerSec ?? 0.08) * dt * (Combat.combatOn(T) ? (T.combat.survival?.[sim.spawnBiome]?.wetness ?? 1) : 1), 0, 1);
   } else {
     const dryRate = nearFire ? (T.needs.temp.wetnessDryAtFirePerSec ?? 0.35) : (T.needs.temp.wetnessDryPerSec ?? 0.14);
     h.wetness = clamp((h.wetness || 0) - dryRate * dt, 0, 1);
@@ -466,10 +489,23 @@ function updateNeeds(sim, dt) {
 
   // Hunger (larger size slightly increases hunger)
   const sizeHungerMult = 1 + (s.size - 5) * T.genes.effects.hungerExtraPerSize;
-  n.hunger = clamp(n.hunger - T.needs.decayPerSec.hunger * sizeHungerMult * (isSleeping ? 0.55 : 1) * dt, 0, 100);
+  const baseSurvival = Combat.combatOn(T) ? T.combat.survival?.[sim.spawnBiome] : null;
+  let survival = baseSurvival;
+  const survivalRamp = T.combat?.survivalRamp;
+  if (baseSurvival && survivalRamp) {
+    const day = sim.tick / T.sim.dayLengthTicks;
+    const progress = clamp((day - survivalRamp.startDay) / Math.max(0.01, survivalRamp.fullDay - survivalRamp.startDay), 0, 1);
+    const mult = survivalRamp.earlyMult + (1 - survivalRamp.earlyMult) * clamp(day / Math.max(0.01, survivalRamp.startDay), 0, 1) + (survivalRamp.lateMult - 1) * progress;
+    survival = survivalScratch.get(sim);
+    if (!survival) { survival = {}; survivalScratch.set(sim, survival); }
+    for (const key in baseSurvival) {
+      survival[key] = key === 'healing' ? baseSurvival[key] : 1 + (baseSurvival[key] - 1) * mult;
+    }
+  }
+  n.hunger = clamp(n.hunger - T.needs.decayPerSec.hunger * sizeHungerMult * (isSleeping ? 0.55 : 1) * dt * (survival?.hunger ?? 1), 0, 100);
 
   // Thirst
-  n.thirst = clamp(n.thirst - T.needs.decayPerSec.thirst * (isSleeping ? 0.6 : 1) * dt, 0, 100);
+  n.thirst = clamp(n.thirst - T.needs.decayPerSec.thirst * (isSleeping ? 0.6 : 1) * dt * (survival?.thirst ?? 1), 0, 100);
 
   // Sleep energy (bed + tent + fire bonuses stack)
   const fireRestMult = nearFire ? (T.camp?.fireRestBonusMult ?? 1.15) : 1;
@@ -519,7 +555,7 @@ function updateNeeds(sim, dt) {
       : diff * T.needs.temp.ratePerDegreePerSec * 0.6;
     const target = clamp(50 + diff * 1.8, 0, 100);
     if (diff < -2) {
-      n.temp = clamp(n.temp + rate * dt, 0, 100);
+      n.temp = clamp(n.temp + rate * dt * (survival?.cold ?? 1), 0, 100);
     } else {
       n.temp = clamp(n.temp + Math.sign(target - n.temp) * Math.min(Math.abs(target - n.temp), 0.35 * dt), 0, 100);
     }
@@ -531,15 +567,15 @@ function updateNeeds(sim, dt) {
   // Health damage / recovery
   let killer = null;
   if (n.hunger <= 0) {
-    n.health -= T.needs.damagePerSec.starving * dt;
+    n.health -= T.needs.damagePerSec.starving * dt * (survival?.hungerDamage ?? 1);
     killer = 'Starvation';
   }
   if (n.thirst <= 0) {
-    n.health -= T.needs.damagePerSec.dehydrated * dt;
+    n.health -= T.needs.damagePerSec.dehydrated * dt * (survival?.thirstDamage ?? 1);
     killer = 'Dehydration';
   }
   if (n.temp <= T.needs.temp.freezeThreshold) {
-    n.health -= T.needs.damagePerSec.freezing * dt;
+    n.health -= T.needs.damagePerSec.freezing * dt * (survival?.coldDamage ?? 1);
     killer = 'Hypothermia';
   } else if (n.temp >= T.needs.temp.hotThreshold) {
     n.health -= T.needs.damagePerSec.overheated * dt;
@@ -547,7 +583,7 @@ function updateNeeds(sim, dt) {
   }
 
   if (!killer && n.hunger >= T.needs.naturalHealMinNeed && n.thirst >= T.needs.naturalHealMinNeed && n.temp > T.needs.temp.coldThreshold) {
-    n.health = Math.min(s.maxHealth, n.health + T.needs.damagePerSec.naturalHealWhenFed * dt);
+    n.health = Math.min(s.maxHealth, n.health + T.needs.damagePerSec.naturalHealWhenFed * dt * (survival?.healing ?? 1));
   }
 
   n.health = clamp(n.health, 0, s.maxHealth);
@@ -743,7 +779,7 @@ function makeAnimalCost(sim, act, gx, gy, softenHard = false) {
   const P = sim.tuning.ai.path;
   const weapon = bestHeldWeapon(sim.human.inventory);
   if (act && act.type === 'flee') return null; // fleeing is about getting away; handled by chooseFleeSpot
-  const huntId = act && act.type === 'hunt' ? act.targetId : undefined;
+  const huntId = act && (act.type === 'hunt' || act.type === 'fight') ? act.targetId : undefined;
   const h = sim.human;
   const list = [];
   for (const a of sim.world.animals) {
@@ -757,15 +793,50 @@ function makeAnimalCost(sim, act, gx, gy, softenHard = false) {
   if (!list.length) return null;
   const startClear = P.startClearRadiusTiles ?? 1.0;
   const goalClear = P.goalClearRadiusTiles ?? 1.0;
+  // Index dangerous animals into coarse buckets, preserving their original order.
+  // Rebuild if a retained path checks this cost on a later tick.
+  const W = sim.world.width, H = sim.world.height;
+  const radius = Math.max(P.avoidRadiusTiles, P.hardBlockRadiusTiles);
+  const B = 4;
+  const BW = Math.ceil(W / B), BH = Math.ceil(H / B);
+  let buckets = null, builtTick = -1;
+  const build = () => {
+    buckets = new Array(BW * BH);
+    for (const entry of list) {
+      const a = entry.a;
+      const x0 = Math.max(0, Math.floor((a.x - radius) / B)), x1 = Math.min(BW - 1, Math.floor((a.x + radius) / B));
+      const y0 = Math.max(0, Math.floor((a.y - radius) / B)), y1 = Math.min(BH - 1, Math.floor((a.y + radius) / B));
+      for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) {
+        const i = by * BW + bx;
+        if (buckets[i]) buckets[i].push(entry); else buckets[i] = [entry];
+      }
+    }
+    builtTick = sim.tick;
+  };
   return (x, y) => {
     const cx = x + 0.5, cy = y + 0.5;
+    let candidates = list;
+    if (x >= 0 && y >= 0 && x < W && y < H) {
+      if (!buckets) build();
+      // A retained path checks only one waypoint on later ticks; scan live positions then.
+      if (builtTick === sim.tick) {
+        candidates = buckets[Math.floor(y / B) * BW + Math.floor(x / B)];
+        if (!candidates) return 0;
+      }
+    }
     let cost = 0;
-    const nearEnds = dist(cx, cy, h.x, h.y) <= startClear || (gx !== undefined && dist(cx, cy, gx + 0.5, gy + 0.5) <= goalClear);
-    for (const { a, danger } of list) {
+    let nearEnds = -1;
+    for (let i = 0; i < candidates.length; i++) {
+      const a = candidates[i].a, danger = candidates[i].danger;
+      const dx = cx - a.x, dy = cy - a.y;
+      if (dx >= radius || dx <= -radius || dy >= radius || dy <= -radius) continue;
       const d = dist(cx, cy, a.x, a.y);
-      if (!nearEnds && danger >= P.hardBlockDanger && d < P.hardBlockRadiusTiles) {
-        if (softenHard) { cost += P.campSoftRouteCost ?? 18; continue; }
-        return Infinity;
+      if (danger >= P.hardBlockDanger && d < P.hardBlockRadiusTiles) {
+        if (nearEnds < 0) nearEnds = (dist(cx, cy, h.x, h.y) <= startClear || (gx !== undefined && dist(cx, cy, gx + 0.5, gy + 0.5) <= goalClear)) ? 1 : 0;
+        if (!nearEnds) {
+          if (softenHard) { cost += P.campSoftRouteCost ?? 18; continue; }
+          return Infinity;
+        }
       }
       if (d < P.avoidRadiusTiles) cost += P.avoidCostScale * danger * (1 - d / P.avoidRadiusTiles);
     }
@@ -829,7 +900,10 @@ function moveToward(sim, tx, ty, dt, speedMult = 1) {
     if (!replan && p.animals) {
       for (const a of sim.world.animals) {
         const was = p.animals[a.id];
-        if (was && Math.hypot(a.x - was[0], a.y - was[1]) >= P.animalMoveReplanDist) { replan = true; break; }
+        if (was) {
+          const mx = a.x - was[0], my = a.y - was[1];
+          if (mx * mx + my * my >= P.animalMoveReplanDist * P.animalMoveReplanDist) { replan = true; break; }
+        }
       }
     }
     // Replan if the next waypoint is no longer walkable or is hard-blocked.
@@ -886,8 +960,8 @@ function moveToward(sim, tx, ty, dt, speedMult = 1) {
     const last = p.i === p.nodes.length - 1 && Math.floor(tx) === n.x && Math.floor(ty) === n.y;
     const wx = last ? tx : n.x + 0.5, wy = last ? ty : n.y + 0.5;
     if (Math.hypot(wx - h.x, wy - h.y) < 0.18) { p.i++; continue; }
-    if (Math.abs(wx - h.x) >= Math.abs(wy - h.y)) h.facing = wx < h.x ? 'left' : 'right';
-    else h.facing = wy < h.y ? 'up' : 'down';
+    if (Math.abs(wx - h.x) >= Math.abs(wy - h.y)) Combat.setHumanFacing(h, wx < h.x ? 'left' : 'right');
+    else Combat.setHumanFacing(h, wy < h.y ? 'up' : 'down');
     stepDirect(sim, wx, wy, step);
     break;
   }
@@ -911,6 +985,7 @@ function applyCommitment(sim, chosen, trace, inputs, candidates = []) {
 
   const threats = inputs.nearbyAnimals.filter(a => {
     const def = T.animals[a.kind];
+    if (Combat.combatOn(T) && a.retreatingUntil > sim.tick) return false;
     return a.alive && def.attack > 0 && def.behavior !== 'prey';
   });
   const nearestThreat = threats.reduce((m, a) => Math.min(m, a.dist), Infinity);
@@ -1052,23 +1127,44 @@ function executeHumanAction(sim, dt) {
     return;
   }
 
+  if (act.type === 'fight') {
+    Combat.executeFight(sim, dt, combatHooks);
+    return;
+  }
+
   if (act.type === 'flee') {
     // React to whichever dangerous animal is closest, not only the one that triggered the flee.
-    let threat = sim.world.animals.find(a => a.id === act.targetId && a.alive);
+    let threat = sim.world.animals.find(a => a.id === act.targetId && a.alive && (!Combat.combatOn(T) || Combat.isThreat(sim, a)));
     let threatD = threat ? dist(h.x, h.y, threat.x, threat.y) : Infinity;
     for (const a of sim.world.animals) {
       if (!a.alive || T.animals[a.kind].attack <= 0 || T.animals[a.kind].behavior === 'prey') continue;
+      if (Combat.combatOn(T) && !Combat.isThreat(sim, a)) continue;
       const dd = dist(h.x, h.y, a.x, a.y);
       if (dd < threatD && dd < T.ai.dangerFleeRadius + 1) { threat = a; threatD = dd; }
     }
     const fleeAct = threat ? { ...act, targetId: threat.id, targetPos: { x: threat.x, y: threat.y } } : act;
     const spot = chooseFleeSpot(sim, fleeAct);
     if (!spot || dist(h.x, h.y, spot.x, spot.y) < 0.4) {
+      if (Combat.combatOn(T) && threat && threatD <= T.combat.decision.disengageRadius) {
+        Combat.startFight(sim, threat, 'cornered');
+        Combat.executeFight(sim, dt, combatHooks);
+        return;
+      }
       h.pose = 'idle';
       h.fleeStuck = true; // nowhere safer to go; hysteresis may release the flee if the threat is outside the trigger
     } else {
       h.fleeStuck = false;
+      const ox = h.x, oy = h.y;
       moveToward(sim, spot.x, spot.y, dt, 1.25);
+      if (Combat.combatOn(T) && threat && threatD <= T.combat.decision.engageRadius && h.x === ox && h.y === oy) {
+        h.fleeBlockedTicks = (h.fleeBlockedTicks || 0) + 1;
+        if (h.fleeBlockedTicks >= 3) {
+          h.fleeBlockedTicks = 0;
+          h.fleeCache = null;
+          Combat.startFight(sim, threat, 'cornered');
+          Combat.executeFight(sim, dt, combatHooks);
+        }
+      } else h.fleeBlockedTicks = 0;
     }
     return;
   }
@@ -1167,6 +1263,11 @@ function executeHumanAction(sim, dt) {
     const idx = sim.world.items.findIndex(i => i.id === act.targetId);
     if (idx < 0) { h.action = null; return; }
     const it = sim.world.items[idx];
+    if (Combat.duplicateTool(sim, it)) {
+      h.action = null;
+      h.path = null;
+      return;
+    }
     if (dist(h.x, h.y, it.x, it.y) > 0.9) {
       moveToward(sim, it.x, it.y, dt, 1.0);
     } else {
@@ -1176,7 +1277,12 @@ function executeHumanAction(sim, dt) {
         return;
       }
       sim.world.items.splice(idx, 1);
-      h.inventory[it.kind] = (h.inventory[it.kind] || 0) + 1;
+      const hadItem = h.inventory[it.kind] || 0;
+      h.inventory[it.kind] = hadItem + 1;
+      if (Combat.combatOn(T)) {
+        Combat.restoreDurability(sim, it, hadItem);
+        if (h.recoverables) h.recoverables = h.recoverables.filter(id => id !== it.id);
+      }
       markSeen(sim.memory, 'items', it.kind, sim.tick);
       pushPopup(sim, `+${T.items[it.kind].label}`, '#f4d35e');
       h.action = null;
@@ -1192,7 +1298,7 @@ function executeHumanAction(sim, dt) {
     h.actionCooldown = wc.chopCooldownTicks;
     h.pose = 'chop';
     h.poseTimer = 8;
-    h.facing = act.targetPos.x < h.x ? 'left' : 'right';
+    Combat.faceToward(h, act.targetPos);
     h.needs.stamina = clamp(h.needs.stamina - wc.staminaCost, 0, 100);
     addSkillUse(sim, 'woodcutting');
     wearTool(sim, 'axe', T.tools?.wearChop ?? 3);
@@ -1230,10 +1336,33 @@ function executeHumanAction(sim, dt) {
     }
     h.huntAttemptMemo[animal.id] = sim.tick;
     const def = T.animals[animal.kind];
-    const weapon = (def.requiresSpear && (h.inventory.spear || 0) > 0) ? 'spear' : bestHeldWeapon(h.inventory);
+    let weapon = (def.requiresSpear && (h.inventory.spear || 0) > 0) ? 'spear' : bestHeldWeapon(h.inventory);
+    if (Combat.combatOn(T)) {
+      if (def.requiresSpear) {
+        weapon = Object.keys(T.combat.weapons).find(id => T.combat.weapons[id].type === 'spear' && (h.inventory[id] || 0) > 0) || Combat.chooseWeapon(h, sim.memory, T);
+      } else {
+        // Choose once per hunt so the weapon stays consistent while approaching.
+        if (!act.combatWeapon || (act.combatWeapon !== 'barehanded' && !((h.inventory[act.combatWeapon] || 0) > 0))
+            || (act.combatWeapon === 'bow' && !((h.inventory.arrow || 0) > 0 || (h.inventory.arrow_obsidian || 0) > 0))) {
+          h.weaponTrials = (h.weaponTrials || 0) + 1;
+          act.combatWeapon = Combat.chooseWeapon(h, sim.memory, T, { explore: def.behavior === 'prey' });
+        }
+        weapon = act.combatWeapon;
+      }
+      if (!def.inWater && Combat.canThrow(sim, animal, weapon)) {
+        if (act.throwRoll === undefined) act.throwRoll = sim.rng.chance(T.combat.throwing.huntChance);
+        if (act.throwRoll) {
+          act.throwRoll = false;
+          Combat.throwSpear(sim, animal, weapon);
+          act.combatWeapon = null;
+          return;
+        }
+      }
+      if (sim.world.projectiles.some(p => p.kind === 'spear' && p.targetId === animal.id)) return;
+    }
 
     // Ranged bow hunt
-    if (weapon === 'bow' && (h.inventory.arrow || 0) > 0 && !def.inWater) {
+    if (weapon === 'bow' && ((h.inventory.arrow || 0) > 0 || (Combat.combatOn(T) && (h.inventory.arrow_obsidian || 0) > 0)) && !def.inWater) {
       const bowDef = T.items.bow;
       const dTo = dist(h.x, h.y, animal.x, animal.y);
       if (dTo > bowDef.range) {
@@ -1247,9 +1376,10 @@ function executeHumanAction(sim, dt) {
       h.pose = 'shoot';
       h.poseTimer = 8;
       h.shotObsidian = (h.inventory.arrow_obsidian || 0) > 0 || (h.inventory.arrows_obsidian || 0) > 0 || h.toolMaterials?.arrow === 'obsidian';
-      h.facing = animal.x < h.x ? 'left' : 'right';
+      Combat.faceToward(h, animal);
       h.needs.stamina = clamp(h.needs.stamina - 5, 0, 100);
-      h.inventory.arrow -= 1;
+      const ammo = Combat.combatOn(T) && (h.inventory.arrow_obsidian || 0) > 0 ? 'arrow_obsidian' : 'arrow';
+      h.inventory[ammo] -= 1;
 
       const hitChance = clamp(0.46 + bowDef.hitBonus + level * arch.hitBonusPerLevel, 0.25, 0.95);
       const hit = sim.rng.chance(hitChance);
@@ -1270,12 +1400,14 @@ function executeHumanAction(sim, dt) {
         targetY: animal.y,
         hit,
         dmg,
-        ttl: 30
+        ttl: 30,
+        ammo,
+        obsidian: h.shotObsidian
       });
       return;
     }
 
-    const range = weapon === 'spear'
+    const range = Combat.combatOn(T) ? Combat.weaponDef(T, weapon).reach : weapon === 'spear'
       ? T.items.spear.range
       : (weapon === 'axe' ? T.items.axe.range : (weapon === 'knife' ? T.items.knife.range : 1.15));
     const reach = def.inWater ? range + 0.9 : range;
@@ -1294,15 +1426,21 @@ function executeHumanAction(sim, dt) {
     }
 
     if (h.actionCooldown > 0) return;
-    h.actionCooldown = 6;
-    h.pose = 'hunt';
-    h.poseTimer = 6;
-    h.huntWeapon = weapon;
-    h.facing = animal.x < h.x ? 'left' : 'right';
-    h.needs.stamina = clamp(h.needs.stamina - 6, 0, 100);
+    let exhaustedSwing = false;
+    if (Combat.combatOn(T)) {
+      exhaustedSwing = Combat.beginSwing(sim, weapon, animal).exhausted;
+    } else {
+      h.actionCooldown = 6;
+      h.pose = 'hunt';
+      h.poseTimer = 6;
+      h.huntWeapon = weapon;
+      h.facing = animal.x < h.x ? 'left' : 'right';
+      h.needs.stamina = clamp(h.needs.stamina - 6, 0, 100);
+    }
 
     // Fish requires a spear
-    if (def.requiresSpear && weapon !== 'spear') {
+    const wType = Combat.combatOn(T) ? Combat.weaponType(T, weapon) : weapon;
+    if (def.requiresSpear && wType !== 'spear') {
       const res = recordObservation(sim.memory, {
         subject: weapon, relation: 'vs', object: animal.kind,
         success: false, value: -0.65,
@@ -1315,10 +1453,12 @@ function executeHumanAction(sim, dt) {
     }
 
     // Combat roll
-    const weaponDmg = weapon === 'spear'
+    const weaponDmg = Combat.combatOn(T) ? Combat.weaponDef(T, weapon).damage : weapon === 'spear'
       ? T.items.spear.weaponDamageBonus
       : (weapon === 'axe' ? T.items.axe.weaponDamageBonus : (weapon === 'knife' ? T.items.knife.weaponDamageBonus : 0));
-    const hitBonus = weapon === 'spear'
+    const hitBonus = Combat.combatOn(T)
+      ? (Combat.weaponDef(T, weapon).hitBonus || 0) + (wType === 'spear' ? (h.skills?.spear_hunting?.level || 0) * 0.04 : 0)
+      : weapon === 'spear'
       ? T.items.spear.hitBonus + (h.skills?.spear_hunting?.level || 0) * 0.04
       : (weapon === 'axe' ? T.items.axe.hitBonus : (weapon === 'knife' ? T.items.knife.hitBonus : 0));
     const speedRatio = h.stats.moveSpeed / (def.speed + 0.5);
@@ -1326,10 +1466,17 @@ function executeHumanAction(sim, dt) {
 
     let damageTaken = 0;
     if (sim.rng.chance(hitChance)) {
-      const dmg = Math.round((h.stats.baseAttack + weaponDmg) * sim.rng.range(0.85, 1.2));
+      let dmg = Math.round((h.stats.baseAttack + weaponDmg) * sim.rng.range(0.85, 1.2));
+      if (exhaustedSwing) dmg = Math.max(1, Math.round(dmg * 0.7));
       animal.hp -= dmg;
-      if (weapon === 'spear') addSkillUse(sim, 'spear_hunting');
+      if (wType === 'spear') addSkillUse(sim, 'spear_hunting');
+      if (Combat.combatOn(T)) {
+        Combat.addHitFx(sim, animal, weapon, dmg);
+        Combat.learnWeaponFit(sim, weapon, animal, true, dmg);
+        Combat.holdAtBay(sim, animal, weapon);
+      }
     } else {
+      if (Combat.combatOn(T)) Combat.learnWeaponFit(sim, weapon, animal, false, 0);
       // Missed strike: remember the failed attempt so the journal can fill speed/catch.
       recordObservation(sim.memory, {
         subject: weapon, relation: 'vs', object: animal.kind,
@@ -1338,12 +1485,15 @@ function executeHumanAction(sim, dt) {
       });
     }
 
+    const retreated = Combat.combatOn(T) && Combat.checkWolfRetreat(sim, animal, weapon);
     // Animal retaliates if still alive and has attack
-    if (animal.hp > 0 && def.attack > 0) {
-      const retaliationChance = weapon === 'spear' ? 0.42 : (weapon === 'axe' ? 0.58 : 0.78);
+    if (animal.hp > 0 && def.attack > 0 && !retreated && !(Combat.combatOn(T) && animal.heldUntil > sim.tick)) {
+      const retaliationChance = wType === 'spear' ? 0.42 : (wType === 'axe' ? 0.58 : 0.78);
       if (sim.rng.chance(retaliationChance)) {
-        damageTaken = Math.round(def.attack * sim.rng.range(0.75, 1.15));
-        h.needs.health = clamp(h.needs.health - damageTaken, 0, h.stats.maxHealth);
+        if (!(Combat.combatOn(T) && Combat.tryDodge(sim, animal))) {
+          damageTaken = Math.round(def.attack * sim.rng.range(0.75, 1.15));
+          h.needs.health = clamp(h.needs.health - damageTaken, 0, h.stats.maxHealth);
+        }
       }
       animal.state = 'attack';
     }
@@ -1353,6 +1503,8 @@ function executeHumanAction(sim, dt) {
       h.action = null;
     } else if (h.needs.health <= 0) {
       killHuman(sim, `Killed by ${def.label}`);
+    } else if (retreated) {
+      h.action = null;
     } else if (damageTaken > 0) {
       const res = recordObservation(sim.memory, {
         subject: weapon, relation: 'vs', object: animal.kind,
@@ -1578,6 +1730,8 @@ function executeHumanAction(sim, dt) {
     h.craftProgress = null;
     h.buildPlan = null;
     h.action = null;
+    // A completed craft must not be resumed after a later fight or flight.
+    if (Combat.combatOn(T) && h.committed && ['craft', 'experiment'].includes(h.committed.act?.type)) h.committed = null;
     return;
   }
 
@@ -1589,7 +1743,7 @@ function executeHumanAction(sim, dt) {
 }
 
 
-function grantAnimalKill(sim, animal, weapon, damageTaken = 0) {
+function grantAnimalKill(sim, animal, weapon, damageTaken = 0, skipWear = false) {
   const T = sim.tuning;
   const h = sim.human;
   const def = T.animals[animal.kind];
@@ -1610,7 +1764,7 @@ function grantAnimalKill(sim, animal, weapon, damageTaken = 0) {
     h.action = { type: 'skin', targetId: animal.id, targetPos: { x: animal.x, y: animal.y }, label: 'Skin carcass' };
     h.decisionTimer = 0;
   }
-  if (weapon === 'spear' || weapon === 'bow' || weapon === 'knife') wearTool(sim, weapon, T.tools?.wearHunt ?? 3);
+  if (!skipWear && (weapon === 'spear' || weapon === 'bow' || weapon === 'knife' || (Combat.combatOn(T) && T.combat.weapons[weapon] && weapon !== 'barehanded'))) wearTool(sim, weapon, T.tools?.wearHunt ?? 3);
   if (def.featherMin > 0) {
     const feathers = sim.rng.int(def.featherMin, def.featherMax || def.featherMin);
     h.inventory.feather = (h.inventory.feather || 0) + feathers;
@@ -1635,6 +1789,7 @@ function updateProjectiles(sim, dt) {
   if (!list || !list.length) return;
   for (let i = list.length - 1; i >= 0; i--) {
     const p = list[i];
+    if (p.pending && Combat.releasePendingSpear(sim, p)) continue;
     p.ttl -= 1;
     const target = sim.world.animals.find(a => a.id === p.targetId && a.alive);
     if (p.hit && target) {
@@ -1655,13 +1810,23 @@ function updateProjectiles(sim, dt) {
     }
     p.x = p.targetX;
     p.y = p.targetY;
+    if (p.kind === 'spear') {
+      Combat.landSpear(sim, p, combatHooks);
+      list.splice(i, 1);
+      continue;
+    }
     if (p.hit && target && target.alive) {
       target.hp -= p.dmg;
       addSkillUse(sim, 'archery');
+      if (Combat.combatOn(T)) {
+        Combat.addHitFx(sim, target, 'bow', p.dmg);
+        Combat.learnWeaponFit(sim, 'bow', target, true, p.dmg);
+      }
       if (target.hp <= 0) {
         grantAnimalKill(sim, target, 'bow', 0);
         if (sim.human.action && sim.human.action.targetId === target.id) sim.human.action = null;
-        if (sim.rng.chance(arch.recoverChanceOnKill)) {
+        if (Combat.combatOn(T)) Combat.dropArrow(sim, p, 'kill');
+        else if (sim.rng.chance(arch.recoverChanceOnKill)) {
           spawnGroundItem(sim.world, 'arrow', sim.rng, { x: target.x, y: target.y });
         }
       } else {
@@ -1673,7 +1838,10 @@ function updateProjectiles(sim, dt) {
           success: true, value: 0.45,
           tick: sim.tick, intelligence: sim.human.stats.intelligence, tuning: T
         });
-        if (sim.rng.chance(arch.recoverChanceOnMiss)) {
+        if (Combat.combatOn(T)) {
+          Combat.checkWolfRetreat(sim, target, 'bow');
+          Combat.dropArrow(sim, p, 'hit');
+        } else if (sim.rng.chance(arch.recoverChanceOnMiss)) {
           spawnGroundItem(sim.world, 'arrow', sim.rng, { x: p.x, y: p.y });
         }
       }
@@ -1685,7 +1853,8 @@ function updateProjectiles(sim, dt) {
           tick: sim.tick, intelligence: sim.human.stats.intelligence, tuning: T
         });
       }
-      if (sim.rng.chance(arch.recoverChanceOnMiss)) {
+      if (Combat.combatOn(T)) Combat.dropArrow(sim, p, 'miss');
+      else if (sim.rng.chance(arch.recoverChanceOnMiss)) {
         spawnGroundItem(sim.world, 'arrow', sim.rng, { x: p.x, y: p.y });
       }
     }
@@ -1693,9 +1862,16 @@ function updateProjectiles(sim, dt) {
   }
 }
 
+const combatHooks = {
+  chooseFleeSpot: (sim, act) => chooseFleeSpot(sim, act),
+  moveToward: (...args) => moveToward(...args),
+  grantAnimalKill: (...args) => grantAnimalKill(...args)
+};
+
 // Pick a reachable tile that gets away from the threat without being pinned in a corner or on the map edge.
-function chooseFleeSpot(sim, act) {
+export function chooseFleeSpot(sim, act) {
   const T = sim.tuning;
+  if (Combat.combatOn(T)) return Combat.smartFleeSpot(sim, act);
   const h = sim.human;
   const threat = sim.world.animals.find(a => a.id === act.targetId && a.alive);
   const tx = threat ? threat.x : act.targetPos.x;
@@ -1758,7 +1934,7 @@ function updatePredatorArrivals(sim) {
     if (def.arriveDay === undefined && def.lateExtraCount === undefined) continue;
     const day = sim.tick / T.sim.dayLengthTicks;
     if (day < (def.arriveDay || 0)) continue;
-    let want = def.spawnCount;
+    let want = def.spawnCount + (Combat.combatOn(T) && kind === 'wolf' ? (T.combat.pressure?.extraWolvesByBiome?.[sim.spawnBiome] ?? 0) : 0);
     if (def.lateExtraCount && day >= (def.lateExtraDay ?? def.fullStrengthDay ?? 0)) want += def.lateExtraCount;
     if (predatorCount(sim, kind) < want) {
       spawnAnimal(sim.world, kind, def, sim.rng);
@@ -1767,16 +1943,33 @@ function updatePredatorArrivals(sim) {
   }
 }
 
+function updateExtraBears(sim) {
+  const T = sim.tuning, P = T.combat?.pressure;
+  if (!Combat.combatOn(T) || !P?.extraBearsByBiome) return;
+  const extra = P.extraBearsByBiome[sim.spawnBiome] ?? 0;
+  if (extra <= 0 || sim.tick % 100 !== 0) return;
+  if (sim.tick / T.sim.dayLengthTicks < (P.extraBearsArriveDay ?? 1.5)) return;
+  const want = T.animals.bear.spawnCount + extra;
+  if (predatorCount(sim, 'bear') < want) spawnAnimal(sim.world, 'bear', T.animals.bear, sim.rng);
+}
+
 function updateAnimals(sim, dt) {
   const T = sim.tuning;
   const h = sim.human;
+  const combat = Combat.combatOn(T);
+  const sources = combat ? Combat.deterrentSources(sim) : [];
+  if (combat) updateExtraBears(sim);
   for (const a of sim.world.animals) {
     if (!a.alive) continue;
     const def = T.animals[a.kind];
     if (a.attackCooldown > 0) a.attackCooldown -= 1;
     const dToHuman = dist(a.x, a.y, h.x, h.y);
+    const deterredWolf = combat && T.combat.fire.deterKinds.includes(a.kind) && sources.length > 0
+      && Boolean(Combat.deterrentAt(sim, h.x, h.y, sources));
 
-    if (predatorLightResponse(sim, a)) {
+    if (combat && (a.kind === 'wolf' || a.retreatingUntil || a.heldUntil > sim.tick || (sources.length && T.combat.fire.deterKinds.includes(a.kind))) && Combat.wolfSpecialResponse(sim, a, sources)) {
+      // wounded wolves retreat; fire and torches keep wolves back; spears hold them at bay
+    } else if (predatorLightResponse(sim, a)) {
       // lit torches drive predators off; movement below carries them away
     } else if (def.behavior === 'prey' && dToHuman < def.fleeDist) {
       a.state = 'flee';
@@ -1786,37 +1979,43 @@ function updateAnimals(sim, dt) {
       const fleeStep = def.fleeStepDist || 4;
       a.targetX = clamp(a.x + (dx / len) * fleeStep, 1.5, sim.world.width - 1.5);
       a.targetY = clamp(a.y + (dy / len) * fleeStep, 1.5, sim.world.height - 1.5);
-    } else if ((def.behavior === 'predator' || def.behavior === 'territorial') && dToHuman < def.aggroDist * rampMult(sim, def, 'aggro') * (plannerEnabled(T) ? (T.planner.predatorAggroByBiome?.[sim.spawnBiome] ?? 1) : 1)) {
+    } else if (!deterredWolf && (def.behavior === 'predator' || def.behavior === 'territorial') && (dToHuman < def.aggroDist * rampMult(sim, def, 'aggro') * (plannerEnabled(T) ? (T.planner.predatorAggroByBiome?.[sim.spawnBiome] ?? 1) : 1) * (combat ? ((a.kind === 'bear' ? T.combat.pressure?.bearAggroByBiome : T.combat.pressure?.aggroByBiome)?.[sim.spawnBiome] ?? 1) : 1)
+      || (combat && a.pursueUntil > sim.tick && dToHuman < (T.combat.pressure?.pursuitRadius ?? 0)))) {
       a.state = 'hunt';
+      if (combat && dToHuman < def.aggroDist * rampMult(sim, def, 'aggro') * (((a.kind === 'bear' ? T.combat.pressure?.bearAggroByBiome : T.combat.pressure?.aggroByBiome)?.[sim.spawnBiome]) ?? 1)) a.pursueUntil = sim.tick + (a.kind === 'bear' ? (T.combat.pressure?.bearPursuitTicks ?? T.combat.pressure?.pursuitTicks ?? 0) : (T.combat.pressure?.pursuitTicks ?? 0));
       a.targetX = h.x;
       a.targetY = h.y;
       if (dToHuman < 1.05 && a.attackCooldown <= 0) {
-        a.attackCooldown = 14;
-        const dmg = Math.round(def.attack * rampMult(sim, def, 'attack') * sim.rng.range(0.75, 1.1));
-        h.needs.health = clamp(h.needs.health - dmg, 0, h.stats.maxHealth);
-        bumpAnimal(h.animalHarm, a.kind);
-        markSeen(sim.memory, 'animals', a.kind, sim.tick);
-        pushPopup(sim, `${def.label} -${dmg} HP`, '#ff6b6b');
-        const weapon = bestHeldWeapon(h.inventory);
-        recordObservation(sim.memory, {
-          subject: weapon, relation: 'vs', object: a.kind,
-          success: false, value: -0.7,
-          tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
-        });
-        if (sim.world.camp && dist(h.x, h.y, sim.world.camp.x, sim.world.camp.y) <= (T.camp?.radius ?? 3.4) + 1) {
-          const cb = recordObservation(sim.memory, {
-            subject: 'camp', relation: 'is', object: 'safe',
-            success: false, value: T.camp?.campAttackOutcome ?? -0.65,
+        a.attackCooldown = combat && a.kind === 'bear' ? (T.combat.pressure?.bearAttackCooldownTicks ?? T.combat.pressure?.attackCooldownTicks ?? 14) : combat && a.kind === 'wolf' ? (T.combat.pressure?.attackCooldownTicks ?? 14) : 14;
+        const pressure = !combat ? 1 : a.kind === 'wolf' ? (T.combat.pressure?.attackByBiome?.[sim.spawnBiome] ?? 1) : a.kind === 'bear' ? (T.combat.pressure?.bearAttackByBiome?.[sim.spawnBiome] ?? 1) : 1;
+        if (!(combat && Combat.tryDodge(sim, a))) {
+          const dmg = Math.round(def.attack * rampMult(sim, def, 'attack') * pressure * sim.rng.range(0.75, 1.1));
+          h.needs.health = clamp(h.needs.health - dmg, 0, h.stats.maxHealth);
+          bumpAnimal(h.animalHarm, a.kind);
+          markSeen(sim.memory, 'animals', a.kind, sim.tick);
+          pushPopup(sim, `${def.label} -${dmg} HP`, '#ff6b6b');
+          const weapon = combat ? Combat.chooseWeapon(h, sim.memory, T, { melee: true }) : bestHeldWeapon(h.inventory);
+          const fightingBack = combat && (h.action?.type === 'fight' || h.packStrikeTick === sim.tick || (h.combatAnim && sim.tick - h.combatAnim.tick <= 20));
+          recordObservation(sim.memory, {
+            subject: weapon, relation: 'vs', object: a.kind,
+            success: false, value: fightingBack ? T.combat.learning.hurtValue : -0.7,
             tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
-          }).belief;
-          if (cb.avgOutcome < (T.camp?.abandonOutcomeThreshold ?? -0.15) && cb.confidence >= (T.camp?.abandonMinConfidence ?? 0.35)) {
-            pushLog(sim, 'The old camp proved too dangerous — abandoning it.', 'camp');
-            sim.world.camp = null;
+          });
+          if (sim.world.camp && dist(h.x, h.y, sim.world.camp.x, sim.world.camp.y) <= (T.camp?.radius ?? 3.4) + 1) {
+            const cb = recordObservation(sim.memory, {
+              subject: 'camp', relation: 'is', object: 'safe',
+              success: false, value: T.camp?.campAttackOutcome ?? -0.65,
+              tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
+            }).belief;
+            if (cb.avgOutcome < (T.camp?.abandonOutcomeThreshold ?? -0.15) && cb.confidence >= (T.camp?.abandonMinConfidence ?? 0.35)) {
+              pushLog(sim, 'The old camp proved too dangerous — abandoning it.', 'camp');
+              sim.world.camp = null;
+            }
           }
-        }
-        if (h.needs.health <= 0) {
-          killHuman(sim, `Killed by ${def.label}`);
-          return;
+          if (h.needs.health <= 0) {
+            killHuman(sim, `Killed by ${def.label}`);
+            return;
+          }
         }
       }
     } else {
@@ -1857,22 +2056,24 @@ function updateAnimals(sim, dt) {
       const dy = a.targetY - a.y;
       const d = Math.hypot(dx, dy);
       if (d > 0.1) {
-        const mult = a.state === 'flee' ? 1.15 : (a.state === 'hunt' ? 1.05 : 0.6);
-        const step = def.speed * (a.state === 'hunt' ? rampMult(sim, def, 'speed') : 1) * mult * dt;
+        const mult = a.state === 'retreat' ? (T.combat?.wolf.retreatSpeedMult ?? 1.25) : a.state === 'flee' ? 1.15 : (a.state === 'hunt' ? 1.05 : 0.6);
+        const step = def.speed * (a.state === 'hunt' ? rampMult(sim, def, 'speed') * (combat && (a.kind === 'wolf' || a.kind === 'bear') ? ((a.kind === 'bear' ? T.combat.pressure?.bearSpeedByBiome?.[sim.spawnBiome] : undefined) ?? T.combat.pressure?.speedByBiome?.[sim.spawnBiome] ?? 1) : 1) : 1) * mult * dt;
         let nx = a.x + (dx / d) * Math.min(step, d);
         let ny = a.y + (dy / d) * Math.min(step, d);
         a.facing = dx < 0 ? 'left' : 'right';
         let ok = def.inWater
           ? isWater(sim.world, Math.floor(nx), Math.floor(ny))
           : isWalkable(sim.world, Math.floor(nx), Math.floor(ny));
-        if (ok && !def.inWater && animalStepBlocked(sim, a, nx, ny)) {
-          const around = routeAnimalAroundWalls(sim, a);
+        if (ok && !def.inWater && (animalStepBlocked(sim, a, nx, ny) || (combat && Combat.wolfStepBlocked(sim, a, nx, ny, sources)))) {
+          const fireBlocked = combat && Combat.wolfStepBlocked(sim, a, nx, ny, sources);
+          const around = fireBlocked ? null : routeAnimalAroundWalls(sim, a);
           if (around) {
             const ddx = around.x - a.x, ddy = around.y - a.y;
             const dd = Math.hypot(ddx, ddy) || 1;
             nx = a.x + (ddx / dd) * Math.min(step, dd);
             ny = a.y + (ddy / dd) * Math.min(step, dd);
-            ok = isWalkable(sim.world, Math.floor(nx), Math.floor(ny)) && !animalStepBlocked(sim, a, nx, ny);
+            ok = isWalkable(sim.world, Math.floor(nx), Math.floor(ny)) && !animalStepBlocked(sim, a, nx, ny)
+              && !(combat && Combat.wolfStepBlocked(sim, a, nx, ny, sources));
           } else ok = false;
         }
         if (ok) {

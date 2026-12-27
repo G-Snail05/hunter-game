@@ -679,6 +679,7 @@ export function isUrgent(c, inputs, T) {
   const dusk = inputs.isNight || (inputs.dayProgress ?? 0.5) >= (T.camp?.duskStartProgress ?? 0.7);
   switch (c.type) {
     case 'flee': return true;
+    case 'fight': return true;
     case 'drink':
     case 'drink_waterskin': return n.thirst < 65;
     case 'eat_item': return n.hunger < 65 || n.health < (inputs.stats.maxHealth || 100) * 0.55;

@@ -6,6 +6,7 @@ import { TILE, BIOME, isWater, isMountain } from './world.js';
 import { CAMP2_SPRITES, wallSpriteKey } from './camp2.js';
 import { carcassSpriteKey, toolsItemArtKey } from './tools.js';
 import { toolAnimation } from './anims.js';
+import { fallbackDir, drawCombatHuman, drawHeldTorch, drawCombatAnimal, drawGroundWeapon, drawSpearFlight, drawCombatFx, drawDodgeFx } from './combat-render.js';
 
 function autotileKey(prefix, isOther, tx, ty) {
   const n = isOther(tx, ty - 1);
@@ -184,6 +185,7 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
   for (const it of world.items) {
     if (!inView(it.x, it.y, 2)) continue;
     if (world.felled?.some(f => f.logItemId === it.id)) continue;
+    if (drawGroundWeapon(ctx, art, it, step, scale, zoom)) continue;
     const artKey = itemArtKey(it.kind);
     const sp = art.getSprite(artKey);
     if (sp) drawAnchored(ctx, sp, it.x * step, it.y * step + 3 * zoom, scale);
@@ -356,6 +358,7 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
       y: a.y * step,
       draw() {
         if (a.skeletonGone) return;
+        if (drawCombatAnimal(ctx, art, sim, a, timeSec, step, scale)) return;
         const sp = resolveAnimalSprite(art, a, timeSec);
         if (sp) drawAnchored(ctx, sp, a.x * step, a.y * step + 4, scale);
       }
@@ -389,8 +392,16 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
         ctx.ellipse(h.x * step, h.y * step + 3, 10, 4, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        const sp = resolveHumanSprite(art, h, timeSec);
-        if (sp) drawAnchored(ctx, sp, h.x * step, h.y * step + 4, scale);
+        const dodgeTicks = T.combat?.dodge?.fxTicks ?? 6;
+        const dodgeAge = h.dodgeTick == null ? Infinity : sim.tick - h.dodgeTick;
+        if (h.alive && dodgeAge >= 0 && dodgeAge < dodgeTicks) {
+          drawDodgeFx(ctx, art, sim, step, scale, dodgeAge / dodgeTicks);
+        }
+        if (!drawCombatHuman(ctx, art, sim, step, scale)) {
+          const sp = resolveHumanSprite(art, h, timeSec);
+          if (sp) drawAnchored(ctx, sp, h.x * step, h.y * step + 4, scale);
+        }
+        drawHeldTorch(ctx, art, sim, timeSec, step, scale);
       }
     });
   }
@@ -455,10 +466,17 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
     const dirs = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];
     for (const p of world.projectiles) {
       const idx = Math.round(Math.atan2(p.vy, p.vx) / (Math.PI / 4)) & 7;
+      if (p.kind === 'spear') { drawSpearFlight(ctx, art, p, step, scale); continue; }
+      if (p.obsidian) {
+        const ob = art.getSprite('fx_arrow_obsidian_flight_' + dirs[idx]);
+        if (ob && !ob.placeholder) { drawAnchored(ctx, ob, p.x * step, p.y * step - 8, scale); continue; }
+      }
       const sp = art.getSprite(`fx_arrow_flight_${dirs[idx]}`) || art.getSprite('fx_arrow_flight_e');
       if (sp) drawAnchored(ctx, sp, p.x * step, p.y * step - 8, scale);
     }
   }
+
+  drawCombatFx(ctx, art, sim, step, scale);
 
   // 4. Floating belief/thought popups
   ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -651,25 +669,18 @@ function resolveHumanSpriteBase(art, h, timeSec) {
   const toolSprite = toolAnimation(art, h, timeSec);
   if (toolSprite) return toolSprite;
   const dir = h.facing === 'right' ? 'side' : h.facing; // side, left, down, up
-  if (h.pose === 'fish' || h.pose === 'skin' || h.pose === 'hammer') {
-    const aDir = h.facing === 'left' ? 'left' : 'side';
-    return art.getAnim('human_' + h.pose + '_' + aDir, timeSec) || art.getAnim('human_' + h.pose + '_side', timeSec);
-  }
-  if (h.pose === 'shoot') {
-    const sDir = h.facing === 'left' ? 'left' : 'side';
-    return art.getAnim(`human_shoot_${sDir}`, timeSec);
-  }
-  if (h.pose === 'chop') {
-    const cDir = h.facing === 'left' ? 'left' : 'side';
-    return art.getAnim(`human_chop_${cDir}`, timeSec);
-  }
-  if (h.pose === 'hunt') {
-    const huntDir = h.facing === 'left' ? 'left' : 'side';
-    return art.getAnim(`human_hunt_${huntDir}`, timeSec);
-  }
-  if (h.pose === 'eat') {
-    const eatDir = dir === 'up' ? 'side' : dir;
-    return art.getAnim(`human_eat_${eatDir}`, timeSec) || art.getAnim('human_eat_side', timeSec);
+  const horizontal = fallbackDir(h);
+  const directional = (pose) => {
+    for (const d of [...new Set([dir, horizontal, 'side'])]) {
+      const key = 'human_' + pose + '_' + d;
+      const sp = art.getAnim(key, timeSec);
+      if (sp && !sp.placeholder) return sp;
+    }
+    return art.getAnim('human_' + pose + '_' + horizontal, timeSec) || art.getAnim('human_' + pose + '_side', timeSec);
+  };
+  if (h.pose === 'fish' || h.pose === 'skin' || h.pose === 'hammer' || h.pose === 'shoot' || h.pose === 'chop' || h.pose === 'hunt' || h.pose === 'throw' || h.pose === 'eat') {
+    if (h.pose === 'throw') return art.getAnim('human_idle_' + dir, timeSec) || art.getAnim('human_idle_side', timeSec);
+    return directional(h.pose);
   }
   if (h.pose === 'walk') {
     return art.getAnim(`human_walk_${dir}`, timeSec) || art.getAnim('human_walk_side', timeSec);
@@ -702,6 +713,7 @@ function resolveAnimalSprite(art, a, timeSec) {
 }
 
 export function itemArtKey(kind, qty = 1) {
+  if (kind === 'arrow_obsidian') return qty >= 2 ? 'item_arrows_obsidian' : 'item_arrow_obsidian';
   if (kind === 'fibre') return CAMP2_SPRITES.fibre;
   if (kind === 'fat') return CAMP2_SPRITES.fat;
   if (kind === 'log') return CAMP2_SPRITES.log;

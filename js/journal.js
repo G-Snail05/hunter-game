@@ -2,6 +2,7 @@
 // All text is rendered in the DOM over text-free pixel art. HC mode uses _hc twins via art.getIconSrc.
 
 import { inventoryCount } from './ui-format.js';
+import { chooseWeapon, weaponLabel } from './combat.js';
 import {
   hasSeen,
   getBerryJournalEntries,
@@ -203,6 +204,8 @@ function animalBeliefRows(sim, animalId) {
       b.avgOutcome >= 0.3 ? 'Reliable prey' : (b.avgOutcome >= 0 ? 'Uncertain' : 'Elusive')),
   ];
 }
+
+function preferredWeaponLabel(sim) { return weaponLabel(sim.tuning, chooseWeapon(sim.human, sim.memory, sim.tuning, { melee: true })); }
 
 export function createJournal({ art, tuning, onClose }) {
   let open = false;
@@ -466,6 +469,10 @@ export function createJournal({ art, tuning, onClose }) {
       + statRow('Day', 'Day ' + sim.day)
       + statRow('Climate', tuning.climates[sim.climateId]?.label || sim.climateId)
       + statRow('Intelligence', h.stats.intelligence.toFixed(1))
+      + statRow('Strength', h.stats.strength)
+      + statRow('Stamina', h.stats.stamina)
+      + statRow('Speed', h.stats.speed)
+      + statRow('Preferred weapon', esc(preferredWeaponLabel(sim)))
       + statRow('Hunts Won', h.huntsWon)
       + statRow('Cooked Meals', h.cookedMealsEaten)
       + statRow('Wetness', Math.round((h.wetness || 0) * 100) + '%')

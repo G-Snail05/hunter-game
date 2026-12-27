@@ -7,6 +7,8 @@ import { camp2Candidates } from './camp2.js';
 import { toolsCandidates } from './tools.js';
 import { adjustHunt } from './planner.js';
 import { filterStageCandidates } from './stages.js';
+import { combatOn, chooseWeapon, assessFight } from './combat.js';
+import { WEAR_TOOLS } from './tools.js';
 
 export function computeUrgencies(needs, isNight, tuning) {
   const ai = tuning.ai;
@@ -98,7 +100,7 @@ export function decideAction(inputs, mem, tuning, rng) {
   const urgencies = computeUrgencies(needs, isNight, tuning);
   const intel = stats.intelligence;
   const curiosityScale = tuning.learning.curiosityBase * (0.85 + intel * 0.05);
-  const weapon = bestHeldWeapon(inventory);
+  const weapon = combatOn(tuning) ? chooseWeapon({ inventory, stats }, mem, tuning, { melee: true }) : bestHeldWeapon(inventory);
   const campCfg = tuning.camp;
   const isDusk = dayProgress >= (campCfg?.duskStartProgress ?? 0.70) || isNight;
   const campDist = camp ? Math.hypot(pos.x - camp.x, pos.y - camp.y) : Infinity;
@@ -119,8 +121,32 @@ export function decideAction(inputs, mem, tuning, rng) {
     const threatDist = a.dist;
     const isAggro = a.state === 'hunt' || a.state === 'attack' || threatDist < tuning.ai.dangerFleeRadius;
     if (!isAggro) continue;
+    if (combatOn(tuning) && a.retreatingUntil > tick) continue;
     const fightBelief = getBelief(mem, weapon, 'vs', a.kind);
-    const thinksCanWin = fightBelief && fightBelief.avgOutcome > 0.35 && fightBelief.confidence > 0.35 && needs.health > 50;
+    let thinksCanWin = fightBelief && fightBelief.avgOutcome > 0.35 && fightBelief.confidence > 0.35 && needs.health > 50;
+    if (combatOn(tuning) && def.behavior !== 'prey') {
+      const D = tuning.combat.decision;
+      const group = nearbyAnimals.filter(o => o.alive && !(o.retreatingUntil > tick)
+        && tuning.animals[o.kind].attack > 0 && tuning.animals[o.kind].behavior !== 'prey'
+        && o.dist <= D.packRadius);
+      const ordered = [a, ...group.filter(o => o !== a)];
+      const assessment = assessFight({ inventory, stats, needs }, mem, tuning, ordered);
+      const passive = def.behavior === 'defensive' && a.state !== 'hunt' && a.state !== 'attack';
+      thinksCanWin = assessment.fight && !passive;
+      if (thinksCanWin && threatDist <= D.engageRadius) {
+        pushCandidate({
+          type: 'fight',
+          targetId: a.id,
+          targetPos: { x: a.x, y: a.y },
+          label: 'Fight ' + def.label,
+          beliefKey: beliefKey(weapon, 'vs', a.kind),
+          needWeight: 1.1,
+          expectedValue: 0.95,
+          confidence: 0.7,
+          curiosity: 0
+        });
+      }
+    }
     if (!thinksCanWin) {
       const danger = clamp01(1.15 - threatDist / (tuning.ai.dangerFleeRadius + 1.5)) + (needs.health < 55 ? 0.55 : 0.15);
       pushCandidate({
@@ -474,6 +500,7 @@ export function decideAction(inputs, mem, tuning, rng) {
       const isEssentialFireMat = (it.kind === 'stick' || it.kind === 'flint') && (inventory[it.kind] || 0) < 2;
       if (totalInv >= tuning.sim.maxInventory && !isEssentialFireMat) continue;
       const held = inventory[it.kind] || 0;
+      if (combatOn(tuning) && held > 0 && (WEAR_TOOLS.includes(it.kind) || tuning.combat.weapons[it.kind] || it.kind === 'waterskin')) continue;
       const cap = it.kind === 'arrow' ? 12 : (it.kind === 'fibre' ? 6 : (it.kind === 'stick' && needWalls ? 4 : 3));
       if (held >= cap) continue;
       let want = tuning.ai.gatherBonusWhenEmpty * (held === 0 ? 1.35 : 0.65);

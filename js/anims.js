@@ -21,10 +21,10 @@ function real(art, key) {
   return sp && !sp.placeholder ? sp : null;
 }
 
-export function firstAnim(art, names, dir, timeSec) {
+export function firstAnim(art, names, dir, timeSec, horizontal = 'side') {
   for (const name of names) {
     if (!name) continue;
-    for (const d of dir === 'side' ? ['side'] : [dir, 'side']) {
+    for (const d of [...new Set([dir, horizontal, 'side'])]) {
       const base = 'human_' + name + '_' + d;
       if (real(art, base + '_f0') || real(art, base)) return art.getAnim(base, timeSec);
     }
@@ -54,7 +54,8 @@ export function craftAnimations(h, recipeId) {
 
 // Returns undefined when the existing renderer should handle the pose.
 export function toolAnimation(art, h, timeSec) {
-  const dir = h.facing === 'left' ? 'left' : 'side';
+  const dir = h.facing === 'up' || h.facing === 'down' || h.facing === 'left' ? h.facing : 'side';
+  const horizontal = (dir === 'up' || dir === 'down') && h.horizontalFacing === 'left' ? 'left' : 'side';
   const inv = h.inventory || {};
   let names = null;
   if (h.crafting && h.pose !== 'walk' && h.alive && h.pose !== 'sleep') {
@@ -85,5 +86,5 @@ export function toolAnimation(art, h, timeSec) {
     }
   }
   if (!names) return undefined;
-  return firstAnim(art, names, dir, timeSec) || undefined;
+  return firstAnim(art, names, dir, timeSec, horizontal) || undefined;
 }

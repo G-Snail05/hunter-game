@@ -52,10 +52,11 @@ export function setupLoop(tuning, { seed = 7, animal = 'boar', span = 8 } = {}) 
 export function runLoop(tuning, opts = {}, maxTicks = MAX_TICKS) {
   const { sim, animal, plant } = setupLoop(tuning, opts);
   let flips = 0, prev = null, reachedAt = null, abandons = 0, lastAbandon = null;
+  const frozenX = animal.x, frozenY = animal.y;
   const xs = [];
   for (let t = 0; t < maxTicks; t++) {
     stepSim(sim);
-    if (animal.frozen) { animal.x = animal.targetX; animal.y = animal.targetY; animal.state = 'idle'; }
+    if (animal.frozen) { animal.x = frozenX; animal.y = frozenY; animal.state = 'idle'; }
     const type = sim.human.action?.type || 'none';
     const mode = type === 'flee' ? 'flee' : 'approach';
     if (prev && mode !== prev) flips++;

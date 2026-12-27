@@ -1,6 +1,6 @@
 // Captures first-playable screenshots at phone360, phone390, and desktop,
 // and verifies zero console errors and zero horizontal overflow.
-// Usage: node tools/shots.mjs [outDir] [--planner | --ui-polish | --ledger]
+// Usage: node tools/shots.mjs [outDir] [--planner | --ui-polish | --ledger | --combat]
 
 import { chromium } from 'playwright-core';
 import http from 'node:http';
@@ -76,6 +76,124 @@ try {
       await p.screenshot({ path: path.join(OUT, `${name}-${file}`), fullPage });
       console.log('shot', `${name}-${file}`);
     };
+
+    if (process.argv.includes('--combat')) {
+      if (name !== 'phone390') { await ctx.close(); continue; }
+      await p.goto(BASE, { waitUntil: 'networkidle' });
+      await p.locator('[data-gene="speed"]').first().scrollIntoViewIfNeeded();
+      await snap('01-setup-speed.png', 'setup', false);
+      await p.goto(BASE + '?autostart=1&biome=meadow&seed=1000&noevents=1&pause=1&zoom=1.5', { waitUntil: 'networkidle' });
+
+      const scenes = ['barehanded', 'knife', 'spear', 'axe', 'hammer', 'throw', 'flight', 'ground', 'retreat', 'fire', 'dodge', 'art-up-iron-axe', 'art-down-obsidian-knife', 'art-left-iron-spear', 'art-dressed-up-knife-stab', 'art-up-throw', 'art-down-dodge'];
+      let n = 2;
+      for (const scene of scenes) {
+        const info = await p.evaluate(async (scene) => {
+          const g = window.__game, sim = g.sim, h = sim.human, w = sim.world;
+          const C = await import('./js/combat.js');
+          const W = await import('./js/world.js');
+          const cx = 24, cy = 18;
+          for (let y = cy - 5; y <= cy + 5; y++) for (let x = cx - 6; x <= cx + 6; x++) {
+            w.tiles[y * w.width + x] = W.TILE.GRASS;
+            w.props[y * w.width + x] = null;
+          }
+          w.animals = []; w.items = []; w.plants = []; w.fires = []; w.projectiles = []; w.combatFx = [];
+          sim.popups = [];
+          h.x = cx + 0.5; h.y = cy + 0.5; h.facing = 'right'; h.pose = 'idle';
+          h.combatAnim = null; h.heldTorchUntil = 0; h.actionCooldown = 0; h.dodgeTick = null;
+          h.inventory = {}; h.durability = {}; h.recoverables = []; h.wearingClothing = false; h.knifeSwings = 0;
+          g.camera.follow();
+          const wolf = W.spawnAnimal(w, 'wolf', g.tuning.animals.wolf, sim.rng, { x: h.x + (scene === 'spear' ? 1.7 : 1.2), y: h.y });
+          wolf.facing = 'left';
+          if (['barehanded', 'knife', 'spear', 'axe', 'hammer'].includes(scene)) {
+            if (scene !== 'barehanded') h.inventory[scene] = 1;
+            C.beginSwing(sim, scene, wolf);
+            C.addHitFx(sim, wolf, scene, 10);
+            sim.tick += 2;
+          } else if (scene === 'throw' || scene === 'flight' || scene === 'ground') {
+            wolf.x = h.x + 4;
+            h.inventory.spear = 1;
+            const chance = sim.rng.chance;
+            sim.rng.chance = () => true;
+            C.throwSpear(sim, wolf, 'spear');
+            sim.rng.chance = chance;
+            const pr = w.projectiles[0];
+            if (scene === 'throw') {
+              w.projectiles = [];
+            } else if (scene === 'flight') {
+              pr.pending = false;
+              pr.x = h.x + 2; pr.y = h.y;
+              sim.tick += 3;
+            } else {
+              w.projectiles = [];
+              h.combatAnim = null;
+              C.dropRecoverable(sim, 'spear', h.x + 2, h.y + 0.5, { durability: 92, thrown: true });
+              C.dropRecoverable(sim, 'spear_iron', h.x + 2.8, h.y + 1.2, { durability: 92, thrown: true });
+              C.dropRecoverable(sim, 'arrow', h.x + 3, h.y - 0.6, { fromArrow: true });
+              C.dropRecoverable(sim, 'stick', h.x + 1.2, h.y + 1.3, { fromArrow: true });
+            }
+          } else if (scene === 'retreat') {
+            h.inventory.spear = 1;
+            wolf.x = h.x + 2;
+            wolf.hp = 5;
+            C.checkWolfRetreat(sim, wolf, 'spear');
+            wolf.facing = 'right';
+          } else if (scene.startsWith('art-')) {
+            const specs = {
+              'art-up-iron-axe': ['axe_iron', 0, -1.3, false],
+              'art-down-obsidian-knife': ['knife_obsidian', 0, 1.1, false],
+              'art-left-iron-spear': ['spear_iron', -1.7, 0, false],
+              'art-dressed-up-knife-stab': ['knife', 0, -1.1, true],
+              'art-up-throw': ['spear_iron', 0, -3.5, false],
+              'art-down-dodge': ['knife', 0, 1.2, true]
+            };
+            const [weapon, dx, dy, dressed] = specs[scene];
+            h.wearingClothing = dressed;
+            h.inventory[weapon] = 1;
+            wolf.x = h.x + dx; wolf.y = h.y + dy;
+            wolf.facing = dx < 0 ? 'right' : 'left';
+            if (scene === 'art-up-throw') {
+              C.throwSpear(sim, wolf, weapon);
+              sim.tick += 2;
+              const pr = w.projectiles[0];
+              C.releasePendingSpear(sim, pr);
+              pr.y = h.y - 1.7;
+            } else if (scene === 'art-down-dodge') {
+              const chance = sim.rng.chance;
+              sim.rng.chance = () => true;
+              C.tryDodge(sim, wolf);
+              sim.rng.chance = chance;
+              sim.tick += 1;
+            } else {
+              h.knifeSwings = scene.includes('stab') ? 1 : 0;
+              C.beginSwing(sim, weapon, wolf);
+              C.addHitFx(sim, wolf, weapon, 10);
+              sim.tick += 2;
+            }
+          } else if (scene === 'dodge') {
+            const chance = sim.rng.chance;
+            sim.rng.chance = () => true;
+            C.tryDodge(sim, wolf);
+            sim.rng.chance = chance;
+            sim.tick += 1;
+          } else if (scene === 'fire') {
+            w.fires.push({ id: 99000, x: h.x - 1, y: h.y + 0.3, ttl: 1000 });
+            h.heldTorchUntil = sim.tick + 500;
+            wolf.x = h.x + 2.6;
+            wolf.state = 'flee';
+            wolf.facing = 'right';
+          }
+          g.ui.updateGame(sim, true);
+          return { scene, alive: h.alive };
+        }, scene);
+        await p.locator('canvas').first().scrollIntoViewIfNeeded();
+        await snap(String(n++).padStart(2, '0') + '-' + scene + '.png', scene, false);
+        if (!info.alive) errs.push('combat screenshot: human is not alive');
+      }
+      await p.evaluate(() => { const g = window.__game; g.ui.openJournal('stats'); g.ui.updateGame(g.sim, true); });
+      await snap(String(n++).padStart(2, '0') + '-journal-stats.png', 'journal', false);
+      await ctx.close();
+      continue;
+    }
 
     if (process.argv.includes('--ledger')) {
 

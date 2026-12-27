@@ -154,6 +154,11 @@ export function registerPlannerTests(test, tuning) {
 
     const wolf = animal(sim, 'wolf', 1.5);
     wolf.state = 'hunt';
+    h.inventory.spear = 1;
+    d = decide(sim);
+    assert.equal(d.chosen.type, 'fight');
+    const second = animal(sim, 'wolf', -1.5);
+    second.state = 'hunt';
     d = decide(sim);
     assert.equal(d.chosen.type, 'flee');
   });
