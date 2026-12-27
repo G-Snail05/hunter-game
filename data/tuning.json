@@ -855,7 +855,13 @@
     "baseExperimentChance": 0.22,
     "intelligenceExperimentSlope": 0.04,
     "curiosityBase": 0.36,
-    "curiosityUnknownBonus": 0.42
+    "curiosityUnknownBonus": 0.42,
+    "masteryMinTrials": 10,
+    "masteryMinSuccessRate": 0.9,
+    "masteryMinAvgOutcome": 0.2,
+    "masteryIntelTrialRelief": 0.25,
+    "masteryRecentWindow": 8,
+    "masteryRevokeSuccessRate": 0.6
   },
   "ai": {
     "decisionNoise": 0.045,

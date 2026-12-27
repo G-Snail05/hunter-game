@@ -120,7 +120,7 @@ export function confidenceToPips(confidence) {
 }
 
 export function isBeliefFading(belief, tick, tuning) {
-  if (!belief || belief.instinct || belief.trials <= 0) return false;
+  if (!belief || belief.instinct || belief.trials <= 0 || belief.mastered) return false;
   const start = tuning?.learning?.decayStartTicks ?? 2200;
   return (tick - belief.lastSeenTick) > start;
 }
@@ -225,12 +225,125 @@ export function recordObservation(mem, { subject, relation, object = '-', succes
   b.lastSeenTick = tick;
   b.instinct = false;
 
+  // Rolling window of recent results, used to notice a mastered belief starting to fail.
+  const window = tuning?.learning?.masteryRecentWindow ?? MASTERY_DEFAULTS.masteryRecentWindow;
+  if (!Array.isArray(b.recent)) b.recent = [];
+  b.recent.push(success ? 1 : 0);
+  if (b.recent.length > window) b.recent.splice(0, b.recent.length - window);
+
+  const masteryChange = updateMastery(mem, b, tick, intelligence, tuning);
+
   return {
     belief: b,
     isNew,
     confidenceDelta: b.confidence - prevConfidence,
-    outcomeDelta: b.avgOutcome - prevOutcome
+    outcomeDelta: b.avgOutcome - prevOutcome,
+    masteryChange
   };
+}
+
+// ---------------------------------------------------------------------------
+// Mastery: a belief proven by enough steady, successful trials locks at 100%
+// confidence and stops fading. Thresholds live in tuning.learning.
+// ---------------------------------------------------------------------------
+
+export const MASTERY_DEFAULTS = {
+  masteryMinTrials: 10,
+  masteryMinSuccessRate: 0.9,
+  masteryMinAvgOutcome: 0.2,
+  masteryIntelTrialRelief: 0.25,
+  masteryRecentWindow: 8,
+  masteryRevokeSuccessRate: 0.6
+};
+
+function masterySetting(tuning, key) {
+  const v = tuning?.learning?.[key];
+  return typeof v === 'number' ? v : MASTERY_DEFAULTS[key];
+}
+
+export function beliefSuccessRate(b) {
+  if (!b || !b.trials) return 0;
+  return (b.successes || 0) / b.trials;
+}
+
+export function recentSuccessRate(b) {
+  if (!b || !Array.isArray(b.recent) || !b.recent.length) return null;
+  return b.recent.reduce((s, v) => s + v, 0) / b.recent.length;
+}
+
+// Trials needed before mastery. Light intelligence influence: each point of
+// intelligence above 5 trims masteryIntelTrialRelief trials (never below 60% of the base).
+export function masteryTrialsNeeded(tuning, intelligence = 5) {
+  const base = masterySetting(tuning, 'masteryMinTrials');
+  const relief = masterySetting(tuning, 'masteryIntelTrialRelief');
+  const trimmed = base - Math.max(0, intelligence - 5) * relief;
+  return Math.max(Math.ceil(base * 0.6), Math.ceil(trimmed));
+}
+
+export function isMastered(b) {
+  return Boolean(b && b.mastered);
+}
+
+export function qualifiesForMastery(b, intelligence, tuning) {
+  if (!b || b.instinct || !b.trials) return false;
+  return b.trials >= masteryTrialsNeeded(tuning, intelligence)
+    && beliefSuccessRate(b) >= masterySetting(tuning, 'masteryMinSuccessRate')
+    && b.avgOutcome >= masterySetting(tuning, 'masteryMinAvgOutcome');
+}
+
+export function dayForTick(tick, tuning) {
+  const dayLen = tuning?.sim?.dayLengthTicks || 1200;
+  return Math.floor(0.25 + (tick || 0) / dayLen) + 1;
+}
+
+function queueMasteryEvent(mem, type, b, tick, day) {
+  if (!Array.isArray(mem.masteryEvents)) mem.masteryEvents = [];
+  mem.masteryEvents.push({ type, key: b.key, text: formatBelief(b), tick, day });
+}
+
+// Returns 'mastered', 'revoked' or null.
+function updateMastery(mem, b, tick, intelligence, tuning) {
+  const window = masterySetting(tuning, 'masteryRecentWindow');
+  if (b.mastered) {
+    b.confidence = 1;
+    const recent = recentSuccessRate(b);
+    const failingBadly = Array.isArray(b.recent) && b.recent.length >= window
+      && recent < masterySetting(tuning, 'masteryRevokeSuccessRate');
+    if (!failingBadly) return null;
+    b.mastered = false;
+    b.revokedAtTrial = b.trials;
+    const k = tuning ? tuning.learning.confidenceK : mem.k;
+    const effectiveTrials = b.trials * (0.9 + intelligence * 0.03);
+    b.confidence = clamp(confidenceFromTrials(effectiveTrials, k), 0, 0.98);
+    queueMasteryEvent(mem, 'revoked', b, tick, dayForTick(tick, tuning));
+    return 'revoked';
+  }
+  // After a revocation it must prove itself again over a fresh window of trials.
+  const recent = recentSuccessRate(b);
+  if (b.revokedAtTrial !== undefined) {
+    // Judge the fresh window only, so old failures don't block a belief that works again.
+    if (b.trials - b.revokedAtTrial < window) return null;
+    if (b.trials < masteryTrialsNeeded(tuning, intelligence)) return null;
+    if (b.avgOutcome < masterySetting(tuning, 'masteryMinAvgOutcome')) return null;
+  } else if (!qualifiesForMastery(b, intelligence, tuning)) {
+    return null;
+  }
+  if (recent !== null && recent < masterySetting(tuning, 'masteryMinSuccessRate')) return null;
+  b.mastered = true;
+  b.masteredTick = tick;
+  b.masteredDay = dayForTick(tick, tuning);
+  b.confidence = 1;
+  delete b.revokedAtTrial;
+  queueMasteryEvent(mem, 'mastered', b, tick, b.masteredDay);
+  return 'mastered';
+}
+
+// Drains queued mastery/revocation events (for journal log entries and records).
+export function takeMasteryEvents(mem) {
+  if (!mem || !Array.isArray(mem.masteryEvents) || !mem.masteryEvents.length) return [];
+  const out = mem.masteryEvents;
+  mem.masteryEvents = [];
+  return out;
 }
 
 export function recordDiscovery(mem, id, label, tick, day) {
@@ -253,6 +366,7 @@ export function decayMemory(mem, tick, intelligence, tuning) {
 
   for (const b of Object.values(mem.beliefs)) {
     if (b.instinct || b.trials === 0) continue;
+    if (b.mastered) { b.confidence = 1; continue; }
     const age = tick - b.lastSeenTick;
     if (age > decayStartTicks && b.confidence > minConfidenceFloor) {
       b.confidence = Math.max(minConfidenceFloor, b.confidence - decayPerTick);
@@ -261,6 +375,7 @@ export function decayMemory(mem, tick, intelligence, tuning) {
 }
 
 export function confidenceLabel(conf) {
+  if (conf >= 0.999) return 'mastered';
   if (conf >= 0.72) return 'sure';
   if (conf >= 0.45) return 'fairly sure';
   if (conf >= 0.25) return 'learning';

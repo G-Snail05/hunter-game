@@ -9,6 +9,7 @@ import { itemArtKey } from './render.js';
 import { WEAR_TOOLS, toolsItemArtKey, durabilityBarKey } from './tools.js';
 import { createJournal } from './journal.js';
 import { SUGGESTIONS, suggestionsLeft, plannerTier } from './planner.js';
+import { createRecordsTracker, loadRecords, renderRecordsHtml } from './records.js';
 
 const NEED_META = [
   { key: 'hunger',  label: 'Hunger',  icon: 'icon_need_hunger',  color: '#e65a5a' },
@@ -26,6 +27,10 @@ const GENE_PRESETS = {
 };
 
 export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEventChoice, onRestart, onToggleHC, onFollow, onSuggest }) {
+  root.addEventListener('click', (e) => {
+    if (e.target && e.target.closest && e.target.closest('[data-jact="records"]')) openRecords();
+  });
+
   let screen = 'setup';
   let setupState = {
     biome: 'meadow',
@@ -109,7 +114,9 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
         </div>
 
         <button class="primary birth-btn" data-act="birth">Birth Human &amp; Begin</button>
+        <button type="button" class="records-btn" data-act="records">★ Need Records</button>
       </div>
+      <div id="records-slot"></div>
     `;
 
     root.querySelectorAll('[data-biome]').forEach(btn => {
@@ -143,6 +150,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       setupState.seed = randomSeed(seedIn.value);
       seedIn.value = String(setupState.seed);
     });
+    root.querySelector('[data-act="records"]').addEventListener('click', () => openRecords());
     root.querySelector('[data-act="birth"]').addEventListener('click', () => {
       onStart({
         biome: setupState.biome,
@@ -194,6 +202,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
         </div>
       </div>
       <div id="journal-slot"></div>
+      <div id="records-slot"></div>
       <div id="modal-slot"></div>
     `;
 
@@ -293,8 +302,54 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
 
   let lastModalSig = '';
 
+  // Need Records + mastery log entries. The records store is write-only from the
+  // game's point of view: nothing in the simulation or AI reads it.
+  const recordsTracker = createRecordsTracker();
+  let recordsOpen = false;
+
+  function trackRecords(sim) {
+    const { events } = recordsTracker.sync(sim);
+    for (const ev of events) {
+      const text = ev.type === 'mastered'
+        ? '★ Mastered: ' + ev.text
+        : 'Mastery lost: ' + ev.text;
+      sim.log.unshift({ tick: ev.tick, day: ev.day, text, kind: ev.type === 'mastered' ? 'mastery' : 'belief' });
+    }
+    if (events.length && sim.log.length > sim.tuning.sim.logHistoryLimit) {
+      sim.log.length = sim.tuning.sim.logHistoryLimit;
+    }
+  }
+
+  function openRecords() {
+    recordsOpen = true;
+    renderRecordsOverlay();
+  }
+
+  function closeRecords() {
+    recordsOpen = false;
+    const slot = root.querySelector('#records-slot');
+    if (slot) slot.innerHTML = '';
+  }
+
+  function renderRecordsOverlay() {
+    const slot = root.querySelector('#records-slot');
+    if (!slot) return;
+    if (!recordsOpen) { slot.innerHTML = ''; return; }
+    slot.innerHTML = '<div class="records-backdrop" data-ract="backdrop">'
+      + '<div class="records-card" role="dialog" aria-label="Need Records">'
+      + '<div class="records-head"><h2>★ Need Records</h2>'
+      + '<button type="button" class="records-close" data-ract="close" aria-label="Close Records">✕</button></div>'
+      + '<div class="records-body">' + renderRecordsHtml(loadRecords(), tuning) + '</div>'
+      + '</div></div>';
+    slot.querySelector('[data-ract="close"]').addEventListener('click', closeRecords);
+    slot.querySelector('[data-ract="backdrop"]').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeRecords();
+    });
+  }
+
   function updateGame(sim, forceTab = false) {
     if (screen !== 'game') return;
+    trackRecords(sim);
     currentSim = sim;
     const h = sim.human;
 
