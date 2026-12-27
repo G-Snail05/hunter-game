@@ -1,6 +1,7 @@
+import { ANIMAL_STAT_KEYS, animalName, animalReceiveDamage, provokeAnimal, retaliationChance } from '../js/animal-combat.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createSim, stepSim, chooseFleeSpot, deriveStats } from '../js/sim.js';
+import { createSim, stepSim, chooseFleeSpot, deriveStats, applyNudge } from '../js/sim.js';
 import { TILE, spawnAnimal } from '../js/world.js';
 import { getBelief, recordObservation } from '../js/memory.js';
 import {
@@ -251,6 +252,7 @@ export function registerCombatTests(test, tuning) {
     h.inventory.spear = 1;
     sim.rng.chance = () => true;
     const a = wolf(sim, 1.8);
+    if (a.combat) a.combat.dodgeChance = 0;
     stepSim(sim);
     assert.ok(a.hp < a.maxHp, 'spear should land the first hit');
     assert.ok(a.heldUntil > sim.tick);
@@ -438,6 +440,87 @@ export function registerCombatTests(test, tuning) {
     assert.equal(p.pending, false);
     stepSim(sim);
     assert.ok(p.y < y, 'released spear should travel north');
+  });
+
+
+  test('Animals: every species rolls correlated combat stats within its species brackets', () => {
+    const sim = make();
+    for (const [kind, def] of Object.entries(tuning.animals)) {
+      assert.ok(def.combat, kind + ' has combat stats');
+      const seen = new Set();
+      const animals = [];
+      for (let i = 0; i < 60; i++) {
+        const a = spawnAnimal(sim.world, kind, def, sim.rng, { x: 10.5, y: 10.5 });
+        assert.ok(a.combat, kind + ' rolled stats');
+        for (const key of ANIMAL_STAT_KEYS) {
+          const range = def.combat[key];
+          assert.equal(range.length, 2, kind + '.' + key);
+          assert.ok(range[0] <= range[1], kind + '.' + key);
+          assert.ok(a.combat[key] >= range[0] && a.combat[key] <= range[1], kind + '.' + key + '=' + a.combat[key]);
+        }
+        assert.equal(a.hp, a.combat.health);
+        assert.equal(a.maxHp, a.combat.health);
+        seen.add(a.combat.variant);
+        animals.push(a);
+      }
+      assert.deepEqual([...seen].sort(), ['average', 'large', 'small']);
+      animals.sort((a, b) => a.combat.roll - b.combat.roll);
+      const small = animals[0], large = animals[animals.length - 1];
+      assert.ok(large.hp > small.hp, kind + ' larger animal is tougher');
+      assert.ok(large.combat.damage >= small.combat.damage);
+      assert.ok(large.combat.spriteScale > small.combat.spriteScale);
+      assert.equal(animalName(large, def), 'Large ' + def.label.toLowerCase());
+    }
+    const A = tuning.animals;
+    assert.ok(A.wolf.combat.moveSpeed[0] > A.bear.combat.moveSpeed[1]);
+    assert.ok(A.wolf.combat.attackIntervalTicks[1] < A.bear.combat.attackIntervalTicks[0]);
+    assert.ok(A.bear.combat.health[0] > A.wolf.combat.health[1]);
+    assert.ok(A.bear.combat.damage[0] > A.wolf.combat.damage[1]);
+    for (const prey of ['rabbit', 'deer', 'fish', 'chicken']) assert.ok(A[prey].combat.damage[1] < A.wolf.combat.damage[0]);
+  });
+
+  test('Animals: stat rolls and subsequent simulation are deterministic for a seed', () => {
+    const run = seed => {
+      const sim = createSim({ seed, biome: 'woodland', tuning, enableEvents: false });
+      const initial = structuredClone(sim.world.animals.map(a => [a.kind, a.combat]));
+      for (let i = 0; i < 600 && sim.human.alive; i++) stepSim(sim);
+      applyNudge(sim, Object.keys(tuning.nudges).find(k => tuning.nudges[k].kind === 'spawn_animal'));
+      return { initial, later: sim.world.animals.map(a => [a.id, a.kind, a.x, a.y, a.hp, a.combat]) };
+    };
+    const a = run(1234), b = run(1234), c = run(4321);
+    assert.deepEqual(a, b);
+    assert.notDeepEqual(a.initial, c.initial);
+    assert.ok(a.later.every(x => x[5] && typeof x[5].roll === 'number'));
+  });
+
+  test('Animals: retaliation depends on reach, and toughness and dodging reduce damage', () => {
+    const sim = make();
+    const a = wolf(sim, 1);
+    const knife = retaliationChance(sim, a, tuning.combat.weapons.knife.reach, 1);
+    const spear = retaliationChance(sim, a, tuning.combat.weapons.spear.reach, 1.8);
+    assert.ok(knife > spear);
+
+    const bear = spawnAnimal(sim.world, 'bear', tuning.animals.bear, sim.rng, { x: 10.5, y: 10.5 });
+    bear.combat.dodgeChance = 0;
+    assert.equal(animalReceiveDamage(sim, bear, 20), Math.round(20 * (1 - bear.combat.toughness)));
+    bear.combat.dodgeChance = 1;
+    assert.equal(animalReceiveDamage(sim, bear, 20), null);
+  });
+
+  test('Animals: boars stay passive until provoked, then charge', () => {
+    const sim = make();
+    const h = sim.human;
+    const boar = spawnAnimal(sim.world, 'boar', tuning.animals.boar, sim.rng, { x: h.x + 3, y: h.y });
+    stepSim(sim);
+    assert.equal(boar.chargeUntil, undefined);
+    assert.notEqual(boar.state, 'hunt');
+    boar.x = h.x + 3; boar.y = h.y;
+    provokeAnimal(sim, boar);
+    assert.ok(boar.chargeUntil > sim.tick);
+    const before = d(boar, h);
+    stepSim(sim);
+    assert.equal(boar.state, 'hunt');
+    assert.ok(d(boar, h) < before || h.needs.health < h.stats.maxHealth);
   });
 
 }

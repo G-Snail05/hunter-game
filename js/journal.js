@@ -3,6 +3,7 @@
 
 import { inventoryCount } from './ui-format.js';
 import { chooseWeapon, weaponLabel } from './combat.js';
+import { animalName } from './animal-combat.js';
 import {
   hasSeen,
   getBerryJournalEntries,
@@ -616,6 +617,38 @@ export function createJournal({ art, tuning, onClose }) {
           + '</div>';
       }).join('');
 
+
+      const def = sim.tuning.animals[a.id];
+      let combatHtml = '';
+      if (seen && def?.combat && sim.tuning.combat?.enabled && sim.tuning.combat.animalVariation?.enabled) {
+        const h = sim.human;
+        const nearby = sim.world.animals
+          .filter(x => x.alive && x.kind === a.id && x.combat)
+          .map(x => ({ x, d: Math.hypot(x.x - h.x, x.y - h.y) }))
+          .filter(o => o.d <= 10)
+          .sort((p, q) => p.d - q.d)
+          .slice(0, 3);
+        const range = (k, suffix = '') => esc(def.combat[k][0] + '–' + def.combat[k][1] + suffix);
+        const tps = sim.tuning.sim.ticksPerSecond || 10;
+        combatHtml += '<div class="j-subhead" style="margin-top:10px">Combat Traits</div><div class="j-list">'
+          + '<div class="j-place-row"><div class="j-place-info"><div class="j-place-desc">'
+          + 'Health ' + range('health') + ' · Damage ' + range('damage') + ' · Reach ' + range('reach')
+          + '<br>Attack every ' + esc((def.combat.attackIntervalTicks[0] / tps).toFixed(1) + '–' + (def.combat.attackIntervalTicks[1] / tps).toFixed(1)) + 's'
+          + ' · Speed ' + range('moveSpeed')
+          + '<br>Dodge ' + esc(Math.round(def.combat.dodgeChance[0] * 100) + '–' + Math.round(def.combat.dodgeChance[1] * 100) + '%')
+          + (def.combat.charge ? '<br>Charges when provoked.' : '')
+          + '</div></div></div></div>';
+        if (nearby.length) {
+          combatHtml += '<div class="j-subhead">Nearby</div><div class="j-list">'
+            + nearby.map(({x}) => '<div class="j-place-row"><div class="j-place-info">'
+              + '<div class="j-place-name">' + esc(animalName(x, def)) + '</div>'
+              + '<div class="j-place-desc">Health ' + Math.max(0, Math.ceil(x.hp)) + '/' + x.maxHp
+              + ' · Damage ' + Number(x.combat.damage.toFixed(1)) + ' · Reach ' + x.combat.reach + '</div>'
+              + '</div></div>').join('')
+            + '</div></div>';
+        }
+      }
+
       return '<div class="j-detail-hero">'
         + '<div class="j-portrait lg" style="background-image:url(\'' + frameSrc + '\')">'
         +   imgTag(art, artKey, 'j-portrait-img', seen ? a.label : 'Unknown')
@@ -625,7 +658,8 @@ export function createJournal({ art, tuning, onClose }) {
         +   '<div class="j-detail-sub">' + (seen ? ('Attempts: ' + attempts + ' · Caught: ' + kills) : 'Not yet sighted in the wild.') + '</div>'
         + '</div></div>'
         + '<div class="j-subhead">Field Observations</div>'
-        + '<div class="j-stat-rows">' + rowsHtml + '</div>';
+        + '<div class="j-stat-rows">' + rowsHtml + '</div>'
+        + combatHtml;
     }
     return '';
   }

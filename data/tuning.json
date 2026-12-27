@@ -181,6 +181,41 @@
         "woodland": 0.22,
         "shore": 0.15,
         "uplands": 0.18
+      },
+      "combat": {
+        "damage": [
+          0,
+          1
+        ],
+        "reach": [
+          0.5,
+          0.6
+        ],
+        "attackIntervalTicks": [
+          16,
+          18
+        ],
+        "moveSpeed": [
+          1.35,
+          1.55
+        ],
+        "health": [
+          9,
+          15
+        ],
+        "toughness": [
+          0,
+          0
+        ],
+        "dodgeChance": [
+          0.12,
+          0.18
+        ],
+        "retaliationChance": [
+          0,
+          0
+        ],
+        "retaliates": false
       }
     },
     "deer": {
@@ -206,6 +241,41 @@
       "biomeWeights": {
         "woodland": 0.7,
         "meadow": 0.3
+      },
+      "combat": {
+        "damage": [
+          2,
+          4
+        ],
+        "reach": [
+          0.9,
+          1.1
+        ],
+        "attackIntervalTicks": [
+          17,
+          20
+        ],
+        "moveSpeed": [
+          1.48,
+          1.72
+        ],
+        "health": [
+          21,
+          31
+        ],
+        "toughness": [
+          0,
+          0.03
+        ],
+        "dodgeChance": [
+          0.09,
+          0.14
+        ],
+        "retaliationChance": [
+          0.15,
+          0.25
+        ],
+        "retaliates": true
       }
     },
     "boar": {
@@ -231,6 +301,47 @@
         "woodland": 0.68,
         "meadow": 0.2,
         "shore": 0.12
+      },
+      "combat": {
+        "damage": [
+          9,
+          13
+        ],
+        "reach": [
+          0.95,
+          1.15
+        ],
+        "attackIntervalTicks": [
+          15,
+          18
+        ],
+        "moveSpeed": [
+          1.05,
+          1.25
+        ],
+        "health": [
+          34,
+          48
+        ],
+        "toughness": [
+          0.05,
+          0.12
+        ],
+        "dodgeChance": [
+          0.03,
+          0.06
+        ],
+        "retaliationChance": [
+          0.65,
+          0.8
+        ],
+        "retaliates": true,
+        "charge": {
+          "durationTicks": 70,
+          "speedMult": 1.65,
+          "damageMult": 1.4,
+          "giveUpDistance": 7
+        }
       }
     },
     "wolf": {
@@ -268,6 +379,41 @@
         "woodland": 0.56,
         "meadow": 0.26,
         "shore": 0.18
+      },
+      "combat": {
+        "damage": [
+          10,
+          14
+        ],
+        "reach": [
+          1,
+          1.15
+        ],
+        "attackIntervalTicks": [
+          10,
+          12
+        ],
+        "moveSpeed": [
+          1.12,
+          1.3
+        ],
+        "health": [
+          36,
+          50
+        ],
+        "toughness": [
+          0,
+          0.05
+        ],
+        "dodgeChance": [
+          0.05,
+          0.1
+        ],
+        "retaliationChance": [
+          0.62,
+          0.76
+        ],
+        "retaliates": true
       }
     },
     "bear": {
@@ -294,6 +440,41 @@
         "woodland": 0.18,
         "meadow": 0.08,
         "shore": 0.04
+      },
+      "combat": {
+        "damage": [
+          23,
+          31
+        ],
+        "reach": [
+          1.3,
+          1.5
+        ],
+        "attackIntervalTicks": [
+          18,
+          22
+        ],
+        "moveSpeed": [
+          0.78,
+          0.92
+        ],
+        "health": [
+          80,
+          108
+        ],
+        "toughness": [
+          0.1,
+          0.2
+        ],
+        "dodgeChance": [
+          0,
+          0.02
+        ],
+        "retaliationChance": [
+          0.72,
+          0.86
+        ],
+        "retaliates": true
       }
     },
     "fish": {
@@ -317,6 +498,41 @@
       ],
       "biomeWeights": {
         "water": 1
+      },
+      "combat": {
+        "damage": [
+          0,
+          1
+        ],
+        "reach": [
+          0.4,
+          0.5
+        ],
+        "attackIntervalTicks": [
+          18,
+          20
+        ],
+        "moveSpeed": [
+          0.68,
+          0.82
+        ],
+        "health": [
+          8,
+          12
+        ],
+        "toughness": [
+          0,
+          0
+        ],
+        "dodgeChance": [
+          0.1,
+          0.15
+        ],
+        "retaliationChance": [
+          0,
+          0
+        ],
+        "retaliates": false
       }
     },
     "chicken": {
@@ -345,6 +561,41 @@
       "biomeWeights": {
         "meadow": 0.7,
         "shore": 0.3
+      },
+      "combat": {
+        "damage": [
+          1,
+          2
+        ],
+        "reach": [
+          0.5,
+          0.6
+        ],
+        "attackIntervalTicks": [
+          14,
+          16
+        ],
+        "moveSpeed": [
+          1.05,
+          1.25
+        ],
+        "health": [
+          6,
+          10
+        ],
+        "toughness": [
+          0,
+          0
+        ],
+        "dodgeChance": [
+          0.08,
+          0.12
+        ],
+        "retaliationChance": [
+          0.08,
+          0.12
+        ],
+        "retaliates": true
       }
     }
   },
@@ -2228,58 +2479,56 @@
     },
     "pressure": {
       "attackByBiome": {
-        "meadow": 1.15,
-        "woodland": 1.15,
-        "shore": 1.15,
-        "uplands": 1.1
+        "meadow": 1.16,
+        "woodland": 0.98,
+        "shore": 1.18,
+        "uplands": 1.37
       },
       "bearAttackByBiome": {
-        "meadow": 1.65,
-        "woodland": 1.9,
-        "shore": 2,
-        "uplands": 1.8
-      },
-      "extraWolvesByBiome": {
-        "meadow": 0,
-        "woodland": 0,
-        "shore": 0,
-        "uplands": 0
-      },
-      "wolfHpMult": 1.25,
-      "defensiveDamageMult": 0.8,
-      "attackCooldownTicks": 14,
-      "pursuitTicks": 50,
-      "pursuitRadius": 9,
-      "aggroByBiome": {
-        "meadow": 1.1,
-        "woodland": 1.1,
+        "meadow": 1,
+        "woodland": 1.2,
         "shore": 1.1,
         "uplands": 1
       },
+      "extraWolvesByBiome": {
+        "meadow": 1,
+        "woodland": 2,
+        "shore": 1,
+        "uplands": 3
+      },
+      "wolfHpMult": 1,
+      "defensiveDamageMult": 0.7,
+      "pursuitTicks": 60,
+      "pursuitRadius": 9,
+      "aggroByBiome": {
+        "meadow": 1.29,
+        "woodland": 1.55,
+        "shore": 1.33,
+        "uplands": 1.37
+      },
       "speedByBiome": {
+        "meadow": 1.07,
+        "woodland": 1.11,
+        "shore": 1.09,
+        "uplands": 1.06
+      },
+      "bearAggroByBiome": {
+        "meadow": 1.35,
+        "woodland": 1.4,
+        "shore": 1.4,
+        "uplands": 1.05
+      },
+      "bearPursuitTicks": 65,
+      "bearSpeedByBiome": {
         "meadow": 1,
         "woodland": 1,
         "shore": 1,
         "uplands": 1
       },
-      "bearAggroByBiome": {
-        "meadow": 1.5,
-        "woodland": 1.5,
-        "shore": 1.5,
-        "uplands": 1.15
-      },
-      "bearAttackCooldownTicks": 11,
-      "bearPursuitTicks": 65,
-      "bearSpeedByBiome": {
-        "meadow": 1.18,
-        "woodland": 1.18,
-        "shore": 1.15,
-        "uplands": 1.15
-      },
       "extraBearsByBiome": {
-        "meadow": 4,
-        "woodland": 5,
-        "shore": 5,
+        "meadow": 1,
+        "woodland": 2,
+        "shore": 2,
         "uplands": 1
       },
       "extraBearsArriveDay": 1.5
@@ -2295,55 +2544,70 @@
     },
     "survival": {
       "meadow": {
-        "hunger": 1.85,
+        "hunger": 2.15,
         "thirst": 1.75,
-        "cold": 1.6,
-        "wetness": 2,
-        "hungerDamage": 2.3,
+        "cold": 1,
+        "wetness": 1,
+        "hungerDamage": 2.4,
         "thirstDamage": 2,
-        "coldDamage": 1.6,
-        "healing": 0.7,
-        "toolWear": 2
+        "coldDamage": 1,
+        "healing": 0.74,
+        "toolWear": 1.5
       },
       "woodland": {
-        "hunger": 1.9,
-        "thirst": 2,
-        "cold": 2.2,
-        "wetness": 2,
-        "hungerDamage": 2,
-        "thirstDamage": 2,
-        "coldDamage": 2.2,
-        "healing": 0.6,
-        "toolWear": 2
+        "hunger": 2.19,
+        "thirst": 1.81,
+        "cold": 1,
+        "wetness": 1,
+        "hungerDamage": 2.4,
+        "thirstDamage": 1.5,
+        "coldDamage": 1,
+        "healing": 0.54,
+        "toolWear": 1.5
       },
       "shore": {
-        "hunger": 2,
-        "thirst": 2.2,
-        "cold": 2.1,
-        "wetness": 2,
-        "hungerDamage": 2,
+        "hunger": 2.44,
+        "thirst": 1.98,
+        "cold": 1,
+        "wetness": 1,
+        "hungerDamage": 2.4,
         "thirstDamage": 2,
-        "coldDamage": 2.2,
-        "healing": 0.6,
-        "toolWear": 2
+        "coldDamage": 1,
+        "healing": 0.55,
+        "toolWear": 1.5
       },
       "uplands": {
-        "hunger": 1.5,
-        "thirst": 1.5,
-        "cold": 1.5,
-        "wetness": 1.4,
-        "hungerDamage": 1.5,
-        "thirstDamage": 1.5,
-        "coldDamage": 1.5,
-        "healing": 0.8,
-        "toolWear": 1.5
+        "hunger": 2.12,
+        "thirst": 1.47,
+        "cold": 0.7,
+        "wetness": 0.8,
+        "hungerDamage": 1.8,
+        "thirstDamage": 1.2,
+        "coldDamage": 0.6,
+        "healing": 0.96,
+        "toolWear": 1.2
       }
     },
     "survivalRamp": {
       "startDay": 3,
-      "fullDay": 12,
-      "earlyMult": 0.55,
-      "lateMult": 1.8
+      "fullDay": 10,
+      "earlyMult": 0.4,
+      "lateMult": 2
+    },
+    "animalVariation": {
+      "enabled": true,
+      "smallBelow": 0.33,
+      "largeAbove": 0.67,
+      "spriteScale": [
+        0.82,
+        1.22
+      ]
+    },
+    "retaliation": {
+      "perReachDifference": 0.35,
+      "outOfReachPenalty": 0.1,
+      "minChance": 0,
+      "maxChance": 0.95
     }
   }
 }

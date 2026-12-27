@@ -1,5 +1,6 @@
 // Combat, defensive decisions, fleeing and projectile recovery. Knobs: tuning.combat.
 import { dist, isWalkable, spawnGroundItem } from './world.js';
+import { animalReceiveDamage, provokeAnimal } from './animal-combat.js';
 import { getBelief, recordObservation, formatBelief, markSeen } from './memory.js';
 import { humanCanStand, litTorches, canCarry, wallBlocksAnimal, wallBlocksHuman } from './camp2.js';
 import { wearTool, ensureToolState, WEAR_TOOLS } from './tools.js';
@@ -354,7 +355,8 @@ export function assessFight(h, mem, T, threats) {
     + ((h.stats.stamina ?? 5) - 5) * D.staminaWeight
     + ((h.stats.speed ?? 5) - 5) * D.speedWeight
     + (b ? b.avgOutcome * b.confidence * D.beliefWeight : 0)
-    - (D.animalPenalty?.[target.kind] || 0);
+    - (D.animalPenalty?.[target.kind] || 0)
+    - (target.combat ? (target.combat.roll - 0.5) * (D.individualSizeWeight ?? 0.16) : 0);
   if (h.needs.stamina < 10) score -= 0.2;
   // Respect a clearly learned bad matchup; contact or being cornered still makes him defend himself.
   const learnedRisk = Boolean(b && b.trials >= 2 && b.avgOutcome <= D.avoidBeliefBelow && b.confidence >= D.avoidBeliefConfidence);
@@ -821,8 +823,11 @@ export function releasePendingSpear(sim, p) {
 export function landSpear(sim, p, hooks) {
   const T = sim.tuning, h = sim.human;
   const target = sim.world.animals.find(a => a.id === p.targetId && a.alive);
-  if (p.hit && target) {
+  const spearDamage = p.hit && target ? animalReceiveDamage(sim, target, p.dmg) : null;
+  if (p.hit && target && spearDamage !== null) {
+    p.dmg = spearDamage;
     target.hp -= p.dmg;
+    provokeAnimal(sim, target);
     addHitFx(sim, target, p.weapon, p.dmg);
     if (target.hp <= 0) {
       hooks.grantAnimalKill(sim, target, p.weapon, 0, true);
@@ -856,11 +861,17 @@ export function defensiveStrike(sim, target, hooks) {
   const hitChance = clamp(0.58 + (w.hitBonus || 0) + ((h.stats.speed ?? 5) - 5) * 0.012, 0.3, 0.96);
   h.combatStats ||= {};
   h.combatStats.defensiveStrikes = (h.combatStats.defensiveStrikes || 0) + 1;
+  let received = null;
   if (sim.rng.chance(hitChance)) {
     let dmg = Math.round((h.stats.baseAttack + w.damage) * sim.rng.range(0.85, 1.2));
     dmg = Math.max(1, Math.round(dmg * (C.pressure?.defensiveDamageMult ?? 1)));
     if (sw.exhausted) dmg = Math.max(1, Math.round(dmg * 0.7));
+    received = animalReceiveDamage(sim, target, dmg);
+  }
+  if (received !== null) {
+    const dmg = received;
     target.hp -= dmg;
+    provokeAnimal(sim, target);
     addHitFx(sim, target, id, dmg);
     learnWeaponFit(sim, id, target, true, dmg);
     if (id !== 'barehanded' && WEAR_TOOLS.includes(id)) wearTool(sim, id, C.swing.meleeWear);

@@ -2,6 +2,7 @@
 
 import { createRng } from './rng.js';
 import * as Combat from './combat.js';
+import { animalReceiveDamage, provokeAnimal, retaliationChance as animalRetaliationChance, animalName } from './animal-combat.js';
 import { isPlacementRecipe, approachPlacement, approachTree, chopTree, updateFelledTrees, } from './placement.js';
 import {
   TILE, BIOME, normalizeBiome, biomeAt, createWorld, dist, isWalkable, isWater, findNearestWaterShore,
@@ -1461,14 +1462,22 @@ function executeHumanAction(sim, dt) {
       : weapon === 'spear'
       ? T.items.spear.hitBonus + (h.skills?.spear_hunting?.level || 0) * 0.04
       : (weapon === 'axe' ? T.items.axe.hitBonus : (weapon === 'knife' ? T.items.knife.hitBonus : 0));
-    const speedRatio = h.stats.moveSpeed / (def.speed + 0.5);
+    const speedRatio = h.stats.moveSpeed / ((Combat.combatOn(T) && animal.combat ? animal.combat.moveSpeed : def.speed) + 0.5);
     const hitChance = clamp(0.42 + hitBonus + (speedRatio - 1) * 0.2, 0.2, 0.94);
 
     let damageTaken = 0;
+    let huntHit = false;
+    let huntDmg = 0;
     if (sim.rng.chance(hitChance)) {
       let dmg = Math.round((h.stats.baseAttack + weaponDmg) * sim.rng.range(0.85, 1.2));
       if (exhaustedSwing) dmg = Math.max(1, Math.round(dmg * 0.7));
+      const received = animalReceiveDamage(sim, animal, dmg);
+      if (received !== null) { huntHit = true; huntDmg = received; }
+    }
+    if (huntHit) {
+      const dmg = huntDmg;
       animal.hp -= dmg;
+      provokeAnimal(sim, animal);
       if (wType === 'spear') addSkillUse(sim, 'spear_hunting');
       if (Combat.combatOn(T)) {
         Combat.addHitFx(sim, animal, weapon, dmg);
@@ -1487,11 +1496,15 @@ function executeHumanAction(sim, dt) {
 
     const retreated = Combat.combatOn(T) && Combat.checkWolfRetreat(sim, animal, weapon);
     // Animal retaliates if still alive and has attack
-    if (animal.hp > 0 && def.attack > 0 && !retreated && !(Combat.combatOn(T) && animal.heldUntil > sim.tick)) {
-      const retaliationChance = wType === 'spear' ? 0.42 : (wType === 'axe' ? 0.58 : 0.78);
+    const individual = Combat.combatOn(T) ? animal.combat : null;
+    const canRetaliate = individual ? Boolean(def.combat?.retaliates && individual.damage > 0) : def.attack > 0;
+    if (animal.hp > 0 && canRetaliate && !retreated && !(Combat.combatOn(T) && animal.heldUntil > sim.tick)) {
+      const retaliationChance = individual
+        ? animalRetaliationChance(sim, animal, Combat.weaponDef(T, weapon).reach, dist(h.x, h.y, animal.x, animal.y))
+        : wType === 'spear' ? 0.42 : (wType === 'axe' ? 0.58 : 0.78);
       if (sim.rng.chance(retaliationChance)) {
         if (!(Combat.combatOn(T) && Combat.tryDodge(sim, animal))) {
-          damageTaken = Math.round(def.attack * sim.rng.range(0.75, 1.15));
+          damageTaken = Math.round((individual ? individual.damage : def.attack) * sim.rng.range(0.75, 1.15));
           h.needs.health = clamp(h.needs.health - damageTaken, 0, h.stats.maxHealth);
         }
       }
@@ -1815,8 +1828,11 @@ function updateProjectiles(sim, dt) {
       list.splice(i, 1);
       continue;
     }
-    if (p.hit && target && target.alive) {
+    const arrowDamage = p.hit && target && target.alive ? animalReceiveDamage(sim, target, p.dmg) : null;
+    if (p.hit && target && target.alive && arrowDamage !== null) {
+      p.dmg = arrowDamage;
       target.hp -= p.dmg;
+      provokeAnimal(sim, target);
       addSkillUse(sim, 'archery');
       if (Combat.combatOn(T)) {
         Combat.addHitFx(sim, target, 'bow', p.dmg);
@@ -1979,21 +1995,25 @@ function updateAnimals(sim, dt) {
       const fleeStep = def.fleeStepDist || 4;
       a.targetX = clamp(a.x + (dx / len) * fleeStep, 1.5, sim.world.width - 1.5);
       a.targetY = clamp(a.y + (dy / len) * fleeStep, 1.5, sim.world.height - 1.5);
-    } else if (!deterredWolf && (def.behavior === 'predator' || def.behavior === 'territorial') && (dToHuman < def.aggroDist * rampMult(sim, def, 'aggro') * (plannerEnabled(T) ? (T.planner.predatorAggroByBiome?.[sim.spawnBiome] ?? 1) : 1) * (combat ? ((a.kind === 'bear' ? T.combat.pressure?.bearAggroByBiome : T.combat.pressure?.aggroByBiome)?.[sim.spawnBiome] ?? 1) : 1)
-      || (combat && a.pursueUntil > sim.tick && dToHuman < (T.combat.pressure?.pursuitRadius ?? 0)))) {
+    } else if (!deterredWolf && (((def.behavior === 'predator' || def.behavior === 'territorial') && (dToHuman < def.aggroDist * rampMult(sim, def, 'aggro') * (plannerEnabled(T) ? (T.planner.predatorAggroByBiome?.[sim.spawnBiome] ?? 1) : 1) * (combat ? ((a.kind === 'bear' ? T.combat.pressure?.bearAggroByBiome : T.combat.pressure?.aggroByBiome)?.[sim.spawnBiome] ?? 1) : 1)
+      || (combat && a.pursueUntil > sim.tick && dToHuman < (T.combat.pressure?.pursuitRadius ?? 0))))
+      || (combat && a.chargeUntil > sim.tick && dToHuman < (def.combat?.charge?.giveUpDistance ?? 7)))) {
       a.state = 'hunt';
       if (combat && dToHuman < def.aggroDist * rampMult(sim, def, 'aggro') * (((a.kind === 'bear' ? T.combat.pressure?.bearAggroByBiome : T.combat.pressure?.aggroByBiome)?.[sim.spawnBiome]) ?? 1)) a.pursueUntil = sim.tick + (a.kind === 'bear' ? (T.combat.pressure?.bearPursuitTicks ?? T.combat.pressure?.pursuitTicks ?? 0) : (T.combat.pressure?.pursuitTicks ?? 0));
       a.targetX = h.x;
       a.targetY = h.y;
-      if (dToHuman < 1.05 && a.attackCooldown <= 0) {
-        a.attackCooldown = combat && a.kind === 'bear' ? (T.combat.pressure?.bearAttackCooldownTicks ?? T.combat.pressure?.attackCooldownTicks ?? 14) : combat && a.kind === 'wolf' ? (T.combat.pressure?.attackCooldownTicks ?? 14) : 14;
+      const ac = combat ? a.combat : null;
+      if (dToHuman < (ac ? ac.reach : 1.05) && a.attackCooldown <= 0) {
+        a.attackCooldown = ac ? ac.attackIntervalTicks : combat && a.kind === 'bear' ? (T.combat.pressure?.bearAttackCooldownTicks ?? T.combat.pressure?.attackCooldownTicks ?? 14) : combat && a.kind === 'wolf' ? (T.combat.pressure?.attackCooldownTicks ?? 14) : 14;
         const pressure = !combat ? 1 : a.kind === 'wolf' ? (T.combat.pressure?.attackByBiome?.[sim.spawnBiome] ?? 1) : a.kind === 'bear' ? (T.combat.pressure?.bearAttackByBiome?.[sim.spawnBiome] ?? 1) : 1;
+        const charge = ac && a.chargeUntil > sim.tick && a.chargeReady ? def.combat.charge : null;
+        if (charge) a.chargeReady = false;
         if (!(combat && Combat.tryDodge(sim, a))) {
-          const dmg = Math.round(def.attack * rampMult(sim, def, 'attack') * pressure * sim.rng.range(0.75, 1.1));
+          const dmg = Math.round((ac ? ac.damage : def.attack) * rampMult(sim, def, 'attack') * pressure * (charge ? charge.damageMult : 1) * sim.rng.range(0.75, 1.1));
           h.needs.health = clamp(h.needs.health - dmg, 0, h.stats.maxHealth);
           bumpAnimal(h.animalHarm, a.kind);
           markSeen(sim.memory, 'animals', a.kind, sim.tick);
-          pushPopup(sim, `${def.label} -${dmg} HP`, '#ff6b6b');
+          pushPopup(sim, `${ac ? animalName(a, def) : def.label} -${dmg} HP`, '#ff6b6b');
           const weapon = combat ? Combat.chooseWeapon(h, sim.memory, T, { melee: true }) : bestHeldWeapon(h.inventory);
           const fightingBack = combat && (h.action?.type === 'fight' || h.packStrikeTick === sim.tick || (h.combatAnim && sim.tick - h.combatAnim.tick <= 20));
           recordObservation(sim.memory, {
@@ -2057,7 +2077,8 @@ function updateAnimals(sim, dt) {
       const d = Math.hypot(dx, dy);
       if (d > 0.1) {
         const mult = a.state === 'retreat' ? (T.combat?.wolf.retreatSpeedMult ?? 1.25) : a.state === 'flee' ? 1.15 : (a.state === 'hunt' ? 1.05 : 0.6);
-        const step = def.speed * (a.state === 'hunt' ? rampMult(sim, def, 'speed') * (combat && (a.kind === 'wolf' || a.kind === 'bear') ? ((a.kind === 'bear' ? T.combat.pressure?.bearSpeedByBiome?.[sim.spawnBiome] : undefined) ?? T.combat.pressure?.speedByBiome?.[sim.spawnBiome] ?? 1) : 1) : 1) * mult * dt;
+        const chargeSpeed = combat && a.chargeUntil > sim.tick && a.state === 'hunt' ? (def.combat?.charge?.speedMult ?? 1) : 1;
+        const step = (combat && a.combat ? a.combat.moveSpeed : def.speed) * chargeSpeed * (a.state === 'hunt' ? rampMult(sim, def, 'speed') * (combat && (a.kind === 'wolf' || a.kind === 'bear') ? ((a.kind === 'bear' ? T.combat.pressure?.bearSpeedByBiome?.[sim.spawnBiome] : undefined) ?? T.combat.pressure?.speedByBiome?.[sim.spawnBiome] ?? 1) : 1) : 1) * mult * dt;
         let nx = a.x + (dx / d) * Math.min(step, d);
         let ny = a.y + (dy / d) * Math.min(step, d);
         a.facing = dx < 0 ? 'left' : 'right';

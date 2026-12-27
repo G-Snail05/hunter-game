@@ -3,6 +3,7 @@
 // dynamic water edges, weather particles, firelight glow, and code-driven day/night tint.
 
 import { TILE, BIOME, isWater, isMountain } from './world.js';
+import { animalName } from './animal-combat.js';
 import { CAMP2_SPRITES, wallSpriteKey } from './camp2.js';
 import { carcassSpriteKey, toolsItemArtKey } from './tools.js';
 import { toolAnimation } from './anims.js';
@@ -358,9 +359,19 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
       y: a.y * step,
       draw() {
         if (a.skeletonGone) return;
-        if (drawCombatAnimal(ctx, art, sim, a, timeSec, step, scale)) return;
-        const sp = resolveAnimalSprite(art, a, timeSec);
-        if (sp) drawAnchored(ctx, sp, a.x * step, a.y * step + 4, scale);
+        const size = a.combat?.spriteScale ?? 1;
+        if (size !== 1) {
+          const ax = a.x * step, ay = a.y * step + 4;
+          ctx.save();
+          ctx.translate(ax, ay);
+          ctx.scale(size, size);
+          ctx.translate(-ax, -ay);
+        }
+        if (!drawCombatAnimal(ctx, art, sim, a, timeSec, step, scale)) {
+          const sp = resolveAnimalSprite(art, a, timeSec);
+          if (sp) drawAnchored(ctx, sp, a.x * step, a.y * step + 4, scale);
+        }
+        if (size !== 1) ctx.restore();
       }
     });
   }
@@ -481,6 +492,18 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
   // 4. Floating belief/thought popups
   ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = 'center';
+  const targetId = sim.human.alive && (sim.human.action?.type === 'fight' || sim.human.action?.type === 'hunt') ? sim.human.action.targetId : null;
+  if (targetId != null) {
+    const target = world.animals.find(a => a.id === targetId && a.alive);
+    if (target?.combat && inView(target.x, target.y, 2)) {
+      const label = animalName(target, T.animals[target.kind]);
+      const lx = target.x * step, ly = target.y * step - 22 * scale * target.combat.spriteScale;
+      ctx.fillStyle = '#1a1030';
+      ctx.fillText(label, lx + 1, ly + 1);
+      ctx.fillStyle = '#fff4d6';
+      ctx.fillText(label, lx, ly);
+    }
+  }
   for (const p of sim.popups) {
     const alpha = Math.min(1, p.ttl / 10);
     ctx.globalAlpha = alpha;

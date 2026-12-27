@@ -1,4 +1,5 @@
 // Tile-map biome generator and spatial helpers (48x36 multi-biome valley).
+import { rollAnimalCombat } from './animal-combat.js';
 
 export const TILE = {
   GRASS: 'grass',
@@ -424,6 +425,9 @@ export function createWorld(tuning, spawnBiomeOrClimate, rng) {
   const world = {
     width: w,
     height: h,
+    animalStatsEnabled: Boolean(tuning.combat?.enabled && tuning.combat.animalVariation?.enabled),
+    animalStatsSeed: ((rng.seed ?? 0) ^ 0x5bd1e995) >>> 0,
+    animalVariation: tuning.combat?.animalVariation || null,
     tiles,
     biomes,
     variants,
@@ -620,6 +624,7 @@ export function spawnAnimal(world, kind, def, rng, nearPos = null) {
     stateTimer: rng.int(15, 60),
     attackCooldown: 0
   };
+  rollAnimalCombat(world, a, def);
   world.animals.push(a);
   return a;
 }

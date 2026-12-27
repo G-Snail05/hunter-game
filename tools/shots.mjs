@@ -191,6 +191,73 @@ try {
       }
       await p.evaluate(() => { const g = window.__game; g.ui.openJournal('stats'); g.ui.updateGame(g.sim, true); });
       await snap(String(n++).padStart(2, '0') + '-journal-stats.png', 'journal', false);
+      await p.locator('[data-jact="close"]').click();
+      const variants = await p.evaluate(async () => {
+        const g = window.__game, sim = g.sim, h = sim.human, w = sim.world;
+        const W = await import('./js/world.js');
+        const A = await import('./js/animal-combat.js');
+        w.animals = []; w.fires = []; w.projectiles = []; w.combatFx = [];
+        sim.popups = [];
+        h.combatAnim = null; h.pose = 'idle'; h.inventory = { spear: 1 };
+        const pick = variant => {
+          for (let i = 0; i < 500; i++) {
+            const a = W.spawnAnimal(w, 'wolf', g.tuning.animals.wolf, sim.rng, { x: h.x, y: h.y });
+            w.animals.pop();
+            if (a.combat.variant === variant && (variant === 'small' ? a.combat.roll < 0.12 : a.combat.roll > 0.88)) return a;
+          }
+          throw new Error('no wolf variant ' + variant);
+        };
+        const small = pick('small'), large = pick('large');
+        small.x = h.x - 1.7; small.y = h.y - 0.7; small.facing = 'right'; small.state = 'idle';
+        large.x = h.x + 1.8; large.y = h.y - 0.7; large.facing = 'left'; large.state = 'idle';
+        w.animals.push(small, large);
+        for (const a of w.animals) {
+          sim.popups.push({ x: a.x, y: a.y - 1.15, text: A.animalName(a, g.tuning.animals.wolf), color: '#fff4d6', ttl: 28 });
+        }
+        const M = await import('./js/memory.js');
+        M.markSeen(sim.memory, 'animals', 'wolf', sim.tick);
+        g.camera.follow();
+        g.ui.updateGame(sim, true);
+        return w.animals.map(a => ({ name: A.animalName(a, g.tuning.animals.wolf), ...a.combat }));
+      });
+      console.log(JSON.stringify(variants));
+      await p.locator('canvas').first().scrollIntoViewIfNeeded();
+      await snap(String(n++).padStart(2, '0') + '-wolf-variants.png', 'wolf variants', false);
+      await p.evaluate(async () => {
+        const g = window.__game, sim = g.sim, h = sim.human, w = sim.world;
+        const W = await import('./js/world.js');
+        const A = await import('./js/animal-combat.js');
+        w.animals = []; sim.popups = [];
+        const kinds = ['rabbit', 'deer', 'boar', 'bear', 'chicken'];
+        kinds.forEach((kind, i) => {
+          const a = W.spawnAnimal(w, kind, g.tuning.animals[kind], sim.rng, {
+            x: h.x + (i % 2 === 0 ? -1.8 : 1.8),
+            y: h.y - 1.5 + Math.floor(i / 2) * 1.5
+          });
+          a.state = 'idle';
+          sim.popups.push({ x: a.x, y: a.y - 1.0, text: A.animalName(a, g.tuning.animals[kind]), color: '#fff4d6', ttl: 28 });
+        });
+        g.ui.updateGame(sim, true);
+      });
+      await snap(String(n++).padStart(2, '0') + '-animal-species.png', 'animal species', false);
+      await p.evaluate(async () => {
+        const g = window.__game, sim = g.sim, h = sim.human, w = sim.world;
+        const W = await import('./js/world.js');
+        w.animals = []; sim.popups = [];
+        for (const variant of ['small', 'large']) {
+          for (let i = 0; i < 500; i++) {
+            const a = W.spawnAnimal(w, 'wolf', g.tuning.animals.wolf, sim.rng, { x: h.x + (variant === 'small' ? -1.7 : 1.8), y: h.y });
+            if (a.combat.variant === variant) break;
+            w.animals.pop();
+          }
+        }
+        g.ui.updateGame(sim, true);
+        g.ui.openJournal('animals');
+        g.ui.updateGame(sim, true);
+      });
+      await p.locator('[data-jentry="wolf"]').click();
+      await p.getByText('Combat Traits', { exact: true }).evaluate(e => e.scrollIntoView({ block: 'center' }));
+      await snap(String(n++).padStart(2, '0') + '-journal-wolf-variants.png', 'journal wolf variants', false);
       await ctx.close();
       continue;
     }
