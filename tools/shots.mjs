@@ -1,6 +1,6 @@
 // Captures first-playable screenshots at phone360, phone390, and desktop,
 // and verifies zero console errors and zero horizontal overflow.
-// Usage: node tools/shots.mjs [outDir] [--planner | --ui-polish]
+// Usage: node tools/shots.mjs [outDir] [--planner | --ui-polish | --ledger]
 
 import { chromium } from 'playwright-core';
 import http from 'node:http';
@@ -76,6 +76,63 @@ try {
       await p.screenshot({ path: path.join(OUT, `${name}-${file}`), fullPage });
       console.log('shot', `${name}-${file}`);
     };
+
+    if (process.argv.includes('--ledger')) {
+
+        if (name !== 'phone390') { await ctx.close(); continue; }
+        await p.goto(BASE + '?autostart=1&biome=meadow&seed=1000&ff=5460&noevents=1&pause=1', { waitUntil: 'networkidle' });
+        await p.waitForSelector('#ledger-panel details');
+        const first = await p.evaluate(() => {
+          const g=window.__game, sim=g.sim;
+          for(let i=0;i<100 && sim.stage.level<2;i++) g.stepSim(sim);
+          g.ui.openJournal('discoveries');
+          g.ui.updateGame(sim,true);
+          return {stage:sim.stage,journal:sim.memory.planner.journal};
+        });
+        console.log('journal',JSON.stringify(first));
+        await p.getByText(/Reached stage 2: Settle/).first().evaluate(e=>e.scrollIntoView({block:'center'}));
+        await snap('03-journal-stage-up.png','journal',false);
+
+        await p.goto(BASE + '?autostart=1&biome=meadow&seed=1000&ff=12668&noevents=1&pause=1', { waitUntil: 'networkidle' });
+        await p.waitForSelector('#ledger-panel details');
+        const state=await p.evaluate(async()=>{
+          const g=window.__game,sim=g.sim,h=sim.human,c=sim.world.camp;
+          const {updateLedger}=await import('./js/ledger.js');
+          // Demonstrate mixed upkeep states on the established camp.
+          if(c.walls.length){c.walls[0].state='damaged';c.walls[0].hp=1;}
+          const fuel=g.tuning.camp2?.torchFuelTicks||800;
+          c.torches=[{x:c.x+1,y:c.y,state:'lit',fuel:Math.round(fuel*.7),maxFuel:fuel},{x:c.x-1,y:c.y,state:'lit',fuel,maxFuel:fuel}];
+          h.inventory.spear=1;h.inventory.knife=1;h.inventory.axe=1;
+          h.durability={...h.durability,spear:20,knife:85,axe:65};
+          updateLedger(sim,true);
+          g.ui.updateGame(sim,true);
+          return {stage:sim.stage.level,alive:h.alive,ledger:document.querySelector('#ledger-panel').innerText};
+        });
+        console.log(JSON.stringify(state));
+        await p.locator('#ledger-panel .ledger-detail summary').click();
+        await p.locator('#ledger-panel').evaluate(e=>e.scrollIntoView({block:'center'}));
+        await snap('01-camp-ledger.png','ledger',false);
+        await p.locator('#ledger-panel > details > summary').click();
+        const collapsed=await p.locator('#ledger-panel > details').evaluate(e=>!e.open);
+        if(!collapsed)errs.push('ledger did not collapse');
+        await p.locator('#ledger-panel > details > summary').click();
+
+        await p.locator('#ledger-panel > details > summary').click();
+        await p.locator('#stage-panel > details > summary').click();
+        await p.evaluate(()=>{const g=window.__game;g.ui.updateGame(g.sim,true);});
+        await p.locator('#stage-panel').evaluate(e=>e.scrollIntoView({block:'center'}));
+        await snap('02-stage-locked.png','stages',false);
+        const visible=await p.evaluate(()=>{
+          const b=document.querySelector('.stage-badge').getBoundingClientRect();
+          return {top:b.top,bottom:b.bottom,height:innerHeight,badge:document.querySelector('.stage-badge').textContent};
+        });
+        console.log('badge',visible);
+        await p.locator('.stage-badge').evaluate(e=>e.scrollIntoView({block:'center'}));
+        await snap('02a-stage-badge.png','stage-badge',false);
+
+        await ctx.close();continue;
+
+    }
 
     if (process.argv.includes('--ui-polish')) {
       if (name !== 'phone390') { await ctx.close(); continue; }

@@ -72,6 +72,7 @@ export function registerPlannerTests(test, tuning) {
     h.inventory = { spear: 1, knife: 1, flint: 1, stick: 0 };
     h.durability = { spear: 40, knife: 100 };
     h.inventory.meat_dried = 4;
+    sim.stage.level = 3; // walls unlock in the Fortify stage
     const p = generatePlan(sim, 'test');
     assert.ok(p.tasks.length >= 2 && p.tasks.length <= 4);
     assert.ok(p.tasks.some(t => t.kind === 'repair' && t.toolId === 'spear'), 'worn spear should be planned for repair');

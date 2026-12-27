@@ -12,6 +12,7 @@ import {
 import { decideAction, bestHeldWeapon, goalKeyOf } from './ai.js';
 import { updatePlanner, computeStock, applyPlannerDecision, recordPlanWork, planThought, plannerEnabled, plannerTier, isUrgent, recordPlanRouteFailure } from './planner.js';
 export { suggestTask } from './planner.js';
+import { stagesEnabled, stageLevel, actionUnlocked, initStages } from './stages.js';
 import {
   seedFibre, spawnCampResources, updateSpoilage, enforceCarryLimit, canCarry, carryWeight, carryCapacity,
   grantKillExtras, grantLogFromChop, placeCampOutput, recipeAlreadyBuilt, updateTorches, updateWallDamage,
@@ -123,6 +124,7 @@ export function createSim({ seed = 42, biome = null, climate = null, genes = {},
 
   seedFibre(sim);
   sim.human.nudgeBias = {};
+  if (stagesEnabled(sim.tuning)) initStages(sim);
   updatePlanner(sim);
   pushLog(sim, `Day 1: Born in the ${biomeCfg.label.toLowerCase()} with instincts only.`, 'milestone');
   return sim;
@@ -393,6 +395,8 @@ export function stepSim(sim) {
         }
       }
     }
+    // Legacy commitment must not restore an action locked by the current stage.
+    if (stagesEnabled(T) && decided && !actionUnlocked(T, stageLevel(sim), decided)) decided = chosen;
     sim.decisionTraces.push(trace);
     if (sim.decisionTraces.length > T.sim.traceHistoryLimit) {
       sim.decisionTraces.shift();
@@ -688,6 +692,7 @@ export function gatherPerceptions(sim) {
     toolBroke: h.toolBroke || null,
     fishNearShore: nearestWaterShore ? fishNearby(sim, nearestWaterShore.x, nearestWaterShore.y) : 0,
     storageHas: sim.world.camp?.basket?.items || {},
+    stage: stagesEnabled(T) ? stageLevel(sim) : null,
     stock: plannerEnabled(T) && plannerTier(h.stats.intelligence, T) !== 'low' ? computeStock(sim) : null
   };
 }

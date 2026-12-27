@@ -9,6 +9,8 @@ import { itemArtKey } from './render.js';
 import { WEAR_TOOLS, toolsItemArtKey, durabilityBarKey } from './tools.js';
 import { createJournal } from './journal.js';
 import { SUGGESTIONS, suggestionsLeft, plannerTier } from './planner.js';
+import { createLedgerUI, stageBadge } from './ledger-ui.js';
+import { suggestionUnlocked } from './stages.js';
 
 const NEED_META = [
   { key: 'hunger',  label: 'Hunger',  icon: 'icon_need_hunger',  color: '#e65a5a' },
@@ -178,6 +180,8 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
             <div class="needs-grid" id="needs-grid"></div>
             <div class="inv-strip" id="inv-strip"></div>
             <div class="plan-panel" id="plan-panel"></div>
+            <div class="stage-panel" id="stage-panel"></div>
+            <div class="ledger-panel" id="ledger-panel"></div>
           </div>
 
           <div class="panel-col">
@@ -313,6 +317,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
         <span class="chip">Day ${sim.day} · ${clock}${sim.isNight ? ' 🌙' : ' ☀️'}</span>
         <span class="chip">${tuning.biomes?.[sim.currentBiome]?.label || tuning.climates[sim.climateId].label}</span>
         <span class="chip">${wLabel} · ${tempText}</span>
+        ${stageBadge(sim)}
         ${campChip}
       `;
     }
@@ -399,6 +404,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     }
 
     renderPlanPanel(sim);
+    renderLedgerUI(sim);
 
     // Active tab body (Log / Nudges)
     const tabBody = root.querySelector('#tab-body');
@@ -471,6 +477,8 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     `;
   }
 
+  const renderLedgerUI = createLedgerUI(root);
+
   function renderPlanPanel(sim) {
     const el = root.querySelector('#plan-panel');
     if (!el) return;
@@ -488,8 +496,8 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     }
     const food = p && typeof p.foodDays === 'number' ? ' · Food ' + p.foodDays.toFixed(1) + 'd' : '';
     const horizon = p && p.tier === 'high' ? 'Tonight & tomorrow' : 'Today';
-    const chips = Object.values(SUGGESTIONS).map(sg => {
-      const needsCamp = (sg.id === 'walls' || sg.id === 'camp') && !sim.world.camp;
+    const chips = Object.values(SUGGESTIONS).filter(sg => suggestionUnlocked(sim, sg.id)).map(sg => {
+      const needsCamp = ['walls', 'camp', 'storage', 'torches'].includes(sg.id) && !sim.world.camp;
       const disabled = left <= 0 || !h.alive || needsCamp;
       return '<button class="suggest-chip" data-suggest="' + sg.id + '"' + (disabled ? ' disabled' : '') + (needsCamp ? ' title="Needs a camp"' : '') + '>' + escapeHtml(sg.label) + '</button>';
     }).join('');

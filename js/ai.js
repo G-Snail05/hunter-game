@@ -6,6 +6,7 @@ import { getBelief, beliefKey, hasDiscovery } from './memory.js';
 import { camp2Candidates } from './camp2.js';
 import { toolsCandidates } from './tools.js';
 import { adjustHunt } from './planner.js';
+import { filterStageCandidates } from './stages.js';
 
 export function computeUrgencies(needs, isNight, tuning) {
   const ai = tuning.ai;
@@ -520,6 +521,7 @@ export function decideAction(inputs, mem, tuning, rng) {
     curiosity: curiosityScale * 0.35
   });
 
+  const stageFiltered = filterStageCandidates(candidates, inputs, tuning);
   candidates.sort((a, b) => b.total - a.total);
   const cooldowns = inputs.goalCooldowns || null;
   const cooled = c => cooldowns && c.type !== 'flee' && cooldowns[goalKeyOf(c)] > inputs.tick;
@@ -527,6 +529,7 @@ export function decideAction(inputs, mem, tuning, rng) {
 
   const trace = {
     tick,
+    ...(inputs.stage ? { stage: inputs.stage, stageFiltered } : {}),
     inputs: {
       needs: { ...needs },
       urgencies,

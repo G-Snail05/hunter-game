@@ -1159,3 +1159,69 @@ details.instincts-box ul {
   font-size: 18px;
   line-height: 1;
 }
+
+/* --- Camp ledger and progression stages --- */
+.ledger-panel, .stage-panel {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.ledger-panel:empty, .stage-panel:empty { display: none; }
+.ledger-panel summary, .stage-panel summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  min-height: 22px;
+}
+.ledger-panel summary strong, .stage-panel summary strong { color: var(--accent); }
+.ledger-panel > details > summary > span:last-child,
+.stage-panel > details > summary > span:last-child {
+  float: right;
+  font-size: 12px;
+}
+.ledger-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; }
+.ledger-line {
+  display: grid;
+  grid-template-columns: 10px 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.ledger-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+.ledger-green > .ledger-dot { background: var(--good); }
+.ledger-amber > .ledger-dot { background: #f2c14e; }
+.ledger-red > .ledger-dot { background: var(--bad); }
+.ledger-none { color: var(--muted); }
+.ledger-none > .ledger-dot { background: #5d5478; }
+.ledger-name { color: var(--text); font-weight: 600; }
+.ledger-text { color: var(--muted); overflow-wrap: anywhere; }
+.ledger-due {
+  font-size: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 5px;
+  color: var(--accent);
+}
+.ledger-detail { margin: -2px 0 0 16px; font-size: 11px; color: var(--muted); }
+.ledger-detail summary { font-size: 11px; min-height: 0; }
+.ledger-tools { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
+.ledger-tools > span { display: inline-flex; align-items: center; gap: 4px; }
+.stage-list { margin-top: 8px; }
+.stage-list .plan-mark { font-size: 10px; }
+.stage-current { color: #fff6d6; }
+.stage-done { color: var(--muted); }
+.stage-locked, .stage-future { color: var(--muted); opacity: 0.7; }
+.stage-progress { margin-top: 8px; color: var(--text); font-size: 12px; }
+.stage-reqs { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.stage-reqs .req-done { color: var(--good); }
+.chip.stage-badge { border-color: var(--accent); color: var(--accent); }

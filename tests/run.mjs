@@ -1,6 +1,7 @@
 // Headless seeded test suite & balance report for the Hunter-Gatherer AI game.
 // Run: node tests/run.mjs
 
+import { registerLedgerTests } from './ledger.mjs';
 import assert from 'node:assert/strict';
 import { registerPlannerTests } from './planner.mjs';
 import { temperaturePosition, temperatureText, inventoryCount, randomSeed } from '../js/ui-format.js';
@@ -375,6 +376,8 @@ test('All 11 crafting recipes work and knife is not consumed when making string'
   h.inventory.string = (h.inventory.string || 0) + 3;
   runCraft('axe');
   assert.ok((h.inventory.axe || 0) >= 1, 'stone axe crafted');
+  // The human may have eaten or scorched the first piece; keep meat available to cook.
+  if (!(h.inventory.meat_cooked >= 1)) h.inventory.meat_raw = Math.max(3, h.inventory.meat_raw || 0);
   h.action = { type: 'cook', targetPos: { x: sim.world.fires[0].x, y: sim.world.fires[0].y }, label: 'Cook' };
   h.x = sim.world.fires[0].x; h.y = sim.world.fires[0].y;
   for (let i = 0; i < 240 && !(h.inventory.meat_cooked >= 1); i++) {
@@ -385,6 +388,8 @@ test('All 11 crafting recipes work and knife is not consumed when making string'
   h.inventory.hide = (h.inventory.hide || 0) + 2;
   runCraft('clothing');
   assert.ok(h.wearingClothing, 'clothing crafted & worn');
+  // Supply enough hide for the bed and a possible crafting failure.
+  h.inventory.hide = Math.max(h.inventory.hide || 0, 3);
   runCraft('bed');
   assert.ok(sim.world.camp.bed, 'bed built at camp');
   h.inventory.hide = (h.inventory.hide || 0) + 3;
@@ -617,6 +622,7 @@ test('Intel minimum blocks complex recipes', () => {
   sim.human.inventory.stick = 2;
   sim.human.inventory.string = 2;
   sim.memory.discoveries.bow = { day: 1, tick: 1, label: 'Bow' };
+  sim.stage.level = 3; // bows unlock in the Fortify stage
   const base = gatherPerceptions(sim);
   const low = decideAction({ ...base, stats: { ...base.stats, intelligence: 5 }, inventory: { ...base.inventory, stick: 2, string: 2 } }, sim.memory, tuning, sim.rng);
   const high = decideAction({ ...base, stats: { ...base.stats, intelligence: 9 }, inventory: { ...base.inventory, stick: 2, string: 2 } }, sim.memory, tuning, sim.rng);
@@ -1082,6 +1088,7 @@ test('Tools remain a single inventory entry per tool during normal play', () => 
 });
 
 registerPlannerTests(test, tuning);
+registerLedgerTests(test, tuning);
 
 console.log(`\nResults: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

@@ -2,6 +2,8 @@
 import { storageCount, canCarry } from './camp2.js';
 import { recordObservation, getBelief } from './memory.js';
 import { isWalkable, TILE } from './world.js';
+import { ledgerEnabled, updateLedger, ledgerJob } from './ledger.js';
+import { stagesEnabled, stageLevel, stageDef, recipeUnlocked, actionUnlocked, suggestionUnlocked, taskUnlocked, updateStages } from './stages.js';
 
 export const SUGGESTIONS = {
   hunt:   { id: 'hunt',   label: 'Hunt' },
@@ -9,7 +11,9 @@ export const SUGGESTIONS = {
   fibre:  { id: 'fibre',  label: 'Gather fibre' },
   walls:  { id: 'walls',  label: 'Build walls' },
   explore:{ id: 'explore',label: 'Explore' },
-  camp:   { id: 'camp',   label: 'Stay near camp' }
+  camp:   { id: 'camp',   label: 'Stay near camp' },
+  storage:{ id: 'storage',label: 'Build storage' },
+  torches:{ id: 'torches',label: 'Make torches' }
 };
 
 const FOOD = ['meat_raw', 'meat_cooked', 'meat_dried', 'fish_raw', 'fish_cooked'];
@@ -117,6 +121,7 @@ export function computeStock(sim) {
 function allowed(sim, id) {
   const T = sim.tuning, r = T.recipes[id];
   if (!r) return false;
+  if (!recipeUnlocked(T, stageLevel(sim), id)) return false;
   const min = T.crafting?.minIntel?.[id];
   if (min !== undefined && sim.human.stats.intelligence < min) return false;
   if (r.requiresCamp && !sim.world.camp) return false;
@@ -231,8 +236,11 @@ export function generatePlan(sim, reason = 'day start') {
   const list = [];
   const add = t => { if (t) list.push(t); };
 
+  const ledger = ledgerEnabled(T) ? updateLedger(sim, true) : null;
+  const due = id => ledger ? Boolean(ledgerJob(ledger, id)) : null;
+
   // Food: mid intelligence notices stock; high intelligence also plans for tomorrow.
-  if (s.foodDays < s.desiredFoodDays) {
+  if (ledger ? (due('food') || s.foodDays < s.desiredFoodDays) : s.foodDays < s.desiredFoodDays) {
     if (inv.spear > 0 || inv.bow > 0 || inv.knife > 0 || inv.axe > 0 || h.needs.hunger < 50) {
       add(huntTask(sim, s, s.foodDays < 0.4 ? 90 : 65));
     } else {
@@ -241,7 +249,7 @@ export function generatePlan(sim, reason = 'day start') {
   }
 
   // Fire and warmth
-  if (!campLit(sim)) {
+  if (ledger ? due('fire') : !campLit(sim)) {
     const missing = {};
     if (!(inv.flint > 0)) missing.flint = 1;
     if (!(inv.stick > 0)) missing.stick = 1;
@@ -263,8 +271,18 @@ export function generatePlan(sim, reason = 'day start') {
     else if (!c.bed && allowed(sim, 'bed') && s.stock.hide >= 1) add(craftTask(sim, 'bed', 'Build hide bed', 52, { preGather: true }));
   }
 
+  // Maintenance jobs flagged by the camp ledger.
+  if (ledger) {
+    for (const j of ledger.jobs) {
+      if (j.kind === 'fire' || j.kind === 'food') continue;
+      if (j.id === 'torches' && !(high || sim.isNight || sim.dayProgress > 0.6)) continue;
+      if (j.id === 'waterskin' && !(high || (h.waterskinWater || 0) === 0)) continue;
+      add(ledgerTask(sim, j));
+    }
+  }
+
   // Tool wear
-  if (c) {
+  if (c && !ledger) {
     for (const id of TOOLS) {
       const broken = !(inv[id] > 0) && h.toolBroke === id;
       if (broken || (inv[id] > 0 && (h.durability?.[id] ?? 100) < P.repairBelow)) {
@@ -303,7 +321,11 @@ export function generatePlan(sim, reason = 'day start') {
   // Torches
   if (c) {
     const torches = c.torches || [];
-    if (torches.some(t => t.state !== 'lit' || t.fuel < (T.camp2?.torchRefuelBelow ?? 120)) && (high || sim.isNight || sim.dayProgress > 0.6)) {
+    if (ledger) {
+      if (!due('torches') && torches.length < 2 && s.stock.fat > 0 && allowed(sim, 'torch') && (high || sim.isNight)) {
+        add(craftTask(sim, 'torch', 'Make a torch for tonight', 56, { preGather: high }));
+      }
+    } else if (torches.some(t => t.state !== 'lit' || t.fuel < (T.camp2?.torchRefuelBelow ?? 120)) && (high || sim.isNight || sim.dayProgress > 0.6)) {
       add(newTask(sim, 'upkeep', 'Tend camp torches', { type: 'torch' }, { actions: ['tend_torch'], priority: high ? 70 : 54 }));
     } else if (torches.length < 2 && s.stock.fat > 0 && allowed(sim, 'torch') && (high || sim.isNight)) {
       add(craftTask(sim, 'torch', 'Make a torch for tonight', 56, { preGather: high }));
@@ -317,7 +339,9 @@ export function generatePlan(sim, reason = 'day start') {
   }
 
   // Waterskin
-  if (inv.waterskin > 0 && (h.waterskinWater || 0) < (T.tools?.waterskinCapacity ?? 3)) {
+  if (ledger && inv.waterskin > 0) {
+    // Refilling is handled by the ledger above.
+  } else if (inv.waterskin > 0 && (h.waterskinWater || 0) < (T.tools?.waterskinCapacity ?? 3)) {
     if (high || (h.waterskinWater || 0) === 0) {
       add(newTask(sim, 'water', 'Fill waterskin', { type: 'waterskin' }, { actions: ['fill_waterskin'], priority: high ? 64 : 46 }));
     }
@@ -344,8 +368,43 @@ export function generatePlan(sim, reason = 'day start') {
     }
   }
 
-  if (c && (c.basket || c.rack) && Object.entries(inv).some(([k, n]) => n > 0 && ['meat_raw', 'hide', 'log'].includes(k) && n >= 2)) {
+  if (!ledger && c && (c.basket || c.rack) && Object.entries(inv).some(([k, n]) => n > 0 && ['meat_raw', 'hide', 'log'].includes(k) && n >= 2)) {
     add(newTask(sim, 'upkeep', 'Store surplus at camp', { type: 'deposit' }, { actions: ['deposit'], priority: 45 }));
+  }
+
+  // Work toward the key builds of the current stage.
+  if (stagesEnabled(T)) {
+    const def = stageDef(T, stageLevel(sim));
+    let added = 0;
+    for (const id of def?.goals || []) {
+      if (added >= (high ? 2 : 1)) break;
+      if (!allowed(sim, id)) continue;
+      if (id === 'fence') {
+        if (c && s.wallSlotsLeft > 0) {
+          const existing = list.find(t => t.kind === 'walls');
+          if (existing) { existing.priority = Math.max(existing.priority, 76); added++; }
+        }
+        continue;
+      }
+      if (countMade(sim, id) > 0) continue;
+      if (id === 'bed' && c?.tent) continue;
+      if (id === 'clothing' && !cold) continue;
+      const r = T.recipes[id];
+      const missing = Object.keys(r.inputs || {}).filter(k => (inv[k] || 0) < r.inputs[k]);
+      if (missing.length && !high) {
+        const k = missing[0];
+        if (['stick', 'fibre', 'stone', 'flint'].includes(k) && !list.some(t => t.kind === 'gather' && t.items.includes(k))) {
+          add(gatherTask(sim, k, s.stock[k] + (r.inputs[k] - (inv[k] || 0)), 'Gather ' + plural(k) + ' for ' + r.label.toLowerCase(), 63));
+          added++;
+        }
+        continue;
+      }
+      if (missing.some(k => !MATERIALS.includes(k))) continue;
+      const existing = list.find(t => t.kind === 'craft' && t.recipes[0] === id);
+      if (existing) existing.priority = Math.max(existing.priority, 68);
+      else add(craftTask(sim, id, 'Make ' + r.label.toLowerCase(), 68, { preGather: high }));
+      added++;
+    }
   }
 
   // Fallbacks so every plan has at least two tasks.
@@ -363,6 +422,7 @@ export function generatePlan(sim, reason = 'day start') {
   for (const t of list) {
     if (tasks.length >= Math.max(count, kept.length)) break;
     if (taskDone(sim, t, s)) continue;
+    if (!taskUnlocked(sim, t)) continue;
     if (tasks.some(x => x.label === t.label || (x.kind === t.kind && x.kind !== 'gather' && x.kind !== 'craft' && x.kind !== 'repair'))) continue;
     if (t.kind === 'gather' && tasks.some(x => x.kind === 'gather' && x.items.some(i => t.items.includes(i)))) continue;
     tasks.push(t);
@@ -387,6 +447,42 @@ export function generatePlan(sim, reason = 'day start') {
   return h.plan;
 }
 
+function ledgerTask(sim, j) {
+  return newTask(sim, j.kind, j.label, { ...j.cond }, {
+    actions: [...(j.actions || [])], items: [...(j.items || [])], priority: j.priority,
+    ...(j.toolId ? { toolId: j.toolId } : {}), ledgerJob: j.id
+  });
+}
+
+// Add newly due, urgent maintenance when returning from a survival interruption.
+function syncLedgerTasks(sim) {
+  const h = sim.human, p = h.plan;
+  if (!p || !ledgerEnabled(sim.tuning) || plannerTier(h.stats.intelligence, sim.tuning) === 'low') return null;
+  const ledger = updateLedger(sim);
+  if (!ledger) return null;
+  for (const j of ledger.jobs) {
+    if (j.status !== 'red' || j.kind === 'fire' || j.kind === 'food') continue;
+    if (p.tasks.some(t => t.ledgerJob === j.id)) continue;
+    const t = ledgerTask(sim, j);
+    if (taskDone(sim, t)) continue;
+    const open = p.tasks.filter(x => x.status === 'pending' || x.status === 'active');
+    if (p.tasks.length >= 4) {
+      let drop = -1;
+      for (let i = p.tasks.length - 1; i >= 0; i--) if (p.tasks[i].status === 'done' || p.tasks[i].status === 'skipped') { drop = i; break; }
+      if (drop < 0) for (let i = p.tasks.length - 1; i >= 0; i--) {
+        const x = p.tasks[i];
+        if (!x.suggested && x.id !== p.currentId && !x.ledgerJob) { drop = i; break; }
+      }
+      if (drop < 0) continue;
+      p.tasks.splice(drop, 1);
+    }
+    p.tasks.push(t);
+    delete p.finishedTick;
+    if (!open.some(x => x.suggested)) return t;
+  }
+  return null;
+}
+
 function plural(k) {
   return ({ stick: 'sticks', log: 'logs', stone: 'stone', flint: 'flint', fibre: 'fibre', hide: 'hides', feather: 'feathers' })[k] || k;
 }
@@ -409,7 +505,9 @@ function selectNext(sim) {
   const p = sim.human.plan;
   if (!p) return null;
   const open = p.tasks.filter(t => t.status === 'pending' || t.status === 'active');
-  const next = open.find(t => t.suggested) || open[0] || null;
+  const prev = p.tasks.find(t => t.id === p.currentId);
+  const resume = prev?.resumeAfter ? open.find(t => t.id === prev.resumeAfter) : null;
+  const next = open.find(t => t.suggested) || resume || open[0] || null;
   for (const t of open) t.status = t === next ? 'active' : 'pending';
   p.currentId = next ? next.id : null;
   return next;
@@ -418,6 +516,16 @@ function selectNext(sim) {
 export function updatePlanner(sim) {
   const T = sim.tuning;
   if (!plannerEnabled(T)) return;
+  updateLedger(sim);
+  updateStages(sim);
+  if (sim.stage && sim.stage.replanned === false) {
+    sim.stage.replanned = true;
+    if (sim.human.planInit) {
+      sim.human.planDay = sim.day;
+      generatePlan(sim, 'new stage');
+      return;
+    }
+  }
   const h = sim.human, P = T.planner;
   const m = plannerMemory(sim.memory, T);
 
@@ -831,6 +939,15 @@ export function applyPlannerDecision(sim, decision, inputs) {
       }
       resumed = Boolean(task);
       p.interrupted = null;
+      const urgentJob = syncLedgerTasks(sim);
+      if (urgentJob && !(task && task.suggested)) {
+        // A red ledger job interrupts briefly; the previous task stays queued.
+        for (const x of p.tasks) if (x.status === 'active') x.status = 'pending';
+        urgentJob.status = 'active';
+        urgentJob.resumeAfter = task ? task.id : null;
+        p.currentId = urgentJob.id;
+        task = urgentJob;
+      }
     }
 
     if (task) {
@@ -853,7 +970,7 @@ export function applyPlannerDecision(sim, decision, inputs) {
         if (t.blockedUntil > sim.tick && order.some(x => x !== t && !(x.blockedUntil > sim.tick))) continue;
         const unsafeTarget = c => c.targetPos && dangerNear(sim, c.targetPos, c.type === 'hunt' ? c.targetId : undefined);
         pool = candidates.filter(c => !cooled(c) && matchesTask(c, t, sim) && !isUnsafe(c, inputs) && !unsafeTarget(c));
-        const extras = extraCandidates(sim, inputs, t).filter(c => !cooled(c) && !unsafeTarget(c));
+        const extras = extraCandidates(sim, inputs, t).filter(c => !cooled(c) && !unsafeTarget(c) && actionUnlocked(T, stageLevel(sim), c));
         for (const e of extras) if (!pool.some(c => keyOf(c) === keyOf(e))) pool.push(e);
 
         if (t.kind === 'walls') {
@@ -1090,9 +1207,10 @@ function declineReason(sim, id, s) {
 export function suggestTask(sim, id, opts = {}) {
   const T = sim.tuning, h = sim.human;
   if (!plannerEnabled(T) || !SUGGESTIONS[id] || !h.alive) return { ok: false, reason: 'invalid' };
+  if (!suggestionUnlocked(sim, id)) return { ok: false, reason: 'locked by stage' };
   if (suggestionsLeft(sim) <= 0) return { ok: false, reason: 'limit' };
   const c = sim.world.camp;
-  if ((id === 'walls' || id === 'camp') && !c) return { ok: false, reason: 'no camp' };
+  if ((id === 'walls' || id === 'camp' || id === 'storage' || id === 'torches') && !c) return { ok: false, reason: 'no camp' };
   if (id === 'walls' && (c.walls?.length || 0) >= 16) return { ok: false, reason: 'walls complete' };
 
   const s = computeStock(sim);
@@ -1115,6 +1233,11 @@ export function suggestTask(sim, id, opts = {}) {
   else if (id === 'fibre') t = gatherTask(sim, 'fibre', s.stock.fibre + 3, 'Gather fibre (suggested)', 100);
   else if (id === 'walls') t = wallTask(sim, 100, true);
   else if (id === 'explore') t = newTask(sim, 'explore', 'Explore (suggested)', { type: 'time', ticks: 200 }, { actions: ['explore'], priority: 100 });
+  else if (id === 'storage') {
+    const id2 = !c?.basket ? 'basket' : 'drying_rack';
+    t = craftTask(sim, id2, 'Build ' + (T.recipes[id2]?.label || 'storage').toLowerCase() + ' (suggested)', 100, { preGather: true });
+  }
+  else if (id === 'torches') t = craftTask(sim, 'torch', 'Make a torch (suggested)', 100, { preGather: true });
   else if (id === 'camp') t = newTask(sim, 'camp', 'Stay near camp (suggested)', { type: 'time', ticks: 300 }, { actions: ['return_camp'], priority: 100 });
 
   t.suggested = true;
