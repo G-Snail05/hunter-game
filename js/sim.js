@@ -1,6 +1,7 @@
 // Pure fixed-timestep simulation (10 ticks/sec) for the Hunter-Gatherer AI game.
 
 import { createRng } from './rng.js';
+import { isPlacementRecipe, approachPlacement, approachTree, chopTree, updateFelledTrees, } from './placement.js';
 import {
   TILE, BIOME, normalizeBiome, biomeAt, createWorld, dist, isWalkable, isWater, findNearestWaterShore,
   spawnPlant, spawnGroundItem, spawnAnimal, randomPassablePos, randomBiomePos, randomWaterPos, findPath, findPathAStar, findCampSpot
@@ -326,6 +327,8 @@ export function stepSim(sim) {
   noteCampPressure(sim);
   spawnCampResources(sim);
   enforceCarryLimit(sim);
+
+  updateFelledTrees(sim);
 
   // Update fires
   for (let i = sim.world.fires.length - 1; i >= 0; i--) {
@@ -1130,7 +1133,10 @@ function executeHumanAction(sim, dt) {
       h.pose = 'eat';
       h.poseTimer = 8;
       const dug = rootBonus(sim, plant.kind);
-      if (dug > 0) wearTool(sim, 'digging_stick', T.tools?.wearDig ?? 2);
+      if (dug > 0) {
+        wearTool(sim, 'digging_stick', T.tools?.wearDig ?? 2);
+        h.pose = 'dig';
+      }
       h.needs.hunger = clamp(h.needs.hunger + def.food + dug, 0, 100);
       h.needs.thirst = clamp(h.needs.thirst + def.thirst, 0, 100);
       h.needs.health = clamp(h.needs.health + def.healthDelta, 0, h.stats.maxHealth);
@@ -1180,10 +1186,7 @@ function executeHumanAction(sim, dt) {
 
   if (act.type === 'chop') {
     if ((h.inventory.axe || 0) <= 0 || !act.targetPos) { h.action = null; return; }
-    if (dist(h.x, h.y, act.targetPos.x, act.targetPos.y) > 1.55) {
-      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0);
-      return;
-    }
+    if (!approachTree(sim, act, dt, moveToward, abandonGoal)) return;
     if (h.actionCooldown > 0) return;
     const wc = T.skills?.woodcutting || { baseSticks: 2, bonusStickChancePerLevel: 0.28, campFireFuelTicks: 600, staminaCost: 7, chopCooldownTicks: 10 };
     h.actionCooldown = wc.chopCooldownTicks;
@@ -1197,6 +1200,7 @@ function executeHumanAction(sim, dt) {
     const sticks = wc.baseSticks + (sim.rng.chance(level * wc.bonusStickChancePerLevel) ? 1 : 0);
     h.inventory.stick = (h.inventory.stick || 0) + sticks;
     const logs = grantLogFromChop(sim);
+    chopTree(sim, act, logs);
     if (logs) pushPopup(sim, '+Log', '#d2a36a');
     markSeen(sim.memory, 'items', 'stick', sim.tick);
     if (sim.world.camp) {
@@ -1242,6 +1246,7 @@ function executeHumanAction(sim, dt) {
       h.actionCooldown = 10;
       h.pose = 'shoot';
       h.poseTimer = 8;
+      h.shotObsidian = (h.inventory.arrow_obsidian || 0) > 0 || (h.inventory.arrows_obsidian || 0) > 0 || h.toolMaterials?.arrow === 'obsidian';
       h.facing = animal.x < h.x ? 'left' : 'right';
       h.needs.stamina = clamp(h.needs.stamina - 5, 0, 100);
       h.inventory.arrow -= 1;
@@ -1292,6 +1297,7 @@ function executeHumanAction(sim, dt) {
     h.actionCooldown = 6;
     h.pose = 'hunt';
     h.poseTimer = 6;
+    h.huntWeapon = weapon;
     h.facing = animal.x < h.x ? 'left' : 'right';
     h.needs.stamina = clamp(h.needs.stamina - 6, 0, 100);
 
@@ -1365,6 +1371,10 @@ function executeHumanAction(sim, dt) {
     const recipe = T.recipes[act.recipeId];
     if (!recipe) { h.action = null; return; }
     if (recipe.requiresCamp && !sim.world.camp) { h.action = null; return; }
+    const placing = isPlacementRecipe(recipe);
+    if (placing) {
+      if (!approachPlacement(sim, act, recipe, dt, moveToward, abandonGoal)) return;
+    } else {
     if (recipe.requiresNearFire && act.targetPos && dist(h.x, h.y, act.targetPos.x, act.targetPos.y) > 1.8) {
       moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0);
       return;
@@ -1387,6 +1397,7 @@ function executeHumanAction(sim, dt) {
     if (!h.crafting && act.craftSpot && dist(h.x, h.y, act.craftSpot.x, act.craftSpot.y) > 1.2) {
       moveToward(sim, act.craftSpot.x, act.craftSpot.y, dt, 1.0);
       return;
+    }
     }
 
     const threatR = T.crafting?.interruptThreatRadius ?? 3.4;
@@ -1461,8 +1472,9 @@ function executeHumanAction(sim, dt) {
       if (recipe.output === 'fire_tile') {
         const camp = sim.world.camp;
         const litAtCamp = camp && sim.world.fires.some(f => dist(f.x, f.y, camp.x, camp.y) <= (T.camp?.relightRadius ?? 1.6));
-        const fx = (camp && !litAtCamp) ? camp.x : h.x;
-        const fy = (camp && !litAtCamp) ? camp.y : h.y;
+        const planned = h.buildPlan?.recipeId === recipe.id ? h.buildPlan.target : null;
+        const fx = planned ? planned.x : (camp && !litAtCamp) ? camp.x : h.x;
+        const fy = planned ? planned.y : (camp && !litAtCamp) ? camp.y : h.y;
         sim.world.fires.push({
           id: sim.world.nextId++,
           x: fx,
@@ -1495,12 +1507,14 @@ function executeHumanAction(sim, dt) {
       } else if (recipe.output === 'tent_placeable') {
         const c = sim.world.camp;
         const avoid = [{ x: c.x, y: c.y }, c.markerPos, c.bed].filter(Boolean);
-        c.tent = findCampSpot(sim.world, c.x, c.y, 1.4, (T.camp?.radius ?? 3.4) - 0.3, avoid);
+        const planned = h.buildPlan?.recipeId === recipe.id ? h.buildPlan.target : null;
+        c.tent = planned ? { x: planned.x, y: planned.y } : findCampSpot(sim.world, c.x, c.y, 1.4, (T.camp?.radius ?? 3.4) - 0.3, avoid);
         markSeen(sim.memory, 'items', 'tent', sim.tick);
       } else if (recipe.output === 'bed_placeable') {
         const c = sim.world.camp;
         const avoid = [{ x: c.x, y: c.y }, c.markerPos, c.tent].filter(Boolean);
-        c.bed = findCampSpot(sim.world, c.x, c.y, 1.2, (T.camp?.radius ?? 3.4) - 0.3, avoid);
+        const planned = h.buildPlan?.recipeId === recipe.id ? h.buildPlan.target : null;
+        c.bed = planned ? { x: planned.x, y: planned.y } : findCampSpot(sim.world, c.x, c.y, 1.2, (T.camp?.radius ?? 3.4) - 0.3, avoid);
         markSeen(sim.memory, 'items', 'bed', sim.tick);
       } else if (recipe.output === 'clothing') {
         h.wearingClothing = true;
@@ -1562,6 +1576,7 @@ function executeHumanAction(sim, dt) {
     }
     h.crafting = null;
     h.craftProgress = null;
+    h.buildPlan = null;
     h.action = null;
     return;
   }

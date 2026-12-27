@@ -1,4 +1,5 @@
 // Headless seeded test suite & balance report for the Hunter-Gatherer AI game.
+import { registerAnims2Tests } from './anims2.mjs';
 // Run: node tests/run.mjs
 
 import { registerLedgerTests } from './ledger.mjs';
@@ -1091,6 +1092,7 @@ test('Tools remain a single inventory entry per tool during normal play', () => 
 registerPlannerTests(test, tuning);
 registerLedgerTests(test, tuning);
 registerMasteryTests(test, tuning);
+registerAnims2Tests(test, tuning);
 
 console.log(`\nResults: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

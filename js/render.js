@@ -5,6 +5,7 @@
 import { TILE, BIOME, isWater, isMountain } from './world.js';
 import { CAMP2_SPRITES, wallSpriteKey } from './camp2.js';
 import { carcassSpriteKey, toolsItemArtKey } from './tools.js';
+import { toolAnimation } from './anims.js';
 
 function autotileKey(prefix, isOther, tx, ty) {
   const n = isOther(tx, ty - 1);
@@ -182,6 +183,7 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
 
   for (const it of world.items) {
     if (!inView(it.x, it.y, 2)) continue;
+    if (world.felled?.some(f => f.logItemId === it.id)) continue;
     const artKey = itemArtKey(it.kind);
     const sp = art.getSprite(artKey);
     if (sp) drawAnchored(ctx, sp, it.x * step, it.y * step + 3 * zoom, scale);
@@ -202,6 +204,12 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
         drawList.push({
           y: (ty + 1) * step,
           draw() {
+            const shake = world.treeShakes?.find(s => s.idx === idx);
+            if (shake) {
+              const frame = Math.floor((sim.tick - shake.tick) / 2) % 2;
+              const fx = art.getSprite(fallKey(shake.kind) + (shake.left ? '_left' : '') + '_f' + frame);
+              if (fx) { drawAnchored(ctx, fx, (tx + 0.5) * step, (ty + 1) * step - 2 * scale, scale); return; }
+            }
             const sp = art.getSprite(treeKey) || art.getSprite('tile_tree');
             if (sp) {
               ctx.drawImage(sp.img, tx * step, (ty + 1) * step - sp.height * scale, sp.width * scale, sp.height * scale);
@@ -227,6 +235,42 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
         });
       }
     }
+  }
+
+  // Felled trees: falling animation, then a stump and a fallen log.
+  for (const f of world.felled || []) {
+    if (!inView(f.tx, f.ty, 3)) continue;
+    drawList.push({
+      y: (f.ty + 1) * step - 0.5,
+      draw() {
+        const gx = (f.tx + 0.5) * step;
+        const gy = (f.ty + 1) * step - 2 * scale;
+        const elapsed = (sim.tick - f.tick) / (T.sim.ticksPerSecond || 10);
+        const frame = 2 + Math.floor(elapsed * 8);
+        if (frame <= 7) {
+          const base = fallKey(f.kind);
+          const fx = art.getSprite(base + (f.left ? '_left' : '') + '_f' + frame) || art.getSprite(base + '_f' + frame);
+          if (fx) { drawAnchored(ctx, fx, gx, gy, scale); return; }
+        }
+        const suffix = f.kind === 'tree' ? '' : '_' + f.kind;
+        const stump = art.getSprite('tile_stump' + suffix) || art.getSprite('tile_stump');
+        if (stump) drawAnchored(ctx, stump, gx, gy, scale);
+        if (f.logVisible && (f.logItemId === null || world.items.some(it => it.id === f.logItemId))) {
+          const log = art.getSprite('tile_fallen_log' + suffix) || art.getSprite('tile_fallen_log');
+          if (log) {
+            const lx = gx + (f.left ? -21 : 5) * scale;
+            const ly = gy - 13 * scale;
+            if (f.left) {
+              ctx.save();
+              ctx.translate(lx + log.width * scale, ly);
+              ctx.scale(-1, 1);
+              ctx.drawImage(log.img, 0, 0, log.width * scale, log.height * scale);
+              ctx.restore();
+            } else ctx.drawImage(log.img, lx, ly, log.width * scale, log.height * scale);
+          }
+        }
+      }
+    });
   }
 
   // Camp structures (unlit camp fire ring, camp marker, hide bed, tent)
@@ -334,7 +378,9 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
   // Human (hidden when sleeping inside the tent)
   if (!sim.human.inTent) {
     drawList.push({
-      y: sim.human.y * step,
+      y: sim.human.pose === 'chop' && sim.human.chopPlan
+        ? Math.max(sim.human.y * step, (sim.human.chopPlan.ty + 1) * step + 0.1)
+        : sim.human.y * step,
       draw() {
         const h = sim.human;
         // Ground shadow
@@ -565,6 +611,10 @@ function drawCamp2StandIn(ctx, key, x, y, scale, state) {
   ctx.restore();
 }
 
+function fallKey(kind) {
+  return kind === 'pine' ? 'fx_pine_fall' : kind === 'thicket' ? 'fx_thicket_fall' : 'fx_tree_fall';
+}
+
 function camp2Sprite(art, key) {
   return art && art.getSprite ? art.getSprite(key) : null;
 }
@@ -598,6 +648,8 @@ function resolveHumanSpriteBase(art, h, timeSec) {
   if (!h.alive || h.pose === 'sleep') {
     return art.getAnim('human_sleep', timeSec);
   }
+  const toolSprite = toolAnimation(art, h, timeSec);
+  if (toolSprite) return toolSprite;
   const dir = h.facing === 'right' ? 'side' : h.facing; // side, left, down, up
   if (h.pose === 'fish' || h.pose === 'skin' || h.pose === 'hammer') {
     const aDir = h.facing === 'left' ? 'left' : 'side';

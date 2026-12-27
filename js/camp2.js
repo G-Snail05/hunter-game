@@ -363,7 +363,7 @@ export function humanCanStand(sim, tx, ty) {
   return isWalkable(sim.world, tx, ty) && !wallBlocksHuman(sim, tx, ty);
 }
 
-function nextRingSlot(sim, kind) {
+export function nextRingSlot(sim, kind) {
   const camp = sim.world.camp;
   ensureCampStructures(camp);
   const ring = ringTiles(sim);
@@ -826,6 +826,9 @@ export function executeCamp2Action(sim, act, dt, moveToward) {
       return true;
     }
     h.wallRepairTravel = 0;
+    h.facing = w.tx + 0.5 < h.x ? 'left' : 'right';
+    h.pose = 'hammer';
+    h.poseTimer = 8;
     if (!repairWall(sim)) h.wallRepairCooldownUntil = sim.tick + (cfg(sim).wallRepairCooldownTicks ?? 240);
     h.action = null;
     return true;

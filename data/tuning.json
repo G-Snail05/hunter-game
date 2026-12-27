@@ -1689,7 +1689,7 @@
     "spoilageBufferStep": 0.15,
     "coldStart": 38,
     "coldEnd": 50,
-    "predatorAggroByBiome": { "meadow": 1.36, "woodland": 1.25, "shore": 1.3, "uplands": 1.4 }
+    "predatorAggroByBiome": { "meadow": 1.39, "woodland": 1.25, "shore": 1.3, "uplands": 1.41 }
   },
   "ledger": {
     "enabled": true,
