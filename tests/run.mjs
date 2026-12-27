@@ -4,6 +4,7 @@
 import { registerLedgerTests } from './ledger.mjs';
 import assert from 'node:assert/strict';
 import { registerPlannerTests } from './planner.mjs';
+import { registerMasteryTests } from './mastery.mjs';
 import { temperaturePosition, temperatureText, inventoryCount, randomSeed } from '../js/ui-format.js';
 import { WEAR_TOOLS } from '../js/tools.js';
 import { loadTuning } from '../js/tuning.js';
@@ -1089,6 +1090,7 @@ test('Tools remain a single inventory entry per tool during normal play', () => 
 
 registerPlannerTests(test, tuning);
 registerLedgerTests(test, tuning);
+registerMasteryTests(test, tuning);
 
 console.log(`\nResults: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

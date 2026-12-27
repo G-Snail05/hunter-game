@@ -545,15 +545,20 @@ export function createJournal({ art, tuning, onClose }) {
         }).join('')
       : '<div class="j-muted">No major discoveries yet.</div>';
 
-    const learned = listLearnedBeliefs(sim.memory).slice(0, 12);
+    // Mastered beliefs sort first (100%), and the list grows to fit them all.
+    const allLearned = listLearnedBeliefs(sim.memory);
+    const learned = allLearned.slice(0, Math.max(12, allLearned.filter(b => b.mastered).length));
     const beliefsHtml = learned.length
       ? learned.map(b => {
           const fading = isBeliefFading(b, sim.tick, sim.tuning);
-          return '<div class="j-belief-row">'
+          const mastered = Boolean(b.mastered);
+          return '<div class="j-belief-row' + (mastered ? ' is-mastered' : '') + '">'
             + '<div class="j-belief-text">' + esc(formatBelief(b)) + '</div>'
             + '<div class="j-belief-meta">'
             +   renderConfidencePips(art, b.confidence, fading, 'star')
-            +   '<span class="j-belief-lbl">' + confidenceLabel(b.confidence) + (fading ? ' · fading' : '') + '</span>'
+            +   '<span class="j-belief-lbl">' + (mastered
+                  ? '<b class="j-conf-pct">100%</b> <span class="j-mastered-badge" title="Mastered on Day ' + esc(b.masteredDay ?? '?') + '">★ Mastered</span>'
+                  : confidenceLabel(b.confidence) + ' · ' + Math.round(b.confidence * 100) + '%' + (fading ? ' · fading' : '')) + '</span>'
             + '</div></div>';
         }).join('')
       : '<div class="j-muted">Watching its first experiments...</div>';
@@ -565,7 +570,9 @@ export function createJournal({ art, tuning, onClose }) {
         + '</div>'
       : '';
     return notesHtml + '<div class="j-subhead"' + (notes.length ? ' style="margin-top:8px;"' : '') + '>Discoveries</div><div class="j-list">' + discHtml + '</div>'
-      + '<div class="j-subhead" style="margin-top:8px;">Learned Beliefs</div><div class="j-list">' + beliefsHtml + '</div>';
+      + '<div class="j-subhead j-subhead-row" style="margin-top:8px;"><span>Learned Beliefs</span>'
+      +   '<button type="button" class="j-records-link" data-jact="records" aria-label="Open Need Records">★ Records</button></div>'
+      + '<div class="j-list">' + beliefsHtml + '</div>';
   }
 
   function renderDetailView(sim, entry) {
