@@ -30,7 +30,6 @@ html, body {
 
 img.px {
   image-rendering: pixelated;
-  image-rendering: crisp-edges;
   display: inline-block;
   vertical-align: middle;
 }
@@ -1321,3 +1320,245 @@ details.instincts-box ul {
 .rec-others { font-size: 10.5px; color: #5c3d28; font-style: italic; }
 .rec-muted { font-size: 11.5px; color: #6e4e38; font-style: italic; font-weight: normal; }
 .rec-runs { margin: 2px 0 0; padding-left: 20px; font-size: 12px; line-height: 1.45; }
+
+/* Single set of panels: the wrapper disappears on mobile and tablet. */
+.plan-col { display: contents; }
+
+/* --- Wide PC / Mac HUD --- */
+@media (min-width: 1100px) {
+  #app:has(.game-shell) {
+    max-width: 1560px;
+    width: 100%;
+  }
+  .game-shell {
+    width: 100%;
+    max-width: 1560px;
+    height: 100vh;
+    margin: 0 auto;
+    padding: 10px 12px;
+    overflow: hidden;
+  }
+  .game-shell > .topbar { flex: 0 0 auto; }
+  .main-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(265px, 310px) minmax(0, 1fr) minmax(290px, 350px);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "plan map   side"
+      "plan needs side"
+      "plan inv   side";
+    justify-content: center;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .world-col { display: contents; }
+  .plan-col {
+    grid-area: plan;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .plan-col > * {
+    flex: 0 0 auto;
+    margin-top: 0;
+  }
+  .main-grid .canvas-box {
+    grid-area: map;
+    height: clamp(360px, 54vh, 560px);
+    min-height: 0;
+  }
+  .main-grid .needs-grid { grid-area: needs; }
+  .main-grid .inv-strip {
+    grid-area: inv;
+    align-content: flex-start;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .main-grid .panel-col {
+    grid-area: side;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+  }
+  .panel-col .tab-bar { flex: 0 0 auto; }
+  .panel-col .tab-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .panel-col .log-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-anchor: none;
+  }
+  .panel-col .log-item { flex: 0 0 auto; }
+  .panel-col .nudge-section { flex: 0 0 auto; }
+}
+
+@media (max-height: 740px) and (min-width: 1100px) {
+  .game-shell .speed-group button { min-height: 34px; }
+  .main-grid .canvas-box { height: clamp(360px, 48vh, 560px); }
+}
+
+/* --- Desktop HUD art (_newKeys_hud). Hidden below 1100px to preserve mobile and tablet. --- */
+.hud-icon, .hud-inventory-label { display: none; }
+
+@media (min-width: 1100px) {
+  .game-shell {
+    --hud-panel: url("./assets/pack/1x/ui_hud_panel_frame.png");
+    --hud-panel-gold: url("./assets/pack/1x/ui_hud_panel_gold.png");
+    --hud-canvas: url("./assets/pack/1x/ui_hud_canvas_frame.png");
+    --hud-divider: url("./assets/pack/1x/ui_hud_divider.png");
+    --hud-ico-plan: url("./assets/pack/1x/ui_ico_plan.png");
+    --hud-ico-suggest: url("./assets/pack/1x/ui_ico_suggest.png");
+    --hud-ico-stage: url("./assets/pack/1x/ui_ico_stage.png");
+    --hud-ico-ledger: url("./assets/pack/1x/ui_ico_ledger.png");
+    --hud-ico-log: url("./assets/pack/1x/ui_ico_log.png");
+    --hud-ico-nudges: url("./assets/pack/1x/ui_ico_nudges.png");
+    --hud-ico-inventory: url("./assets/pack/1x/ui_ico_inventory.png");
+    --hud-ico-camp: url("./assets/pack/1x/ui_ico_camp.png");
+    --hud-ico-pause: url("./assets/pack/1x/ui_ico_pause.png");
+    --hud-ico-play1x: url("./assets/pack/1x/ui_ico_play1x.png");
+    --hud-ico-play4x: url("./assets/pack/1x/ui_ico_play4x.png");
+    --hud-ico-play16x: url("./assets/pack/1x/ui_ico_play16x.png");
+    --hud-ico-newlife: url("./assets/pack/1x/ui_ico_newlife.png");
+    --hud-ico-follow: url("./assets/pack/1x/ui_ico_follow.png");
+  }
+  .game-shell.hc {
+    --hud-panel: url("./assets/pack/1x/ui_hud_panel_frame_hc.png");
+    --hud-panel-gold: url("./assets/pack/1x/ui_hud_panel_gold_hc.png");
+    --hud-canvas: url("./assets/pack/1x/ui_hud_canvas_frame_hc.png");
+    --hud-divider: url("./assets/pack/1x/ui_hud_divider_hc.png");
+    --hud-ico-plan: url("./assets/pack/1x/ui_ico_plan_hc.png");
+    --hud-ico-suggest: url("./assets/pack/1x/ui_ico_suggest_hc.png");
+    --hud-ico-stage: url("./assets/pack/1x/ui_ico_stage_hc.png");
+    --hud-ico-ledger: url("./assets/pack/1x/ui_ico_ledger_hc.png");
+    --hud-ico-log: url("./assets/pack/1x/ui_ico_log_hc.png");
+    --hud-ico-nudges: url("./assets/pack/1x/ui_ico_nudges_hc.png");
+    --hud-ico-inventory: url("./assets/pack/1x/ui_ico_inventory_hc.png");
+    --hud-ico-camp: url("./assets/pack/1x/ui_ico_camp_hc.png");
+    --hud-ico-pause: url("./assets/pack/1x/ui_ico_pause_hc.png");
+    --hud-ico-play1x: url("./assets/pack/1x/ui_ico_play1x_hc.png");
+    --hud-ico-play4x: url("./assets/pack/1x/ui_ico_play4x_hc.png");
+    --hud-ico-play16x: url("./assets/pack/1x/ui_ico_play16x_hc.png");
+    --hud-ico-newlife: url("./assets/pack/1x/ui_ico_newlife_hc.png");
+    --hud-ico-follow: url("./assets/pack/1x/ui_ico_follow_hc.png");
+  }
+
+  .game-shell .topbar,
+  .game-shell .plan-panel,
+  .game-shell .ledger-panel,
+  .game-shell .needs-grid,
+  .game-shell .inv-strip,
+  .game-shell .panel-col {
+    border: 12px solid transparent;
+    border-image: var(--hud-panel) 12 fill / 12px stretch;
+    border-radius: 0;
+    background-color: transparent;
+  }
+  .game-shell .stage-panel {
+    border: 12px solid transparent;
+    border-image: var(--hud-panel-gold) 12 fill / 12px stretch;
+    border-radius: 0;
+    background-color: transparent;
+  }
+  .game-shell .topbar { padding: 0 4px; }
+  .game-shell .plan-panel,
+  .game-shell .stage-panel,
+  .game-shell .ledger-panel,
+  .game-shell .needs-grid,
+  .game-shell .inv-strip { padding: 2px 4px; }
+  .game-shell .panel-col .tab-body { padding: 6px 2px 2px; }
+
+  .game-shell .canvas-box {
+    border: 0;
+    border-radius: 0;
+  }
+  .game-shell .canvas-box::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    border: 12px solid transparent;
+    border-image: var(--hud-canvas) 12 / 12px stretch;
+    pointer-events: none;
+    image-rendering: pixelated;
+  }
+  .game-shell .thought-pill { left: 12px; right: 12px; bottom: 12px; z-index: 4; }
+  .game-shell .follow-btn { top: 14px; right: 14px; }
+
+  .game-shell .hud-icon {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    vertical-align: middle;
+    background: var(--icon) center / 16px 16px no-repeat;
+    image-rendering: pixelated;
+    margin-right: 4px;
+    pointer-events: none;
+  }
+  .game-shell .hud-icon-plan { --icon: var(--hud-ico-plan); }
+  .game-shell .hud-icon-suggest { --icon: var(--hud-ico-suggest); }
+  .game-shell .hud-icon-stage { --icon: var(--hud-ico-stage); }
+  .game-shell .hud-icon-ledger { --icon: var(--hud-ico-ledger); }
+  .game-shell .hud-icon-log { --icon: var(--hud-ico-log); }
+  .game-shell .hud-icon-nudges { --icon: var(--hud-ico-nudges); }
+  .game-shell .hud-icon-inventory { --icon: var(--hud-ico-inventory); }
+  .game-shell .hud-icon-camp { --icon: var(--hud-ico-camp); }
+  .game-shell .hud-icon-pause { --icon: var(--hud-ico-pause); }
+  .game-shell .hud-icon-play1x { --icon: var(--hud-ico-play1x); }
+  .game-shell .hud-icon-play4x { --icon: var(--hud-ico-play4x); }
+  .game-shell .hud-icon-play16x { --icon: var(--hud-ico-play16x); }
+  .game-shell .hud-icon-newlife { --icon: var(--hud-ico-newlife); }
+  .game-shell .hud-icon-follow { --icon: var(--hud-ico-follow); }
+  .game-shell .hud-legacy-icon,
+  .game-shell .chip-camp .camp-chip-ico { display: none; }
+  .game-shell .speed-group button[data-spd="0"] .hud-icon { margin-right: 0; }
+  .game-shell .speed-group button { padding: 4px 6px; white-space: nowrap; }
+  .game-shell .hud-inventory-label {
+    display: inline-flex;
+    align-items: center;
+    color: var(--accent);
+    font-weight: 600;
+    margin-right: 2px;
+  }
+  .game-shell .tab-bar button { padding: 4px; white-space: nowrap; }
+
+  .game-shell .plan-suggest-head {
+    border-top: 0;
+    padding-top: 12px;
+    background: var(--hud-divider) repeat-x left 2px / 64px 8px;
+    image-rendering: pixelated;
+  }
+  .game-shell .tab-bar {
+    position: relative;
+    border-bottom: 0;
+    padding-bottom: 8px;
+  }
+  .game-shell .tab-bar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 8px;
+    background: var(--hud-divider) repeat-x left center / 64px 8px;
+    image-rendering: pixelated;
+    pointer-events: none;
+  }
+}

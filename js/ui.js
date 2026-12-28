@@ -166,40 +166,42 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     screen = 'game';
     root.innerHTML = `
       <div class="game-shell">
-        <div class="topbar">
+        <div class="topbar hud-frame hud-topbar">
           <div class="status-chips" id="status-chips"></div>
           <div class="speed-group">
-            <button data-spd="0" title="Pause">⏸</button>
-            <button data-spd="1">1×</button>
-            <button data-spd="4">4×</button>
-            <button data-spd="16">16×</button>
+            <button data-spd="0" title="Pause" aria-label="Pause"><span class="hud-legacy-icon">⏸</span><span class="hud-icon hud-icon-pause" aria-hidden="true"></span></button>
+            <button data-spd="1"><span class="hud-icon hud-icon-play1x" aria-hidden="true"></span>1×</button>
+            <button data-spd="4"><span class="hud-icon hud-icon-play4x" aria-hidden="true"></span>4×</button>
+            <button data-spd="16"><span class="hud-icon hud-icon-play16x" aria-hidden="true"></span>16×</button>
             <button data-act="hc" title="High Contrast">HC</button>
-            <button data-act="new" title="New Life">New</button>
+            <button data-act="new" title="New Life"><span class="hud-icon hud-icon-newlife" aria-hidden="true"></span>New</button>
           </div>
         </div>
 
         <div class="main-grid">
           <div class="world-col">
-            <div class="canvas-box">
+            <div class="canvas-box hud-frame hud-map">
               <canvas id="world-canvas"></canvas>
-              <button class="follow-btn hidden" id="follow-btn" data-act="follow" title="Snap camera back to human">◎ Follow</button>
+              <button class="follow-btn hidden" id="follow-btn" data-act="follow" title="Snap camera back to human"><span class="hud-legacy-icon">◎ </span><span class="hud-icon hud-icon-follow" aria-hidden="true"></span>Follow</button>
               <div class="thought-pill" id="thought-pill"></div>
             </div>
-            <div class="needs-grid" id="needs-grid"></div>
-            <div class="inv-strip" id="inv-strip"></div>
-            <div class="plan-panel" id="plan-panel"></div>
-            <div class="stage-panel" id="stage-panel"></div>
-            <div class="ledger-panel" id="ledger-panel"></div>
+            <div class="needs-grid hud-frame" id="needs-grid"></div>
+            <div class="inv-strip hud-frame" id="inv-strip"></div>
+            <div class="plan-col">
+              <div class="plan-panel hud-frame" id="plan-panel"></div>
+              <div class="stage-panel hud-frame" id="stage-panel"></div>
+              <div class="ledger-panel hud-frame" id="ledger-panel"></div>
+            </div>
           </div>
 
-          <div class="panel-col">
-            <div class="tab-bar">
+          <div class="panel-col hud-frame">
+            <div class="tab-bar hud-header">
               <button class="book-btn" data-act="journal" title="Field Journal" aria-label="Open Field Journal">
                 <img class="px" id="book-btn-img" src="${art.getIconSrc('journal_btn_book')}" alt="" />
                 <span>Journal</span>
               </button>
-              <button data-tab="log">Log</button>
-              <button data-tab="nudges">Nudges</button>
+              <button data-tab="log"><span class="hud-icon hud-icon-log" aria-hidden="true"></span>Log</button>
+              <button data-tab="nudges"><span class="hud-icon hud-icon-nudges" aria-hidden="true"></span>Nudges</button>
             </div>
             <div class="tab-body" id="tab-body"></div>
           </div>
@@ -254,7 +256,13 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     updateGame(sim, true);
   }
 
+  function syncHudContrast() {
+    const shell = root.querySelector('.game-shell');
+    if (shell) shell.classList.toggle('hc', art.isHighContrast());
+  }
+
   function syncSpeedButtons() {
+    syncHudContrast();
     root.querySelectorAll('[data-spd]').forEach(btn => {
       btn.classList.toggle('active', Number(btn.dataset.spd) === speed);
     });
@@ -353,6 +361,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
 
   function updateGame(sim, forceTab = false) {
     if (screen !== 'game') return;
+    syncHudContrast();
     trackRecords(sim);
     currentSim = sim;
     const h = sim.human;
@@ -366,7 +375,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     const chips = root.querySelector('#status-chips');
     if (chips) {
       const campChip = sim.world.camp
-        ? `<span class="chip chip-camp"><img class="px camp-chip-ico" src="${art.getIconSrc('icon_camp')}" alt="" />Camp</span>`
+        ? `<span class="chip chip-camp"><span class="hud-icon hud-icon-camp" aria-hidden="true"></span><img class="px camp-chip-ico" src="${art.getIconSrc('icon_camp')}" alt="" />Camp</span>`
         : '';
       chips.innerHTML = `
         <span class="chip">Day ${sim.day} · ${clock}${sim.isNight ? ' 🌙' : ' ☀️'}</span>
@@ -452,6 +461,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
         ? `<span class="inv-tag cloth">Wearing Hide Clothing</span>`
         : '';
       invEl.innerHTML = `
+        <span class="hud-inventory-label"><span class="hud-icon hud-icon-inventory" aria-hidden="true"></span>Inventory</span>
         <span class="inv-tag intel">Intel ${h.stats.intelligence.toFixed(1)}</span>
         ${clothHtml}
         ${itemsHtml || '<span style="color:var(--muted)">Carrying nothing yet</span>'}
@@ -556,9 +566,9 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       const disabled = left <= 0 || !h.alive || needsCamp;
       return '<button class="suggest-chip" data-suggest="' + sg.id + '"' + (disabled ? ' disabled' : '') + (needsCamp ? ' title="Needs a camp"' : '') + '>' + escapeHtml(sg.label) + '</button>';
     }).join('');
-    const html = '<div class="plan-head"><strong>Daily plan</strong><span>' + horizon + food + '</span></div>'
+    const html = '<div class="plan-head hud-header"><strong><span class="hud-icon hud-icon-plan" aria-hidden="true"></span>Daily plan</strong><span>' + horizon + food + '</span></div>'
       + list
-      + '<div class="plan-head plan-suggest-head"><strong>Suggest</strong><span>' + left + ' left today</span></div>'
+      + '<div class="plan-head plan-suggest-head hud-header"><strong><span class="hud-icon hud-icon-suggest" aria-hidden="true"></span>Suggest</strong><span>' + left + ' left today</span></div>'
       + '<div class="suggest-chips">' + chips + '</div>';
     if (el.dataset.sig === html) return;
     el.dataset.sig = html;
@@ -568,12 +578,19 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     });
   }
 
+  const tabRenderCache = new WeakMap();
+
   function renderLogTab(el, sim) {
+    const prev = tabRenderCache.get(el);
     if (!sim.log.length) {
-      el.innerHTML = '<div class="empty-note">No events logged yet.</div>';
+      const empty = '<div class="empty-note">No events logged yet.</div>';
+      if (!prev || prev.tab !== 'log' || prev.html !== empty || !el.firstElementChild) {
+        el.innerHTML = empty;
+        tabRenderCache.set(el, { tab: 'log', html: empty, sim, entries: [] });
+      }
       return;
     }
-    el.innerHTML = `
+    const html = `
       <div class="log-list">
         ${sim.log.slice(0, 40).map(entry => {
           const campIco = entry.kind === 'camp'
@@ -587,6 +604,44 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
         }).join('')}
       </div>
     `;
+    const entries = sim.log.slice(0, 40);
+    if (prev && prev.tab === 'log' && prev.html === html && el.firstElementChild) return;
+
+    const oldList = el.querySelector('.log-list');
+    const bodyTop = el.scrollTop, bodyHeight = el.scrollHeight;
+    const listTop = oldList ? oldList.scrollTop : 0;
+    const listHeight = oldList ? oldList.scrollHeight : 0;
+    const sameView = Boolean(prev && prev.tab === 'log' && prev.sim === sim);
+
+    el.innerHTML = html;
+    tabRenderCache.set(el, { tab: 'log', html, sim, entries });
+    if (!sameView) {
+      el.scrollTop = 0;
+      return;
+    }
+
+    // Measure only prepended entries: the capped log also removes old entries
+    // from the bottom, which can hide the change in total scroll height.
+    const newList = el.querySelector('.log-list');
+    let prepended = 0;
+    let matched = false;
+    if (newList && prev.entries.length) {
+      const shift = entries.indexOf(prev.entries[0]);
+      if (shift >= 0) {
+        matched = true;
+        const items = newList.querySelectorAll('.log-item');
+        if (shift > 0 && items[shift]) {
+          prepended = items[shift].getBoundingClientRect().top - items[0].getBoundingClientRect().top;
+        }
+      }
+    }
+    const restore = (node, top, oldHeight) => {
+      if (!node) return;
+      const delta = matched ? prepended : Math.max(0, node.scrollHeight - oldHeight);
+      node.scrollTop = top > 4 ? top + delta : top;
+    };
+    restore(el, bodyTop, bodyHeight);
+    restore(newList, listTop, listHeight);
   }
 
   function renderNudgesTab(el, sim) {
@@ -605,7 +660,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       `;
     };
 
-    el.innerHTML = `
+    const html = `
       <div class="nudge-section">
         <h3>Weather Nudges</h3>
         <div class="nudge-grid">${weatherNudges.map(btnHtml).join('')}</div>
@@ -619,6 +674,13 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
         <div class="nudge-grid">${campNudges.map(btnHtml).join('')}</div>
       </div>
     `;
+
+    const prev = tabRenderCache.get(el);
+    if (prev && prev.tab === 'nudges' && prev.html === html && el.firstElementChild) return;
+    const top = prev && prev.tab === 'nudges' && prev.sim === sim ? el.scrollTop : 0;
+    el.innerHTML = html;
+    tabRenderCache.set(el, { tab: 'nudges', html, sim });
+    el.scrollTop = top;
 
     el.querySelectorAll('[data-nudge]').forEach(btn => {
       btn.addEventListener('click', () => {

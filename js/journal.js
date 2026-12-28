@@ -209,6 +209,7 @@ function animalBeliefRows(sim, animalId) {
 function preferredWeaponLabel(sim) { return weaponLabel(sim.tuning, chooseWeapon(sim.human, sim.memory, sim.tuning, { melee: true })); }
 
 export function createJournal({ art, tuning, onClose }) {
+  let lastRender = null;
   let open = false;
   let activeTab = 'animals';
   let selectedEntry = null;
@@ -221,6 +222,7 @@ export function createJournal({ art, tuning, onClose }) {
     } else if (!open) {
       selectedEntry = null;
     }
+    if (!open) lastRender = null;
   }
 
   function isOpen() { return open; }
@@ -228,7 +230,8 @@ export function createJournal({ art, tuning, onClose }) {
 
   function render(container, sim) {
     if (!open || !sim) {
-      container.innerHTML = '';
+      if (container.innerHTML) container.innerHTML = '';
+      lastRender = null;
       return;
     }
     const hcClass = art.isHighContrast() ? 'journal-hc' : '';
@@ -254,12 +257,12 @@ export function createJournal({ art, tuning, onClose }) {
     }).join('');
 
     const titleText = esc(selectedEntry ? selectedEntry.title : tabMeta.label);
-    container.innerHTML =
+    const html =
       '<div class="journal-backdrop ' + hcClass + '" data-jact="backdrop">'
       + '<div class="journal-stage" role="dialog" aria-label="Field Journal">'
-      +   '<div class="journal-book" style="background-image:url(\'' + bookSrc + '\')">'
+      +   '<div class="journal-book hud-frame" style="background-image:url(\'' + bookSrc + '\')">'
       +     '<div class="journal-page">'
-      +       '<div class="j-header">'
+      +       '<div class="j-header hud-header">'
       +         '<div class="j-header-left">' + headerLeft + '<h2 class="j-title">' + titleText + '</h2></div>'
       +         '<button class="j-icon-btn" data-jact="close" aria-label="Close Journal">' + imgTag(art, 'journal_btn_close', 'j-btn-img', 'Close') + '</button>'
       +       '</div>'
@@ -270,6 +273,27 @@ export function createJournal({ art, tuning, onClose }) {
       +   '<nav class="journal-tabs" aria-label="Journal Sections">' + tabsHtml + '</nav>'
       + '</div>'
       + '</div>';
+
+    if (lastRender && lastRender.container === container && lastRender.sim === sim
+        && lastRender.html === html && container.firstElementChild) return;
+
+    const view = activeTab + ':' + (selectedEntry ? selectedEntry.id : '');
+    const sameView = Boolean(lastRender && lastRender.container === container && lastRender.sim === sim && lastRender.view === view);
+    const selectors = ['.journal-backdrop', '.journal-stage', '.journal-book', '.journal-page', '.j-scroll'];
+    const saved = sameView ? selectors.map(selector => {
+      const node = container.querySelector(selector);
+      return node ? { selector, top: node.scrollTop, height: node.scrollHeight } : null;
+    }).filter(Boolean) : [];
+    const containerTop = sameView ? container.scrollTop : 0;
+
+    container.innerHTML = html;
+    lastRender = { container, sim, view, html };
+
+    for (const state of saved) {
+      const node = container.querySelector(state.selector);
+      if (node) node.scrollTop = state.top;
+    }
+    if (sameView) container.scrollTop = containerTop;
 
     container.querySelector('[data-jact="backdrop"]').addEventListener('click', (e) => {
       if (e.target === e.currentTarget) {

@@ -6,9 +6,9 @@ import { TILE, spawnAnimal } from '../js/world.js';
 import { getBelief, recordObservation } from '../js/memory.js';
 import {
   swingStats, combatReserveMax, chooseWeapon, assessFight, throwSpear, dropArrow,
-  smartFleeSpot, checkWolfRetreat, dodgeChance, beginSwing, tryDodge
+  smartFleeSpot, checkWolfRetreat, addHitFx, dodgeChance, beginSwing, tryDodge
 } from '../js/combat.js';
-import { combatHumanSprite } from '../js/combat-render.js';
+import { combatHumanSprite, drawCombatAnimal, drawSpearFlight, drawGroundWeapon, COMBAT_DIRS } from '../js/combat-render.js';
 
 export function registerCombatTests(test, tuning) {
   function make(genes = {}, t = tuning) {
@@ -401,12 +401,13 @@ export function registerCombatTests(test, tuning) {
       }
     }
 
-    // Hammer has no dedicated art: vertical facing falls back to the last horizontal direction.
+    // Without dedicated hammer art, vertical facing falls back to the last horizontal direction.
     h.wearingClothing = false;
     h.horizontalFacing = 'left';
     beginSwing(sim, 'hammer', { x: h.x, y: h.y - 2 });
     assert.equal(h.facing, 'up');
-    const fallback = combatHumanSprite(art, sim);
+    const legacyArt = { getSprite(key) { return key.startsWith('human_strike_hammer') ? null : art.getSprite(key); } };
+    const fallback = combatHumanSprite(legacyArt, sim);
     assert.equal(fallback.dedicated, false);
     assert.match(fallback.sp.key, /^human_hammer_stone_left_f/);
 
@@ -521,6 +522,111 @@ export function registerCombatTests(test, tuning) {
     stepSim(sim);
     assert.equal(boar.state, 'hunt');
     assert.ok(d(boar, h) < before || h.needs.health < h.stats.maxHealth);
+  });
+
+
+  test('Combat2: all second-batch animations, projectiles and wolf states map to real art', () => {
+    const manifest = JSON.parse(fs.readFileSync(new URL('../assets/pack/manifest.json', import.meta.url), 'utf8'));
+    const entries = new Map(manifest.assets.map(a => [a.key, a]));
+    const keys = manifest._newKeys_combat2;
+    assert.equal(keys.length, 249);
+    for (const key of keys) {
+      for (const k of [key, key + '_hc']) {
+        const a = entries.get(k);
+        assert.ok(a, 'missing manifest entry ' + k);
+        for (const scale of ['native', '1x', '2x', '3x']) {
+          assert.ok(fs.existsSync(new URL('../assets/pack/' + a.files[scale], import.meta.url)), 'missing file ' + k + ' ' + scale);
+        }
+      }
+    }
+
+    const used = new Set();
+    const art = {
+      getSprite(key) {
+        const a = entries.get(key);
+        if (!a) return null;
+        return { key, img: { key }, width: a.native_size[0], height: a.native_size[1], anchor: a.anchor, fps: a.fps, frames: a.frames };
+      },
+      getAnim() { return null; }
+    };
+    const drawn = [];
+    const ctx = {
+      save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+      drawImage(img) { drawn.push(img.key); used.add(img.key); }
+    };
+    const sim = make();
+    const h = sim.human;
+    const cases = [
+      ['barehanded', 'strike', 'strike_barehanded'],
+      ['hammer', 'strike', 'strike_hammer_stone'],
+      ['hammer_iron', 'strike', 'strike_hammer_iron'],
+      ['hammer_obsidian', 'strike', 'strike_hammer_obsidian'],
+      ['spear_obsidian', 'strike', 'strike_spear_obsidian'],
+      ['axe_obsidian', 'strike', 'strike_axe_obsidian'],
+      ['spear_obsidian', 'throw', 'hunt_throw_obsidian']
+    ];
+    const targets = { side: [2, 0], left: [-2, 0], down: [0, 2], up: [0, -2] };
+    for (const dressed of [false, true]) {
+      h.wearingClothing = dressed;
+      for (const [dir, [dx, dy]] of Object.entries(targets)) {
+        for (const [weapon, kind, expected] of cases) {
+          h.inventory = weapon === 'barehanded' ? {} : { [weapon]: 1 };
+          h.actionCooldown = 0;
+          h.nextThrowTick = 0;
+          sim.world.projectiles = [];
+          const target = { x: h.x + dx, y: h.y + dy, id: 99999, kind: 'wolf', alive: true };
+          if (kind === 'throw') {
+            throwSpear(sim, target, weapon);
+            assert.equal(sim.world.projectiles.length, 1);
+            const p = sim.world.projectiles[0];
+            assert.equal(p.pending, true);
+            assert.equal(p.releaseTick - sim.tick, 2);
+          } else {
+            beginSwing(sim, weapon, target);
+          }
+          for (let f = 0; f < 4; f++) {
+            const c = combatHumanSprite(art, sim);
+            const key = (dressed ? 'human_dress_' : 'human_') + expected + '_' + dir + '_f' + f;
+            assert.ok(c, key);
+            assert.equal(c.dedicated, true, key);
+            assert.equal(c.sp.key, key);
+            used.add(c.sp.key);
+            sim.tick++;
+          }
+          sim.tick -= 4;
+        }
+      }
+    }
+
+    for (let i = 0; i < COMBAT_DIRS.length; i++) {
+      const angle = i * Math.PI / 4;
+      drawSpearFlight(ctx, art, { x: 1, y: 1, vx: Math.cos(angle), vy: Math.sin(angle), weapon: 'spear_obsidian', material: 'obsidian' }, 16, 1);
+      assert.equal(drawn.at(-1), 'fx_spear_obsidian_flight_' + COMBAT_DIRS[i]);
+    }
+    drawGroundWeapon(ctx, art, { x: 1, y: 1, kind: 'spear_obsidian', thrown: true, material: 'obsidian' }, 16, 1, 1);
+    assert.equal(drawn.at(-1), 'item_spear_obsidian_ground');
+
+    for (const facing of ['right', 'left']) {
+      const suffix = facing === 'left' ? '_left' : '';
+      const w = wolf(sim, 2);
+      w.facing = facing;
+      addHitFx(sim, w, 'knife', 5);
+      const hurtFrames = new Set();
+      for (let i = 0; i < 6; i++) {
+        assert.equal(drawCombatAnimal(ctx, art, sim, w, 0, 16, 1), true);
+        hurtFrames.add(drawn.at(-1));
+        sim.tick++;
+      }
+      assert.deepEqual([...hurtFrames], [0, 1, 2, 3].map(f => 'animal_wolf_hurt' + suffix + '_f' + f));
+      w.hp = 1;
+      assert.equal(checkWolfRetreat(sim, w, 'knife'), true);
+      w.facing = facing;
+      for (let f = 0; f < 4; f++) {
+        assert.equal(drawCombatAnimal(ctx, art, sim, w, f / 10 + 0.001, 16, 1), true);
+        assert.equal(drawn.at(-1), 'animal_wolf_retreat' + suffix + '_f' + f);
+      }
+    }
+    assert.deepEqual(keys.filter(k => !used.has(k)), [], 'every combat2 key is used by the renderer');
   });
 
 }

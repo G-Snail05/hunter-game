@@ -105,6 +105,8 @@ export function combatHumanSprite(art, sim) {
     names = ['hunt_throw_' + mat, 'hunt_throw_stone', 'hunt_throw', 'throw'];
   } else if (a.type === 'knife' && a.variant === 'stab') {
     names = ['stab_knife_' + mat, 'strike_knife_' + mat, 'stab_knife_stone', 'strike_knife_stone', 'stab_knife', 'strike_knife'];
+  } else if (a.type === 'barehanded') {
+    names = ['strike_barehanded'];
   } else {
     names = ['strike_' + a.type + '_' + mat, 'strike_' + a.type + '_stone', 'strike_' + a.type];
   }
@@ -114,6 +116,7 @@ export function combatHumanSprite(art, sim) {
   let sel = null;
   const exact = a.kind === 'throw' ? 'hunt_throw_' + mat
     : a.type === 'knife' && a.variant === 'stab' ? 'stab_knife_' + mat
+    : a.type === 'barehanded' ? 'strike_barehanded'
     : 'strike_' + a.type + '_' + mat;
   sel = selectDedicated(art, h, [exact], facing) || selectDedicated(art, h, names, facing);
 
@@ -295,7 +298,7 @@ export function drawCombatAnimal(ctx, art, sim, a, timeSec, step, scale) {
       let count = 0;
       while (count < 16 && real(art, base + '_f' + count)) count++;
       const duration = sim.tuning.combat?.swing.animationTicks || 6;
-      const f = hurt ? Math.min(count - 1, Math.floor((1 - elapsed / duration) * count)) : Math.floor(timeSec * 10) % count;
+      const f = hurt ? Math.min(count - 1, Math.floor((1 - elapsed / duration) * count)) : Math.floor(timeSec * (real(art, base + '_f0').fps || 10)) % count;
       sp = real(art, base + '_f' + f);
       dedicated = true;
       break;

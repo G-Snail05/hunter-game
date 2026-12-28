@@ -40,7 +40,7 @@ export function createLedgerUI(root) {
       } else if (p.next?.locked) {
         progress = '<div class="stage-progress">Next: ' + esc(stageDef(T, p.next.level).description) + '</div>';
       }
-      stageHtml = '<details data-ledger-ui="stages"' + (open.stages ? ' open' : '') + '><summary><strong>Stage ' + p.level + ' · ' + esc(p.name) + '</strong><span>'
+      stageHtml = '<details data-ledger-ui="stages"' + (open.stages ? ' open' : '') + '><summary class="hud-header"><span class="hud-icon hud-icon-stage" aria-hidden="true"></span><strong>Stage ' + p.level + ' · ' + esc(p.name) + '</strong><span>'
         + (p.next && !p.next.locked ? Math.min(p.greenDays, p.need).toFixed(1) + '/' + p.need + ' good days' : 'Caves, coming soon')
         + '</span></summary><ul class="plan-list stage-list">' + list + '</ul>' + progress + '</details>';
     }
@@ -64,7 +64,7 @@ export function createLedgerUI(root) {
         }
         return row;
       }).join('');
-      html = '<details data-ledger-ui="ledger"' + (open.ledger ? ' open' : '') + '><summary><strong>Camp ledger</strong><span>'
+      html = '<details data-ledger-ui="ledger"' + (open.ledger ? ' open' : '') + '><summary class="hud-header"><span class="hud-icon hud-icon-ledger" aria-hidden="true"></span><strong>Camp ledger</strong><span>'
         + l.green + '/' + l.counted + ' good' + (due ? ' · ' + due + ' due' : '') + '</span></summary><ul class="ledger-list">' + rows + '</ul></details>';
     }
     render('ledger-panel', html);
