@@ -1,5 +1,6 @@
 // Daily planner: stock-aware, intelligence-gated tasks layered over the utility AI.
 import { storageCount, canCarry, perimeterProgress } from './camp2.js';
+import { fuelConfig, fuelRequirements, fuelContext, findCampFire, isLowFire, isDuskOrNight } from './fuel.js';
 import { delvePlanInfo, delveTaskDone } from './delve.js';
 import { recordObservation, getBelief } from './memory.js';
 import { isWalkable, TILE } from './world.js';
@@ -275,12 +276,14 @@ export function generatePlan(sim, reason = 'day start') {
   // Fire and warmth
   if (ledger ? due('fire') : !campLit(sim)) {
     const missing = {};
-    if (!(inv.flint > 0)) missing.flint = 1;
-    if (!(inv.stick > 0)) missing.stick = 1;
+    const nightFuel = Boolean(c && fuelConfig(T).enabled && isDuskOrNight(T, sim.isNight, sim.dayProgress));
+    const need = fuelRequirements(T, false);
+    if ((inv.flint || 0) < need.flint) missing.flint = need.flint;
+    if ((inv.stick || 0) < need.stick) missing.stick = nightFuel ? Math.max(need.stick, fuelConfig(T).targetSticks) : need.stick;
     if (Object.keys(missing).length) {
       const ks = Object.keys(missing);
       add(newTask(sim, 'gather', 'Gather ' + ks.map(k => k === 'stick' ? 'sticks' : k).join(' and ') + ' for fire', { type: 'multi', min: missing }, {
-        items: ks, priority: cold ? 95 : (!c ? 88 : 55)
+        items: ks, priority: nightFuel ? 97 : cold ? 95 : (!c ? 88 : 55), ...(nightFuel ? { fuel: true } : {})
       }));
     } else if (!c || cold || (high && (sim.dayProgress >= 0.55 || sim.isNight))) {
       add(craftTask(sim, 'fire', c ? 'Light camp fire for the night' : 'Make a fire and set camp', cold ? 96 : 86));
@@ -382,7 +385,12 @@ export function generatePlan(sim, reason = 'day start') {
 
   // High intelligence pre-gathers fuel and materials for the night and tomorrow.
   if (high) {
-    if (s.stock.stick < 3) add(gatherTask(sim, 'stick', 3, 'Gather sticks for tonight and tomorrow', cold ? 80 : 53));
+    if (s.stock.stick < 3) {
+      const fire = findCampFire(sim);
+      const urgentFuel = Boolean(c && fuelConfig(T).enabled && isDuskOrNight(T, sim.isNight, sim.dayProgress)
+        && (!fire || isLowFire(T, fire)) && (inv.stick || 0) < fuelRequirements(T, Boolean(fire)).stick);
+      add(gatherTask(sim, 'stick', 3, 'Gather sticks for tonight and tomorrow', urgentFuel ? 96 : cold ? 80 : 53, urgentFuel ? { fuel: true } : {}));
+    }
     if (s.stock.flint < 1) add(gatherTask(sim, 'flint', 1, 'Gather flint for tomorrow', 51));
     for (const id of ['string', 'axe', 'hammer', 'bow']) {
       if (!(inv[id] > 0) && allowed(sim, id) && Object.entries(T.recipes[id].inputs).every(([k, q]) => (inv[k] || 0) >= q)) {
@@ -747,7 +755,13 @@ export function isUrgent(c, inputs, T) {
     case 'sleep': return n.sleep < 60 || (inputs.isNight && n.sleep < 80);
     case 'warm': return n.temp < 56;
     case 'rest': return n.stamina < (T.ai.staminaRestThreshold ?? 24) + 8;
-    case 'return_camp': return dusk || n.temp < 44 || n.sleep < 40 || n.health < (inputs.stats.maxHealth || 100) * 0.4;
+    case 'return_camp':
+      if (c.fuelExit) return true;
+      if (inputs.fuel?.suppressReturn) return n.health < (inputs.stats.maxHealth || 100) * 0.4;
+      return dusk || n.temp < 44 || n.sleep < 40 || n.health < (inputs.stats.maxHealth || 100) * 0.4;
+    case 'gather':
+    case 'chop':
+      return Boolean(c.fuelRun && dusk);
     case 'craft':
     case 'experiment':
       if (c.recipeId === 'fire') return n.temp < 50 || inputs.isNight || (n.temp < 60 && (inputs.ambientTempC ?? 15) <= 6);
@@ -914,7 +928,7 @@ export function applyPlannerDecision(sim, decision, inputs) {
     const best = pred => avail.filter(pred).sort((x, y) => y.total - x.total)[0] || null;
     if (n.thirst < 40) emergency = best(c => c.type === 'drink' || c.type === 'drink_waterskin');
     if (!emergency && n.hunger < 35) emergency = best(c => c.type === 'eat_item' || c.type === 'withdraw' || (c.type === 'forage' && !isPoisonKnown(sim, c)));
-    if (!emergency && n.temp < 32) emergency = best(c => c.type === 'warm' || c.recipeId === 'fire' || c.type === 'return_camp');
+    if (!emergency && n.temp < 32) emergency = best(c => c.type === 'warm' || c.recipeId === 'fire' || (c.type === 'return_camp' && !inputs.fuel?.suppressReturn));
   }
   // In cold climates, finish warming up before going back to planned work.
   if (tier !== 'low' && base.type !== 'flee') {
@@ -925,7 +939,8 @@ export function applyPlannerDecision(sim, decision, inputs) {
     if (h.planWarming && !(n.thirst < 20 && emergency)) {
       const avail = candidates.filter(c => !cooled(c));
       const best = pred => avail.filter(pred).sort((x, y) => y.total - x.total)[0] || null;
-      let warm = best(c => c.type === 'warm') || best(c => c.recipeId === 'fire');
+      const fuelFirst = inputs.fuel?.suppressReturn ? best(c => c.fuelRun && (c.type === 'gather' || c.type === 'chop')) : null;
+      let warm = fuelFirst || best(c => c.type === 'warm') || best(c => c.recipeId === 'fire');
       if (!warm) {
         const missing = ['flint', 'stick'].filter(k => !(inv[k] > 0));
         const items = (inputs.nearbyItems || []).filter(it => missing.includes(it.kind) && canCarry(T, inv, it.kind, 1)).sort((a, b) => a.dist - b.dist);
@@ -1215,7 +1230,7 @@ export function planThought(sim) {
   const t = currentTask(sim);
   if (!t) return a.label;
   const idx = p.tasks.indexOf(t) + 1;
-  if (p.interrupted || (isUrgent(a, { needs: h.needs, stats: h.stats, isNight: sim.isNight, dayProgress: sim.dayProgress, ambientTempC: sim.ambientTempC }, sim.tuning) && a.planTaskId !== t.id)) {
+  if (p.interrupted || (isUrgent(a, { needs: h.needs, stats: h.stats, isNight: sim.isNight, dayProgress: sim.dayProgress, ambientTempC: sim.ambientTempC, fuel: fuelContext(sim) }, sim.tuning) && a.planTaskId !== t.id)) {
     return a.label + ' · then Task ' + idx + '/' + p.tasks.length;
   }
   if (a.planTaskId === t.id || matchesTask(a, t, sim) || a.bundled) return 'Task ' + idx + '/' + p.tasks.length + ': ' + t.label;
@@ -1323,7 +1338,7 @@ export function suggestTask(sim, id, opts = {}) {
   delete p.finishedTick;
   if (p.interrupted) p.interrupted.taskId = t.id;
   // Start the suggested task on the next decision unless survival is in progress.
-  if (h.caveIndex == null && h.action && !h.crafting && !isUrgent(h.action, { needs: h.needs, stats: h.stats, isNight: sim.isNight, dayProgress: sim.dayProgress, ambientTempC: sim.ambientTempC }, T)) {
+  if (h.caveIndex == null && h.action && !h.crafting && !isUrgent(h.action, { needs: h.needs, stats: h.stats, isNight: sim.isNight, dayProgress: sim.dayProgress, ambientTempC: sim.ambientTempC, fuel: fuelContext(sim) }, T)) {
     h.action = null;
     h.path = null;
     h.committed = null;

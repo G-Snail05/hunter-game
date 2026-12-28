@@ -15,6 +15,7 @@ import {
   decayMemory, formatBelief, listLearnedBeliefs, prettyName, markSeen, markBerryTasted
 } from './memory.js';
 import { decideAction, bestHeldWeapon, goalKeyOf } from './ai.js';
+import { prepareFuelRun, applyFuelRun, refuelCampFire } from './fuel.js';
 import { updatePlanner, computeStock, applyPlannerDecision, recordPlanWork, planThought, plannerEnabled, plannerTier, isUrgent, recordPlanRouteFailure } from './planner.js';
 export { suggestTask } from './planner.js';
 import { stagesEnabled, stageLevel, actionUnlocked, initStages } from './stages.js';
@@ -400,7 +401,9 @@ export function stepSim(sim) {
   if (underground) {
     controlDelve(sim);
   } else if (!sim.human.action || sim.tick % T.sim.decisionIntervalTicks === 0) {
+    const fuel = prepareFuelRun(sim);
     const inputs = gatherPerceptions(sim);
+    if (fuel) inputs.fuel = fuel;
     const decision = decideAction(inputs, sim.memory, T, sim.rng);
     const { trace, candidates } = decision;
     const chosen = applyPlannerDecision(sim, decision, inputs);
@@ -416,6 +419,7 @@ export function stepSim(sim) {
     }
     // Legacy commitment must not restore an action locked by the current stage.
     if (stagesEnabled(T) && decided && !actionUnlocked(T, stageLevel(sim), decided)) decided = chosen;
+    decided = applyFuelRun(sim, decision, decided, trace);
     sim.decisionTraces.push(trace);
     if (sim.decisionTraces.length > T.sim.traceHistoryLimit) {
       sim.decisionTraces.shift();
@@ -1123,6 +1127,20 @@ function executeHumanAction(sim, dt) {
 
   if (act.type === 'skin' || act.type === 'fish_rod' || act.type === 'fill_waterskin' || act.type === 'drink_waterskin' || act.type === 'repair_tool') {
     executeToolsAction(sim, act, dt, moveToward);
+    return;
+  }
+
+  if (act.type === 'return_camp' && act.refuelFire) {
+    if (act.targetPos && dist(h.x, h.y, act.targetPos.x, act.targetPos.y) > 1.6) {
+      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0);
+    } else {
+      if (refuelCampFire(sim)) {
+        pushPopup(sim, 'Fire refuelled', '#f4d35e');
+        pushLog(sim, 'Added sticks to the camp fire.', 'info');
+      }
+      h.action = null;
+      h.path = null;
+    }
     return;
   }
 

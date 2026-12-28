@@ -2374,6 +2374,22 @@
       "uplands": 1.41
     }
   },
+  "fuelRun": {
+    "enabled": true,
+    "safeRadius": 9,
+    "leashRadius": 10.5,
+    "lowFuelPct": 35,
+    "refuelSticks": 2,
+    "targetSticks": 2,
+    "refuelTicksPerStick": 600,
+    "baseWeight": 0.9,
+    "tempWeight": 1.4,
+    "lowHealthFraction": 0.35,
+    "criticalTemp": 20,
+    "abandonCooldownTicks": 200,
+    "maxTicks": 500,
+    "settleTicks": 300
+  },
   "ledger": {
     "enabled": true,
     "updateTicks": 10,

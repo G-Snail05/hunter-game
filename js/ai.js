@@ -9,6 +9,7 @@ import { adjustHunt } from './planner.js';
 import { filterStageCandidates } from './stages.js';
 import { combatOn, chooseWeapon, assessFight } from './combat.js';
 import { WEAR_TOOLS, bestTool } from './tools.js';
+import { campHasWarmth as hasCampWarmth, fuelConfig, fuelWeight } from './fuel.js';
 
 export function computeUrgencies(needs, isNight, tuning) {
   const ai = tuning.ai;
@@ -218,11 +219,12 @@ export function decideAction(inputs, mem, tuning, rng) {
     const campSafeVal = campB ? Math.max(0.2, campB.avgOutcome) : 0.65;
     const campConf = campB ? campB.confidence : 0.25;
     const tiredPull = needs.sleep < (campCfg?.tiredSleepThreshold ?? 55) ? urgencies.sleep * 0.85 : 0;
-    const campHasWarmth = campFireLit || Boolean(camp.tent) || ((inventory.stick || 0) >= 1 && (inventory.flint || 0) >= 1);
+    const campHasWarmth = hasCampWarmth(inputs, tuning);
+    const fuelNeeded = Boolean(inputs.fuel?.suppressReturn);
     const coldPull = (campHasWarmth && needs.temp < (campCfg?.coldTempThreshold ?? 44)) ? urgencies.temp * 0.95 : 0;
-    const duskPull = isDusk ? 0.32 + (camp.tent ? 0.12 : 0) : 0;
+    const duskPull = isDusk && !fuelNeeded ? 0.32 + (camp.tent ? 0.12 : 0) : 0;
     const wetPull = (camp.tent && (weather === 'rain' || weather === 'snow')) ? 0.28 : 0;
-    const climatePull = isCold && (isDusk || needs.temp < 48) ? (tuning.ai.coldCampPullBoost ?? 0.26) : 0;
+    const climatePull = isCold && (isDusk || needs.temp < 48) && !fuelNeeded ? (tuning.ai.coldCampPullBoost ?? 0.26) : 0;
     const pull = duskPull + tiredPull + coldPull + wetPull + climatePull;
     if (pull > 0.15) {
       const target = camp.tent || camp.bed || { x: camp.x, y: camp.y };
@@ -477,7 +479,10 @@ export function decideAction(inputs, mem, tuning, rng) {
     const b = getBelief(mem, 'axe', 'chop', 'tree');
     const conf = b ? b.confidence : 0;
     const stickNeed = (inventory.stick || 0) < 2 ? 0.44 : 0.26;
-    const coldFuel = (isCold || isNight) ? 0.16 : 0;
+    let coldFuel = (isCold || isNight) ? 0.16 : 0;
+    if (inputs.fuel?.suppressReturn && camp && Math.hypot(nearestTree.x - camp.x, nearestTree.y - camp.y) <= fuelConfig(tuning).safeRadius) {
+      coldFuel = Math.max(coldFuel, fuelWeight(tuning, needs) - stickNeed);
+    }
     const distPen = Math.max(0.55, 1 - nearestTree.dist * 0.035);
     pushCandidate({
       type: 'chop',
@@ -520,6 +525,10 @@ export function decideAction(inputs, mem, tuning, rng) {
       }
       if (it.kind === 'fibre' && camp && held < 4) want += needWalls ? 0.24 : 0.06;
       if (it.kind === 'stick' && needWalls && held < 3) want += 0.24;
+      const fuelItem = inputs.fuel?.suppressReturn && camp
+        && (it.kind === 'stick' || (it.kind === 'flint' && !campFireLit && (inventory.flint || 0) < (tuning.recipes.fire?.inputs?.flint ?? 1)))
+        && Math.hypot(it.x - camp.x, it.y - camp.y) <= fuelConfig(tuning).safeRadius;
+      if (fuelItem) want = Math.max(want, fuelWeight(tuning, needs));
       const distPen = Math.max(0.55, 1 - it.dist * 0.035);
       pushCandidate({
         type: 'gather',
@@ -528,6 +537,7 @@ export function decideAction(inputs, mem, tuning, rng) {
         targetPos: { x: it.x, y: it.y },
         label: `Pick up ${tuning.items[it.kind].label}`,
         beliefKey: beliefKey(it.kind, 'gather', '-'),
+        ...(fuelItem ? { fuelRun: true } : {}),
         needWeight: want,
         expectedValue: 0.72 * distPen,
         confidence: 0.4,
