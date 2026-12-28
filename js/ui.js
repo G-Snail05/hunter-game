@@ -12,6 +12,7 @@ import { SUGGESTIONS, suggestionsLeft, plannerTier } from './planner.js';
 import { createLedgerUI, stageBadge } from './ledger-ui.js';
 import { suggestionUnlocked } from './stages.js';
 import { createRecordsTracker, loadRecords, renderRecordsHtml } from './records.js';
+import { createAudioManager } from './audio.js';
 
 const NEED_META = [
   { key: 'hunger',  label: 'Hunger',  icon: 'icon_need_hunger',  color: '#e65a5a' },
@@ -28,7 +29,26 @@ const GENE_PRESETS = {
   hardy:    { label: 'Hardy Hunter', genes: { strength: 7, stamina: 6, intelligence: 3, speed: 4, size: 5 } }
 };
 
-export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEventChoice, onRestart, onToggleHC, onFollow, onSuggest }) {
+export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEventChoice, onRestart, onToggleHC, onFollow, onSuggest, audio = createAudioManager() }) {
+  let currentAudioClick = null;
+  root.addEventListener('click', (e) => {
+    const target = e.target;
+    if (!target || !target.closest) return;
+    const pop = root.querySelector('#audio-popover');
+    if (pop && !pop.hidden && !target.closest('#audio-controls')) {
+      pop.hidden = true;
+      root.querySelector('[data-act="volume"]')?.setAttribute('aria-expanded', 'false');
+    }
+    const control = target.closest('button, summary, [role="button"]');
+    if (!control || control.disabled) return;
+    // Wait until the whole click has been dispatched, even if the button was re-rendered.
+    const click = { journal: false };
+    currentAudioClick = click;
+    setTimeout(() => {
+      if (!click.journal) audio.play('sfx_ui_click');
+      if (currentAudioClick === click) currentAudioClick = null;
+    }, 0);
+  }, true);
   root.addEventListener('click', (e) => {
     if (e.target && e.target.closest && e.target.closest('[data-jact="records"]')) openRecords();
   });
@@ -41,7 +61,11 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
   };
   let activeTab = 'log';
   let currentSim = null;
-  const journal = createJournal({ art, tuning, onClose() { syncBookButton(); } });
+  const journal = createJournal({
+    art, tuning, onClose() { syncBookButton(); },
+    onSound(key) { if (currentAudioClick) currentAudioClick.journal = true;
+      audio.play(key); }
+  });
   let speed = 1;
   let canvasEl = null;
 
@@ -173,6 +197,15 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
             <button data-spd="1"><span class="hud-icon hud-icon-play1x" aria-hidden="true"></span>1×</button>
             <button data-spd="4"><span class="hud-icon hud-icon-play4x" aria-hidden="true"></span>4×</button>
             <button data-spd="16"><span class="hud-icon hud-icon-play16x" aria-hidden="true"></span>16×</button>
+            <div class="audio-controls" id="audio-controls">
+              <button type="button" class="audio-mute" data-act="mute" title="Mute sound" aria-label="Mute sound" aria-pressed="false"><svg class="audio-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M1 6h3l4-4v12l-4-4H1z"/><path class="audio-waves" fill="none" stroke="currentColor" stroke-width="1.5" d="M10.5 5.5c1.5 1.5 1.5 3.5 0 5M12.5 3c3 3 3 7 0 10"/><path class="audio-cross" fill="none" stroke="currentColor" stroke-width="1.5" d="M10.5 5.5l4 5m0-5l-4 5"/></svg><span class="audio-mute-label">Sound</span></button>
+              <input class="audio-volume audio-volume-inline" type="range" min="0" max="100" step="1" value="80" aria-label="Master volume" title="Master volume" />
+              <button type="button" class="audio-volume-toggle" data-act="volume" title="Volume" aria-label="Adjust volume" aria-expanded="false" aria-controls="audio-popover"><svg viewBox="0 0 8 8" width="8" height="8" aria-hidden="true"><path fill="currentColor" d="M0 2h8v1H7v1H6v1H5v1H3V5H2V4H1V3H0z"/></svg></button>
+              <div class="audio-popover" id="audio-popover" hidden>
+                <label for="audio-volume-mobile">Volume <output id="audio-volume-output">80%</output></label>
+                <input id="audio-volume-mobile" class="audio-volume" type="range" min="0" max="100" step="1" value="80" aria-label="Master volume" />
+              </div>
+            </div>
             <button data-act="hc" title="High Contrast">HC</button>
             <button data-act="new" title="New Life"><span class="hud-icon hud-icon-newlife" aria-hidden="true"></span>New</button>
           </div>
@@ -225,6 +258,22 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       onToggleHC();
       syncSpeedButtons();
     });
+    const muteBtn = root.querySelector('[data-act="mute"]');
+    const volumeBtn = root.querySelector('[data-act="volume"]');
+    const volumePop = root.querySelector('#audio-popover');
+    muteBtn.addEventListener('click', () => { audio.toggleMute(); });
+    volumeBtn.addEventListener('click', () => {
+      volumePop.hidden = !volumePop.hidden;
+      volumeBtn.setAttribute('aria-expanded', String(!volumePop.hidden));
+    });
+    root.querySelectorAll('.audio-volume').forEach(input => {
+      input.addEventListener('input', () => {
+        audio.setVolume(Number(input.value) / 100);
+        if (audio.muted && Number(input.value) > 0) audio.setMuted(false);
+      });
+      input.addEventListener('change', () => audio.play('sfx_ui_click'));
+    });
+    syncAudioControls();
     root.querySelector('[data-act="new"]').addEventListener('click', () => {
       onRestart();
     });
@@ -255,6 +304,35 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     syncTabs();
     updateGame(sim, true);
   }
+
+  function syncAudioControls() {
+    const group = root.querySelector('#audio-controls');
+    if (!group) return;
+    const muted = audio.muted;
+    group.classList.toggle('is-muted', muted);
+    const btn = group.querySelector('[data-act="mute"]');
+    btn.setAttribute('aria-pressed', String(muted));
+    btn.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+    btn.title = muted ? 'Unmute sound' : 'Mute sound';
+    btn.querySelector('.audio-mute-label').textContent = muted ? 'Muted' : 'Sound';
+    const pct = String(Math.round(audio.volume * 100));
+    group.querySelectorAll('.audio-volume').forEach(input => {
+      input.value = pct;
+      input.setAttribute('aria-valuetext', pct + '%');
+    });
+    group.querySelector('#audio-volume-output').textContent = pct + '%';
+  }
+  audio.subscribe(syncAudioControls);
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const pop = root.querySelector('#audio-popover');
+    if (pop && !pop.hidden) {
+      pop.hidden = true;
+      const btn = root.querySelector('[data-act="volume"]');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.focus();
+    }
+  });
 
   function syncHudContrast() {
     const shell = root.querySelector('.game-shell');

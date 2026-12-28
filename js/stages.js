@@ -1,4 +1,5 @@
 // Progression stages. Requirements and unlocked recipes live in tuning.json.
+import { emitSound } from './audio.js';
 import { updateLedger, campFire } from './ledger.js';
 import { storageCount, perimeterProgress } from './camp2.js';
 
@@ -158,6 +159,7 @@ export function updateStages(sim) {
       if (sim.memory.planner.journal.length > 20) sim.memory.planner.journal.length = 20;
     }
     sim.log.unshift({ tick: sim.tick, day: sim.day, text: entry.text, kind: 'milestone' });
+    emitSound(sim, 'sfx_stage_up');
     const limit = T.sim.logHistoryLimit || 80;
     if (sim.log.length > limit) sim.log.length = limit;
     st.replanned = false;

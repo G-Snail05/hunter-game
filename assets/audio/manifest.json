@@ -1,0 +1,170 @@
+{
+  "sfx_chop_wood": {
+    "file": "sfx_chop_wood.mp3",
+    "volume": 0.85,
+    "loop": false,
+    "category": "gathering"
+  },
+  "sfx_plank_break": {
+    "file": "sfx_plank_break.mp3",
+    "volume": 0.85,
+    "loop": false,
+    "category": "gathering"
+  },
+  "sfx_dig": {
+    "file": "sfx_dig.mp3",
+    "volume": 0.75,
+    "loop": false,
+    "category": "gathering"
+  },
+  "sfx_craft_knap": {
+    "file": "sfx_craft_knap.mp3",
+    "volume": 0.7,
+    "loop": false,
+    "category": "gathering"
+  },
+  "sfx_craft_build": {
+    "file": "sfx_craft_build.mp3",
+    "volume": 0.75,
+    "loop": false,
+    "category": "gathering"
+  },
+  "sfx_fire_ignite": {
+    "file": "sfx_fire_ignite.mp3",
+    "volume": 0.75,
+    "loop": false,
+    "category": "gathering"
+  },
+  "sfx_eat": {
+    "file": "sfx_eat.mp3",
+    "volume": 0.6,
+    "loop": false,
+    "category": "gathering"
+  },
+  "sfx_drink": {
+    "file": "sfx_drink.mp3",
+    "volume": 0.55,
+    "loop": false,
+    "category": "gathering"
+  },
+  "sfx_pickup": {
+    "file": "sfx_pickup.mp3",
+    "volume": 0.6,
+    "loop": false,
+    "category": "gathering"
+  },
+  "sfx_swing_melee": {
+    "file": "sfx_swing_melee.mp3",
+    "volume": 0.7,
+    "loop": false,
+    "category": "combat"
+  },
+  "sfx_bow_release": {
+    "file": "sfx_bow_release.mp3",
+    "volume": 0.8,
+    "loop": false,
+    "category": "combat"
+  },
+  "sfx_spear_throw": {
+    "file": "sfx_spear_throw.mp3",
+    "volume": 0.7,
+    "loop": false,
+    "category": "combat"
+  },
+  "sfx_hit_flesh": {
+    "file": "sfx_hit_flesh.mp3",
+    "volume": 0.85,
+    "loop": false,
+    "category": "combat"
+  },
+  "sfx_hit_heavy": {
+    "file": "sfx_hit_heavy.mp3",
+    "volume": 0.9,
+    "loop": false,
+    "category": "combat"
+  },
+  "sfx_dodge": {
+    "file": "sfx_dodge.mp3",
+    "volume": 0.55,
+    "loop": false,
+    "category": "combat"
+  },
+  "sfx_human_hurt": {
+    "file": "sfx_human_hurt.mp3",
+    "volume": 0.8,
+    "loop": false,
+    "category": "combat"
+  },
+  "sfx_mine_rock": {
+    "file": "sfx_mine_rock.mp3",
+    "volume": 0.85,
+    "loop": false,
+    "category": "mining"
+  },
+  "sfx_mine_obsidian": {
+    "file": "sfx_mine_obsidian.mp3",
+    "volume": 0.8,
+    "loop": false,
+    "category": "mining"
+  },
+  "sfx_ore_pop": {
+    "file": "sfx_ore_pop.mp3",
+    "volume": 0.75,
+    "loop": false,
+    "category": "mining"
+  },
+  "sfx_cave_enter": {
+    "file": "sfx_cave_enter.mp3",
+    "volume": 0.7,
+    "loop": false,
+    "category": "mining"
+  },
+  "sfx_cave_exit": {
+    "file": "sfx_cave_exit.mp3",
+    "volume": 0.7,
+    "loop": false,
+    "category": "mining"
+  },
+  "sfx_furnace_smelt": {
+    "file": "sfx_furnace_smelt.mp3",
+    "volume": 0.65,
+    "loop": false,
+    "category": "mining"
+  },
+  "sfx_anvil_forge": {
+    "file": "sfx_anvil_forge.mp3",
+    "volume": 0.8,
+    "loop": false,
+    "category": "mining"
+  },
+  "sfx_ui_click": {
+    "file": "sfx_ui_click.mp3",
+    "volume": 0.4,
+    "loop": false,
+    "category": "ui"
+  },
+  "sfx_journal_open": {
+    "file": "sfx_journal_open.mp3",
+    "volume": 0.5,
+    "loop": false,
+    "category": "ui"
+  },
+  "sfx_journal_page": {
+    "file": "sfx_journal_page.mp3",
+    "volume": 0.45,
+    "loop": false,
+    "category": "ui"
+  },
+  "sfx_discovery": {
+    "file": "sfx_discovery.mp3",
+    "volume": 0.7,
+    "loop": false,
+    "category": "ui"
+  },
+  "sfx_stage_up": {
+    "file": "sfx_stage_up.mp3",
+    "volume": 0.75,
+    "loop": false,
+    "category": "ui"
+  }
+}

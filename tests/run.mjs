@@ -1,3 +1,4 @@
+import { registerAudioTests } from './audio.mjs';
 import { registerJournalItemsTests } from './journal-items.mjs';
 import { registerCaveTests } from './caves.mjs';
 // Headless seeded test suite & balance report for the Hunter-Gatherer AI game.
@@ -1099,6 +1100,7 @@ registerAnims2Tests(test, tuning);
 registerCombatTests(test, tuning);
 registerJournalItemsTests(test, tuning);
 registerCaveTests(test, tuning);
+registerAudioTests(test, tuning);
 
 console.log(`\nResults: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

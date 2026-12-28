@@ -1,6 +1,7 @@
 // Camp systems: carry limit, spoilage, basket storage, drying rack, torches, fence and palisade.
 // Tuning lives in data/tuning.json under "camp2".
 
+import { emitSound } from './audio.js';
 import { dist, isWalkable, findPathAStar } from './world.js';
 import { recordObservation, recordDiscovery, hasDiscovery } from './memory.js';
 
@@ -507,6 +508,7 @@ export function maintainTorch(sim) {
   } else if (torch.state === 'unlit') {
     if (!nearFire && !sim.world.fires.length) return false;
   }
+  if (torch.state !== 'lit') emitSound(sim, 'sfx_fire_ignite');
   torch.state = 'lit';
   torch.fuel = torch.maxFuel || (cfg(sim).torchFuelTicks ?? 800);
   pushLogSafe(sim, 'Tended a camp torch.', 'camp');
@@ -557,6 +559,7 @@ export function repairWall(sim) {
   w.state = 'intact';
   w.hp = cfg(sim).wallHp ?? 3;
   pushLogSafe(sim, 'Repaired a ' + (w.kind === 'palisade' ? 'palisade' : 'fence') + ' section.', 'camp');
+  emitSound(sim, 'sfx_craft_build');
   return true;
 }
 

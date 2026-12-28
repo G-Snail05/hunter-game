@@ -1,5 +1,6 @@
 // Pure fixed-timestep simulation (10 ticks/sec) for the Hunter-Gatherer AI game.
 
+import { emitSound, craftSound } from './audio.js';
 import { createRng } from './rng.js';
 import { chooseDelveAction, delveReady, controlDelve, executeDelve, updateDelve, delveRecipeLock, placeWorkshop } from './delve.js';
 import * as Combat from './combat.js';
@@ -123,6 +124,7 @@ export function createSim({ seed = 42, biome = null, climate = null, genes = {},
     decisionTraces: [],
     log: [],
     popups: [],
+    soundQueue: [],
     deathSummary: null
   };
 
@@ -1217,6 +1219,7 @@ function executeHumanAction(sim, dt) {
     } else {
       h.pose = 'eat';
       h.needs.thirst = clamp(h.needs.thirst + 34, 0, 100);
+      emitSound(sim, 'sfx_drink');
       recordObservation(sim.memory, {
         subject: 'water', relation: 'drink', object: '-',
         success: true, value: 0.9, tick: sim.tick,
@@ -1233,6 +1236,7 @@ function executeHumanAction(sim, dt) {
     if ((h.inventory[kind] || 0) <= 0) { h.action = null; return; }
     h.inventory[kind] -= 1;
     const def = T.items[kind];
+    emitSound(sim, 'sfx_eat');
     h.pose = 'eat';
     h.poseTimer = 8;
     h.needs.hunger = clamp(h.needs.hunger + (def.food || 20), 0, 100);
@@ -1273,6 +1277,9 @@ function executeHumanAction(sim, dt) {
       if (dug > 0) {
         wearTool(sim, 'digging_stick', T.tools?.wearDig ?? 2);
         h.pose = 'dig';
+        emitSound(sim, 'sfx_dig');
+      } else {
+        emitSound(sim, 'sfx_eat');
       }
       h.needs.hunger = clamp(h.needs.hunger + def.food + dug, 0, 100);
       h.needs.thirst = clamp(h.needs.thirst + def.thirst, 0, 100);
@@ -1318,6 +1325,7 @@ function executeHumanAction(sim, dt) {
         return;
       }
       sim.world.items.splice(idx, 1);
+      emitSound(sim, 'sfx_pickup');
       const hadItem = h.inventory[it.kind] || 0;
       h.inventory[it.kind] = hadItem + 1;
       if (Combat.combatOn(T)) {
@@ -1349,6 +1357,7 @@ function executeHumanAction(sim, dt) {
     h.inventory.stick = (h.inventory.stick || 0) + sticks;
     const logs = grantLogFromChop(sim);
     chopTree(sim, act, logs);
+    emitSound(sim, 'sfx_chop_wood');
     if (logs) pushPopup(sim, '+Log', '#d2a36a');
     markSeen(sim.memory, 'items', 'stick', sim.tick);
     if (sim.world.camp) {
@@ -1450,6 +1459,7 @@ function executeHumanAction(sim, dt) {
         ammo,
         obsidian: h.shotObsidian
       });
+      emitSound(sim, 'sfx_bow_release');
       return;
     }
 
@@ -1482,6 +1492,7 @@ function executeHumanAction(sim, dt) {
       h.huntWeapon = weapon;
       h.facing = animal.x < h.x ? 'left' : 'right';
       h.needs.stamina = clamp(h.needs.stamina - 6, 0, 100);
+      emitSound(sim, 'sfx_swing_melee');
     }
 
     // Fish requires a spear
@@ -1524,6 +1535,7 @@ function executeHumanAction(sim, dt) {
       animal.hp -= dmg;
       provokeAnimal(sim, animal);
       if (wType === 'spear') addSkillUse(sim, 'spear_hunting');
+      if (!Combat.combatOn(T)) Combat.emitHitSound(sim, weapon, dmg);
       if (Combat.combatOn(T)) {
         Combat.addHitFx(sim, animal, weapon, dmg);
         Combat.learnWeaponFit(sim, weapon, animal, true, dmg);
@@ -1551,6 +1563,7 @@ function executeHumanAction(sim, dt) {
         if (!(Combat.combatOn(T) && Combat.tryDodge(sim, animal))) {
           damageTaken = Math.round((individual ? individual.damage : def.attack) * sim.rng.range(0.75, 1.15));
           h.needs.health = clamp(h.needs.health - damageTaken, 0, h.stats.maxHealth);
+          if (damageTaken > 0) emitSound(sim, 'sfx_human_hurt');
         }
       }
       animal.state = 'attack';
@@ -1766,6 +1779,8 @@ function executeHumanAction(sim, dt) {
       }
       addSkillXp(sim, skillId, T.crafting?.successXp ?? 1);
       const newlyDiscovered = recordDiscovery(sim.memory, recipe.id, recipe.label, sim.tick, sim.day);
+      emitSound(sim, craftSound(recipe));
+      if (newlyDiscovered) emitSound(sim, 'sfx_discovery');
       const obsRel = recipe.id === 'cooking' ? 'cook' : 'craft';
       const obsSub = recipe.id === 'cooking' ? 'meat_raw' : recipe.id;
       const obsObj = recipe.id === 'cooking' ? 'fire' : '-';
@@ -1788,6 +1803,7 @@ function executeHumanAction(sim, dt) {
       }
       addSkillXp(sim, skillId, T.crafting?.failXp ?? 0.4);
       h.craftFailures = (h.craftFailures || 0) + 1;
+      emitSound(sim, recipe.requiresStructure === 'anvil' ? 'sfx_anvil_forge' : 'sfx_craft_knap');
       const msg = T.crafting?.failLog?.[recipe.id] || `Fumbled the ${recipe.label}.`;
       pushPopup(sim, 'Fumbled...', '#cccccc');
       pushLog(sim, msg, 'craft');
@@ -1894,6 +1910,7 @@ function updateProjectiles(sim, dt) {
       target.hp -= p.dmg;
       provokeAnimal(sim, target);
       addSkillUse(sim, 'archery');
+      if (!Combat.combatOn(T)) Combat.emitHitSound(sim, 'bow', p.dmg);
       if (Combat.combatOn(T)) {
         Combat.addHitFx(sim, target, 'bow', p.dmg);
         Combat.learnWeaponFit(sim, 'bow', target, true, p.dmg);
@@ -2071,6 +2088,7 @@ function updateAnimals(sim, dt) {
         if (!(combat && Combat.tryDodge(sim, a))) {
           const dmg = Math.round((ac ? ac.damage : def.attack) * rampMult(sim, def, 'attack') * pressure * (charge ? charge.damageMult : 1) * sim.rng.range(0.75, 1.1));
           h.needs.health = clamp(h.needs.health - dmg, 0, h.stats.maxHealth);
+          if (dmg > 0) emitSound(sim, 'sfx_human_hurt');
           bumpAnimal(h.animalHarm, a.kind);
           markSeen(sim.memory, 'animals', a.kind, sim.tick);
           pushPopup(sim, `${ac ? animalName(a, def) : def.label} -${dmg} HP`, '#ff6b6b');

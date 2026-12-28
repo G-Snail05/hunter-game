@@ -1,4 +1,5 @@
 // Stage 4 gameplay: opening caves, mining, and the camp workshop.
+import { emitSound, craftSound } from './audio.js';
 import {
   initCaves, currentCave, cavePath, caveWalkable, caveTile, hasLitTorch, isDaylit, caveLabel, DIRS4
 } from './caves.js';
@@ -73,6 +74,7 @@ export function chopCaveMouth(sim, index) {
   h.poseTimer = 8;
   h.facing = 'up';
   fx(sim, 'fx_plank_break', m.tx + 1, m.ty + .35, 10, 4, null);
+  emitSound(sim, 'sfx_plank_break');
   wearTool(sim, axe, 1);
   h.needs.stamina = Math.max(0, h.needs.stamina - 2);
   markSeen(sim.memory, 'places', 'cave_mouth', sim.tick);
@@ -81,6 +83,7 @@ export function chopCaveMouth(sim, index) {
     const cave = sim.world.caves[index];
     if (!sim.memory.discoveries.cave_first_opened) {
       recordDiscovery(sim.memory, 'cave_first_opened', 'Opened a boarded cave', sim.tick, sim.day);
+      emitSound(sim, 'sfx_discovery');
       cave.items.push({ kind: 'pickaxe_stone', qty: 1, x: cave.entrance.x + 1, y: 3, readyAt: sim.tick });
       sim.world.firstOpenedCave = index;
     }
@@ -115,6 +118,7 @@ export function enterCave(sim, index) {
   for (const a of sim.world.animals) {
     if (a.state === 'hunt') { a.state = 'idle'; a.pursueUntil = 0; a.chargeUntil = 0; }
   }
+  emitSound(sim, 'sfx_cave_enter');
   discoverCave(sim);
   return true;
 }
@@ -133,6 +137,7 @@ export function exitCave(sim) {
   h.pose = 'idle';
   sim.currentBiome = biomeAt(sim.world, h.x, h.y) || sim.spawnBiome;
   log(sim, 'Came back out of the ' + caveLabel(cave.kind).toLowerCase() + '.', 'info');
+  emitSound(sim, 'sfx_cave_exit');
   return true;
 }
 
@@ -198,6 +203,7 @@ export function mineStrike(sim, deposit) {
   deposit.hits = (deposit.hits || 0) + 1;
   const ix = deposit.x + .5, iy = deposit.y + .5;
   fx(sim, 'fx_mine_spark', ix, iy, 12, 4);
+  emitSound(sim, deposit.type === 'obsidian' ? 'sfx_mine_obsidian' : 'sfx_mine_rock');
   fx(sim, 'fx_mine_chips_' + deposit.type, ix, iy, 10, 4);
   h.needs.stamina = Math.max(0, h.needs.stamina - 1);
   wearTool(sim, pick, C.pickaxes[pick].wear);
@@ -205,6 +211,7 @@ export function mineStrike(sim, deposit) {
     deposit.state = 'depleted';
     const tps = sim.tuning.sim.ticksPerSecond;
     fx(sim, 'fx_ore_pop_' + deposit.type, deposit.x + .5, deposit.y + .85, 8, 3);
+    emitSound(sim, 'sfx_ore_pop');
     cave.items.push({
       kind: def.item, qty: def.qty,
       x: deposit.wall ? hx : deposit.x, y: deposit.wall ? hy : deposit.y,
@@ -230,12 +237,14 @@ export function collectCaveItem(sim, item) {
   h.inventory[item.kind] = had + item.qty;
   if (firstPick || (!had && item.kind.startsWith('pickaxe'))) noteToolMade(sim, item.kind);
   cave.items.splice(cave.items.indexOf(item), 1);
+  emitSound(sim, 'sfx_pickup');
   markSeen(sim.memory, 'items', item.kind, sim.tick);
   popup(sim, '+' + (item.qty > 1 ? item.qty + ' ' : '') + label(sim, item.kind), '#f4d35e');
   if (firstPick) {
     recordDiscovery(sim.memory, 'pickaxe_stone_found', 'Abandoned Stone Pickaxe', sim.tick, sim.day);
     recordDiscovery(sim.memory, 'pickaxe_stone', 'Stone Pickaxe', sim.tick, sim.day);
     log(sim, 'Found an abandoned Stone Pickaxe in the cave. Learned how to craft a Stone Pickaxe!', 'discovery');
+    emitSound(sim, 'sfx_discovery');
   }
   return true;
 }
@@ -356,6 +365,7 @@ export function placeWorkshop(sim, recipeId) {
       ttl: F.coalFuelTicks * F.burnMultiplier + (old ? Math.max(0, old.ttl) : 0)
     });
     markSeen(sim.memory, 'places', 'fire', sim.tick);
+    emitSound(sim, 'sfx_fire_ignite');
   } else if (recipeId === 'furnace' || recipeId === 'anvil') {
     if (c[recipeId]) return false;
     c[recipeId] = workshopSpot(sim, recipeId);
@@ -374,6 +384,7 @@ export function fuelFirePit(sim, fuel = null) {
   const base = k === 'coal' ? F.coalFuelTicks : k === 'log' ? F.woodFuelTicks * 2 : F.woodFuelTicks;
   let fire = sim.world.fires.find(f => f.kind === 'coal_pit' && dist(f, c.firePit) < .5);
   if (!fire) {
+    emitSound(sim, 'sfx_fire_ignite');
     fire = { id: sim.world.nextId++, x: c.firePit.x, y: c.firePit.y, kind: 'coal_pit', isCampFire: true, ttl: 0 };
     sim.world.fires.push(fire);
   }
@@ -423,7 +434,10 @@ export function craftDelve(sim, recipeId) {
     const hammer = bestTool(h.inventory, 'hammer');
     if (hammer) wearTool(sim, hammer, 1);
   }
-  recordDiscovery(sim.memory, recipeId, r.label, sim.tick, sim.day);
+  const newlyDiscovered = recordDiscovery(sim.memory, recipeId, r.label, sim.tick, sim.day);
+  emitSound(sim, craftSound({ ...r, id: recipeId }));
+  if (newlyDiscovered) emitSound(sim, 'sfx_discovery');
+
   observe(sim, recipeId, recipeId === 'iron_ingot' ? 'smelt' : r.requiresStructure === 'anvil' ? 'forge' : 'craft', '-');
   log(sim, (recipeId === 'iron_ingot' ? 'Smelted an Iron Ingot.' : r.requiresStructure === 'anvil' ? 'Forged ' + r.label + '.' : 'Made ' + r.label + '.'), 'craft');
   popup(sim, r.label, '#f4d35e');
@@ -980,6 +994,7 @@ export function executeDelve(sim, dt, moveToward) {
     if (dist(h, it) > .8) { moveToward(sim, it.x, it.y, dt, 1); return; }
     if (canCarry(T, h.inventory, it.kind, 1)) {
       sim.world.items.splice(idx, 1);
+      emitSound(sim, 'sfx_pickup');
       h.inventory[it.kind] = count(h.inventory, it.kind) + 1;
       markSeen(sim.memory, 'items', it.kind, sim.tick);
       popup(sim, '+' + label(sim, it.kind), '#f4d35e');

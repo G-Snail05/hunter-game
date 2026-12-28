@@ -1837,3 +1837,132 @@ input[type="number"] { font-family: var(--font-mono); }
 .j-item-detail .j-detail-hero { margin-bottom: 6px; }
 .j-item-detail .j-item-hero-art { width: 56px; height: 56px; flex-basis: 56px; }
 .j-item-detail .j-item-large { width: 48px; height: 48px; }
+
+
+/* HUD sound controls */
+.audio-controls {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.game-shell .speed-group .audio-mute {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.audio-icon { display: block; flex: 0 0 auto; }
+.audio-cross { display: none; }
+.audio-controls.is-muted .audio-waves { display: none; }
+.audio-controls.is-muted .audio-cross { display: block; }
+.game-shell .speed-group .audio-controls.is-muted .audio-mute { color: #c9b8d8; }
+.audio-volume {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 64px;
+  height: 24px;
+  margin: 0 2px;
+  background: transparent;
+  cursor: pointer;
+  accent-color: #f2c14e;
+}
+.audio-volume::-webkit-slider-runnable-track {
+  height: 6px;
+  background: #141021;
+  border: 1px solid #6b5b8e;
+}
+.audio-volume::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 8px;
+  height: 14px;
+  margin-top: -5px;
+  background: #f2c14e;
+  border: 1px solid #3c2b16;
+  border-radius: 0;
+}
+.audio-volume::-moz-range-track {
+  height: 4px;
+  background: #141021;
+  border: 1px solid #6b5b8e;
+}
+.audio-volume::-moz-range-thumb {
+  width: 8px;
+  height: 14px;
+  background: #f2c14e;
+  border: 1px solid #3c2b16;
+  border-radius: 0;
+}
+.audio-volume:focus-visible { outline: 2px solid #f2c14e; outline-offset: 1px; }
+.audio-controls.is-muted .audio-volume { opacity: .55; }
+.game-shell .speed-group .audio-volume-toggle { display: none; }
+.audio-popover {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 180px;
+  padding: 10px 12px;
+  background: #1d1633;
+  border: 2px solid #8b76b5;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, .45);
+  color: #fff6d6;
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.audio-popover[hidden] { display: none; }
+.audio-popover label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.audio-popover .audio-volume { width: 100%; margin: 0; height: 32px; }
+
+@media (max-width: 1099px) {
+  .audio-volume-inline, .audio-mute-label { display: none; }
+  .audio-controls { gap: 0; }
+  .game-shell .speed-group .audio-mute {
+    min-width: 36px;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .game-shell .speed-group .audio-volume-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    padding: 4px 3px;
+    margin-left: -1px;
+  }
+}
+@media (max-width: 520px) {
+  .game-shell .topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .game-shell .status-chips { gap: 3px; }
+  .game-shell .speed-group {
+    width: 100%;
+    justify-content: space-between;
+    gap: 3px;
+  }
+  .game-shell .speed-group > button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-left: 2px;
+    padding-right: 2px;
+    white-space: nowrap;
+  }
+  .game-shell .speed-group .audio-mute { min-width: 34px; }
+  .game-shell .speed-group .audio-volume-toggle { min-width: 24px; }
+}
+
+.audio-controls { align-items: stretch; }
+.audio-volume-inline { align-self: center; }
+@media (max-width: 1099px) {
+  .game-shell .speed-group .audio-mute { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .game-shell .speed-group .audio-volume-toggle { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+}

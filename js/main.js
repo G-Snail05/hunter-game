@@ -6,6 +6,7 @@ import { createSim, stepSim, applyNudge, resolveEventChoice, triggerRandomEvent,
 import { normalizeBiome } from './world.js';
 import { renderWorld } from './render.js';
 import { createUI } from './ui.js';
+import { createAudioManager, drainSounds } from './audio.js';
 
 const root = document.getElementById('app');
 const tuning = await loadTuning('./data/tuning.json');
@@ -89,14 +90,19 @@ function attachCanvasPan(canvas) {
   canvas.addEventListener('pointercancel', endDrag);
 }
 
+const audio = createAudioManager();
+audio.bindUnlock(window);
+
 const ui = createUI(root, {
   tuning,
   art,
+  audio,
   onStart({ biome, climate, genes, seed }) {
     startRun({ biome: normalizeBiome(biome || climate || 'meadow'), genes, seed });
   },
   onSpeed(newSpeed) {
     speed = newSpeed;
+    audio.setSpeed(speed);
   },
   onNudge(nudgeId) {
     if (!sim) return;
@@ -116,6 +122,8 @@ const ui = createUI(root, {
   onRestart() {
     sim = null;
     speed = 1;
+    audio.stopAll();
+    audio.setSpeed(speed);
     camera.mode = 'follow';
     camera.zoom = 1;
     ui.renderSetup();
@@ -131,8 +139,10 @@ const ui = createUI(root, {
 
 function startRun({ biome = 'meadow', climate = null, genes = {}, seed = 1000, enableEvents = true }) {
   const spawnBiome = normalizeBiome(biome || climate || 'meadow');
+  audio.stopAll();
   sim = createSim({ seed, biome: spawnBiome, genes, tuning, enableEvents });
   speed = 1;
+  audio.setSpeed(speed);
   accum = 0;
   camera.mode = 'follow';
   camera.zoom = 1;
@@ -142,7 +152,7 @@ function startRun({ biome = 'meadow', climate = null, genes = {}, seed = 1000, e
   ui.setSpeedDisplay(speed);
   ui.setFollowVisible(false);
   attachCanvasPan(ui.getCanvas());
-  window.__game = { sim, art, tuning, camera, stepSim, triggerRandomEvent, applyNudge, suggestTask, ui };
+  window.__game = { sim, art, tuning, camera, audio, stepSim, triggerRandomEvent, applyNudge, suggestTask, ui };
 }
 
 // URL params for quick testing / demos / screenshots (supports ?biome=... and legacy ?climate=temperate|cold)
@@ -200,10 +210,12 @@ if (params.get('autostart') === '1') {
     speed = 0;
     ui.setSpeedDisplay(0);
   }
+  audio.setSpeed(speed);
+  drainSounds(sim); // Discard sounds from the initial fast-forward.
   ui.updateGame(sim, true);
 } else {
   ui.renderSetup();
-  window.__game = { art, tuning, camera, ui };
+  window.__game = { art, tuning, camera, audio, ui };
 }
 
 function frame(now) {
@@ -223,6 +235,11 @@ function frame(now) {
     if (steps > 0) {
       ui.updateGame(sim, false);
     }
+  }
+
+  if (sim) {
+    if (audio.speed !== speed) audio.setSpeed(speed);
+    audio.drain(sim);
   }
 
   // Auto snap-back to following human a few seconds after panning ends

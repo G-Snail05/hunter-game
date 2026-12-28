@@ -1,4 +1,5 @@
 // Combat, defensive decisions, fleeing and projectile recovery. Knobs: tuning.combat.
+import { emitSound } from './audio.js';
 import { dist, isWalkable, spawnGroundItem } from './world.js';
 import { animalReceiveDamage, provokeAnimal } from './animal-combat.js';
 import { getBelief, recordObservation, formatBelief, markSeen } from './memory.js';
@@ -283,7 +284,14 @@ export function addHitFx(sim, a, weapon, damage) {
   a.hurtUntil = sim.tick + (T.combat?.swing.animationTicks ?? 6);
   sim.world.combatFx ||= [];
   sim.world.combatFx.push({ x: a.x, y: a.y, tick: sim.tick, weapon, type: weaponType(T, weapon), damage });
+  emitHitSound(sim, weapon, damage);
   if (sim.world.combatFx.length > 20) sim.world.combatFx.shift();
+}
+
+export function emitHitSound(sim, weapon, damage) {
+  const type = sim.tuning.combat?.enabled ? weaponType(sim.tuning, weapon) : weapon;
+  const heavy = damage >= 20 || ((type === 'hammer' || type === 'axe') && damage >= 14);
+  emitSound(sim, heavy ? 'sfx_hit_heavy' : 'sfx_hit_flesh');
 }
 
 export function beginSwing(sim, id, animal) {
@@ -307,6 +315,7 @@ export function beginSwing(sim, id, animal) {
     variant = h.knifeSwings % 2 === 0 ? 'stab' : 'slash';
   }
   h.combatAnim = { kind: 'strike', weapon: id, type, material: equippedMaterial(h, id), facing, variant, tick: sim.tick, duration: S.animationTicks };
+  emitSound(sim, type === 'bow' ? 'sfx_bow_release' : 'sfx_swing_melee');
   return { ...sw, exhausted };
 }
 
@@ -698,6 +707,7 @@ export function collectRecoverable(sim, it) {
   }
   const at = sim.world.items.indexOf(it);
   sim.world.items.splice(at, 1);
+  emitSound(sim, 'sfx_pickup');
   const had = h.inventory[it.kind] || 0;
   h.inventory[it.kind] = had + 1;
   restoreDurability(sim, it, had);
@@ -798,6 +808,7 @@ export function throwSpear(sim, animal, id) {
     hit, dmg, ttl: 40, durability: after, material: equippedMaterial(h, id),
     pending: releaseTicks > 0, releaseTick: sim.tick + releaseTicks
   });
+  if (releaseTicks <= 0) emitSound(sim, 'sfx_spear_throw');
   h.combatStats ||= {};
   h.combatStats.throws = (h.combatStats.throws || 0) + 1;
   log(sim, 'Threw a spear at the ' + T.animals[animal.kind].label.toLowerCase() + '.', 'hunt');
@@ -810,6 +821,7 @@ export function releasePendingSpear(sim, p) {
   const h = sim.human;
   p.pending = false;
   if (h.alive) {
+    emitSound(sim, 'sfx_spear_throw');
     p.x = h.x;
     p.y = h.y;
     const dx = p.targetX - p.x, dy = p.targetY - p.y, len = Math.hypot(dx, dy) || 1;
@@ -1163,5 +1175,6 @@ export function tryDodge(sim, animal) {
   h.dodgeVY = vy;
   sim.popups.push({ x: h.x, y: h.y - 0.8, text: 'Dodge!', color: '#bfe6ff', ttl: 20 });
   log(sim, 'Dodged the ' + T.animals[animal.kind].label.toLowerCase() + "'s attack.", 'info');
+  emitSound(sim, 'sfx_dodge');
   return true;
 }

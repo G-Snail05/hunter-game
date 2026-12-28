@@ -1,6 +1,7 @@
 // Tools, carcasses, skinning, fishing rod, waterskin and tool wear.
 // Sprite keys live in TOOLS_SPRITES so Ælfstan's _newKeys_tools art can be swapped in one place.
 
+import { emitSound } from './audio.js';
 import { dist, isWater, findNearestWaterShore } from './world.js';
 import { hasDiscovery, recordObservation, markSeen } from './memory.js';
 
@@ -138,6 +139,7 @@ export function repairTool(sim, id) {
   h.durability[id] = maxDurability(sim.tuning, id);
   if (h.toolBroke === id) h.toolBroke = null;
   log(sim, `Repaired the ${TOOL_LABEL[id]} at camp.`, 'craft');
+  emitSound(sim, 'sfx_craft_knap');
   return true;
 }
 
@@ -312,6 +314,7 @@ export function drinkWaterskin(sim) {
   h.waterskinWater -= 1;
   h.needs.thirst = Math.min(100, h.needs.thirst + (cfg(sim).waterskinDrink ?? 28));
   log(sim, 'Drank from the waterskin.', 'info');
+  emitSound(sim, 'sfx_drink');
   return true;
 }
 
@@ -493,6 +496,7 @@ export function executeToolsAction(sim, act, dt, moveToward) {
     addSkillUseLocal(sim, 'fishing');
     if (sim.rng.chance(p)) {
       addItem(sim, 'fish_raw', 1);
+      emitSound(sim, 'sfx_pickup');
       // Catch a nearby fish so water fish are actually removed when caught.
       let best = null, bd = C.fishRadius ?? 6;
       for (const a of sim.world.animals) {

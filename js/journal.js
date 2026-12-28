@@ -221,7 +221,7 @@ function animalBeliefRows(sim, animalId) {
 
 function preferredWeaponLabel(sim) { return weaponLabel(sim.tuning, chooseWeapon(sim.human, sim.memory, sim.tuning, { melee: true })); }
 
-export function createJournal({ art, tuning, onClose }) {
+export function createJournal({ art, tuning, onClose, onSound }) {
   let lastRender = null;
   let open = false;
   let activeTab = 'animals';
@@ -233,7 +233,9 @@ export function createJournal({ art, tuning, onClose }) {
   const craftingScroll = { recipes: 0, items: 0 };
 
   function setOpen(nextOpen, tab = null, entry = null) {
+    const wasOpen = open;
     open = Boolean(nextOpen);
+    if (open && !wasOpen) onSound?.('sfx_journal_open');
     if (tab && JOURNAL_TABS.some(t => t.id === tab)) {
       activeTab = tab;
       selectedEntry = entry || null;
@@ -310,6 +312,7 @@ export function createJournal({ art, tuning, onClose }) {
       return node ? { selector, top: node.scrollTop, height: node.scrollHeight } : null;
     }).filter(Boolean) : [];
     const containerTop = sameView ? container.scrollTop : 0;
+    if (lastRender && lastRender.view !== view) onSound?.('sfx_journal_page');
 
     container.innerHTML = html;
     lastRender = { container, sim, view, html };
