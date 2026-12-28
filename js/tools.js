@@ -29,11 +29,31 @@ export const TOOLS_SPRITES = {
   }
 };
 
-export const WEAR_TOOLS = ['knife', 'spear', 'axe', 'hammer', 'fishing_rod', 'bone_needle', 'digging_stick', 'bow'];
+export const WEAR_TOOLS = [
+  'knife', 'spear', 'axe', 'hammer', 'fishing_rod', 'bone_needle', 'digging_stick', 'bow',
+  'pickaxe_stone', 'pickaxe_iron', 'knife_iron', 'spear_iron', 'axe_iron', 'hammer_iron',
+  'knife_obsidian', 'spear_obsidian', 'axe_obsidian', 'hammer_obsidian'
+];
+
+// Prefer upgraded tools when the human carries more than one of the same kind.
+export function bestTool(inv, kind) {
+  if (!inv) return null;
+  const order = kind === 'pickaxe' ? ['pickaxe_iron', 'pickaxe_stone']
+    : kind === 'knife' ? ['knife_obsidian', 'knife_iron', 'knife']
+    : [kind + '_iron', kind + '_obsidian', kind];
+  return order.find(id => (inv[id] || 0) > 0) || null;
+}
+
+export function maxDurability(T, id) {
+  return T?.tools?.maxDurabilityByItem?.[id] ?? T?.tools?.maxDurability ?? 100;
+}
 
 const TOOL_LABEL = {
   knife: 'knife', spear: 'spear', axe: 'axe', hammer: 'hammer', fishing_rod: 'fishing rod',
-  bone_needle: 'bone needle', digging_stick: 'digging stick', bow: 'bow'
+  bone_needle: 'bone needle', digging_stick: 'digging stick', bow: 'bow',
+  pickaxe_stone: 'stone pickaxe', pickaxe_iron: 'iron pickaxe',
+  knife_iron: 'iron knife', spear_iron: 'iron spear', axe_iron: 'iron axe', hammer_iron: 'iron hammer',
+  knife_obsidian: 'obsidian knife', spear_obsidian: 'obsidian spear', axe_obsidian: 'obsidian axe', hammer_obsidian: 'obsidian hammer'
 };
 
 function cfg(sim) {
@@ -55,14 +75,14 @@ export function ensureToolState(sim) {
   if (!h.skills.skinning) h.skills.skinning = { uses: 0, level: 0 };
   if (!sim.world.skeletons) sim.world.skeletons = [];
   for (const id of WEAR_TOOLS) {
-    if ((h.inventory[id] || 0) > 0 && h.durability[id] == null) h.durability[id] = cfg(sim).maxDurability ?? 100;
+    if ((h.inventory[id] || 0) > 0 && h.durability[id] == null) h.durability[id] = maxDurability(sim.tuning, id);
   }
 }
 
 export function toolDurability(sim, id) {
   ensureToolState(sim);
   if ((sim.human.inventory[id] || 0) <= 0) return 0;
-  return sim.human.durability[id] ?? (cfg(sim).maxDurability ?? 100);
+  return sim.human.durability[id] ?? (maxDurability(sim.tuning, id));
 }
 
 export function wearPenalty(sim, id) {
@@ -76,7 +96,7 @@ export function wearPenalty(sim, id) {
 export function noteToolMade(sim, id) {
   if (!WEAR_TOOLS.includes(id)) return;
   ensureToolState(sim);
-  sim.human.durability[id] = cfg(sim).maxDurability ?? 100;
+  sim.human.durability[id] = maxDurability(sim.tuning, id);
 }
 
 export function wearTool(sim, id, amount) {
@@ -87,7 +107,7 @@ export function wearTool(sim, id, amount) {
   const C = cfg(sim);
   const before = h.durability[id] ?? (C.maxDurability ?? 100);
   const wearMult = sim.tuning.combat?.enabled ? (sim.tuning.combat.survival?.[sim.spawnBiome]?.toolWear ?? 1) : 1;
-  const next = Math.max(0, before - (amount ?? C.wearPerUse ?? 3) * wearMult);
+  const next = Math.max(0, before - (amount ?? C.wearPerUse ?? 3) * wearMult * (C.wearMultiplierByItem?.[id] ?? 1));
   h.durability[id] = next;
   if (next <= 0) {
     h.inventory[id] = Math.max(0, (h.inventory[id] || 0) - 1);
@@ -115,7 +135,7 @@ export function repairTool(sim, id) {
   if ((h.inventory[mat] || 0) <= 0) return false;
   h.inventory[mat] -= 1;
   if (broken) h.inventory[id] = (h.inventory[id] || 0) + 1;
-  h.durability[id] = cfg(sim).maxDurability ?? 100;
+  h.durability[id] = maxDurability(sim.tuning, id);
   if (h.toolBroke === id) h.toolBroke = null;
   log(sim, `Repaired the ${TOOL_LABEL[id]} at camp.`, 'craft');
   return true;
@@ -136,8 +156,10 @@ export function skinDuration(sim) {
   const level = sim.human.skills?.skinning?.level || 0;
   const base = C.skinSeconds ?? 3.2;
   const sec = Math.max(1.1, base * (1 - level * 0.12));
-  const worn = (sim.human.inventory.knife || 0) > 0 ? wearPenalty(sim, 'knife') : 0;
-  return Math.max(1, Math.round(sec * (1 + worn) * sim.tuning.sim.ticksPerSecond));
+  const k = bestTool(sim.human.inventory, 'knife');
+  const worn = k ? wearPenalty(sim, k) : 0;
+  const upgrade = k && k !== 'knife' ? (k === 'knife_obsidian' ? .7 : .8) : 1;
+  return Math.max(1, Math.round(sec * (1 + worn) * upgrade * sim.tuning.sim.ticksPerSecond));
 }
 
 function addItem(sim, kind, n) {
@@ -152,7 +174,8 @@ export function finishSkin(sim, animal) {
   const C = cfg(sim);
   const h = sim.human;
   const def = T.animals[animal.kind];
-  const knife = (h.inventory.knife || 0) > 0;
+  const knifeId = bestTool(h.inventory, 'knife');
+  const knife = Boolean(knifeId);
   const level = h.skills?.skinning?.level || 0;
   let meat = def.meatCount || 1;
   if (animal.spoiled) meat = Math.max(1, Math.floor(meat / 2));
@@ -178,7 +201,7 @@ export function finishSkin(sim, animal) {
     addItem(sim, 'bone', bones);
   }
 
-  if (knife) wearTool(sim, 'knife', C.wearSkin ?? 4);
+  if (knife) wearTool(sim, knifeId || 'knife', C.wearSkin ?? 4);
   addSkillUseLocal(sim, 'skinning');
 
   sim.skinsDone = (sim.skinsDone || 0) + 1;
@@ -192,7 +215,7 @@ export function finishSkin(sim, animal) {
   if (bones) bits.push(`${bones} bone${bones === 1 ? '' : 's'}`);
   log(sim, `Skinned a ${def.label} carcass${knife ? '' : ' without a knife'} (${bits.join(', ')}). A skeleton is left behind.`, 'hunt');
   recordObservation(sim.memory, {
-    subject: knife ? 'knife' : 'hands', relation: 'skin', object: animal.kind,
+    subject: knife ? knifeId : 'hands', relation: 'skin', object: animal.kind,
     success: true, value: knife ? 0.86 : 0.55,
     tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
   });
@@ -293,9 +316,10 @@ export function drinkWaterskin(sim) {
 }
 
 export function hammerSpeed(sim) {
-  if ((sim.human.inventory.hammer || 0) <= 0) return 1;
-  const worn = wearPenalty(sim, 'hammer');
-  return (cfg(sim).hammerBuildFactor ?? 0.72) * (1 + worn);
+  const id = bestTool(sim.human.inventory, 'hammer');
+  if (!id) return 1;
+  const worn = wearPenalty(sim, id);
+  return (cfg(sim).hammerBuildFactor ?? 0.72) * (id === 'hammer_iron' ? .85 : id === 'hammer_obsidian' ? .92 : 1) * (1 + worn);
 }
 
 export function needleFactor(sim) {
@@ -323,7 +347,7 @@ export function toolsCandidates(inputs, mem, tuning, pushCandidate) {
 
   for (const c of inputs.nearbyCarcasses || []) {
     if (c.spoiled && needs.hunger > 45) continue;
-    const knife = (inv.knife || 0) > 0;
+    const knife = Boolean(bestTool(inv, 'knife'));
     pushCandidate({
       type: 'skin',
       targetId: c.id,
@@ -543,7 +567,15 @@ const WEAR_BASE = {
   fishing_rod: 'item_rod',
   bone_needle: 'item_needle_bone',
   digging_stick: 'item_digging_stick',
-  bow: 'item_bow'
+  bow: 'item_bow',
+  pickaxe_stone: 'item_pickaxe_stone',
+  pickaxe_iron: 'item_pickaxe_iron',
+  knife_iron: 'item_knife_iron',
+  spear_iron: 'item_spear_iron',
+  axe_iron: 'item_axe_iron',
+  hammer_iron: 'item_hammer_iron',
+  knife_obsidian: 'item_knife_obsidian',
+  spear_tip_iron: 'item_spear_tip_iron'
 };
 
 export function toolsItemArtKey(kind, durability, waterskinWater = 0) {

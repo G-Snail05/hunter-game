@@ -1,6 +1,6 @@
 // Progression stages. Requirements and unlocked recipes live in tuning.json.
 import { updateLedger, campFire } from './ledger.js';
-import { storageCount } from './camp2.js';
+import { storageCount, perimeterProgress } from './camp2.js';
 
 export function stagesEnabled(T) {
   return Boolean(T?.stages && T.stages.enabled !== false);
@@ -74,7 +74,7 @@ function has(sim, key) {
     case 'storage': return Boolean(c?.basket || c?.rack);
     case 'basket': return Boolean(c?.basket);
     case 'drying_rack': return Boolean(c?.rack);
-    case 'walls': return (c?.walls?.length || 0) >= 4;
+    case 'walls': return Boolean(c && perimeterProgress(sim).complete);
     case 'torches': return (c?.torches?.length || 0) > 0;
     default: return (inv[key] || 0) > 0;
   }
@@ -109,7 +109,12 @@ export function stageProgress(sim) {
       const blocked = (r.recipes || []).length > 0 && (lowIntel || r.recipes.every(id => intelBlocked(sim, id)));
       if (blocked && r.fallback.any.some(k => st.achieved[k])) fallback = true;
     }
-    return { id: r.id, label: r.label, done: done || fallback, fallback };
+    let label = r.label;
+    if (r.id === 'walls') {
+      const pp = perimeterProgress(sim);
+      label += ' (' + pp.filled + '/' + pp.total + ' perimeter)';
+    }
+    return { id: r.id, label, done: done || fallback, fallback };
   });
   const need = requiredGreenDays(sim, def);
   const greenDays = st.greenTicks / T.sim.dayLengthTicks;

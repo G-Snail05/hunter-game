@@ -91,7 +91,7 @@ export function enforceCarryLimit(sim) {
   const cap = carryCapacity(T);
   if (carryWeight(T, h.inventory) <= cap + 1e-6) return;
   const camp = sim.world.camp;
-  if (camp && (camp.basket || camp.rack) && dist(h.x, h.y, camp.x, camp.y) <= 2.4) {
+  if (camp && h.caveIndex == null && (camp.basket || camp.rack) && dist(h.x, h.y, camp.x, camp.y) <= 2.4) {
     depositSurplus(sim);
     if (carryWeight(T, h.inventory) <= cap + 1e-6) return;
   }
@@ -108,7 +108,9 @@ export function enforceCarryLimit(sim) {
       dropped = rest;
     }
     h.inventory[dropped] -= 1;
-    dropGround(sim, dropped, h.x + 0.2, h.y + 0.2);
+    if (h.caveIndex != null && sim.world.caves?.[h.caveIndex]) {
+      sim.world.caves[h.caveIndex].items.push({ kind: dropped, qty: 1, x: Math.floor(h.x), y: Math.floor(h.y), readyAt: sim.tick + 100 });
+    } else dropGround(sim, dropped, h.x + 0.2, h.y + 0.2);
     if (!h.carryDropLogged || sim.tick - h.carryDropLogged > 80) {
       h.carryDropLogged = sim.tick;
       pushLogSafe(sim, 'Could not carry everything; dropped ' + (T.items[dropped]?.label || dropped) + '.', 'info');
@@ -215,6 +217,7 @@ export function updateSpoilage(sim) {
 export function storageCount(camp, kind) {
   if (!camp) return 0;
   let n = 0;
+  if (camp.minerals) n += camp.minerals[kind] || 0;
   if (camp.basket?.items) n += camp.basket.items[kind] || 0;
   if (camp.rack?.slots) n += camp.rack.slots.filter(s => s.kind === kind).length;
   return n;
@@ -334,6 +337,31 @@ export function ringTiles(sim) {
   return out;
 }
 
+// Every buildable ring tile needs an intact fence or palisade.
+// Out-of-bounds tiles and unbuildable terrain close the perimeter naturally.
+export function perimeterProgress(sim) {
+  const camp = sim.world.camp;
+  if (!camp) return { filled: 0, total: 0, built: 0, automatic: 0, remaining: 0, complete: false };
+  const r = cfg(sim).wallRingRadius ?? 3;
+  const cx = Math.floor(camp.x), cy = Math.floor(camp.y);
+  let built = 0, automatic = 0, remaining = 0;
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const tx = cx + dx, ty = cy + dy;
+      const inBounds = tx >= 0 && ty >= 0 && tx < sim.world.width && ty < sim.world.height;
+      if (!inBounds || !isWalkable(sim.world, tx, ty)) {
+        automatic++;
+        continue;
+      }
+      const w = wallAt(camp, tx, ty);
+      if (w && w.state !== 'broken' && (w.kind === 'fence' || w.kind === 'palisade')) built++;
+      else remaining++;
+    }
+  }
+  return { filled: built + automatic, total: built + automatic + remaining, built, automatic, remaining, complete: remaining === 0 };
+}
+
 function wallAt(camp, tx, ty) {
   if (!camp?.walls) return null;
   return camp.walls.find(w => w.tx === tx && w.ty === ty) || null;
@@ -382,6 +410,9 @@ export function nextRingSlot(sim, kind) {
   }
   for (const t of ring) {
     if (!wallAt(camp, t.tx, t.ty)) return t;
+  }
+  for (const t of ring) {
+    if (wallAt(camp, t.tx, t.ty)?.state === 'broken') return { ...t, upgrade: true };
   }
   return null;
 }
@@ -720,7 +751,7 @@ export function camp2Candidates(inputs, mem, tuning, pushCandidate) {
   const fenceCount = walls.filter(w => w.kind === 'fence' || w.kind === 'palisade').length;
   const ringLen = inputs.ringCount || 16;
   if (fenceCount < ringLen && (inv.stick || 0) >= 2 && (inv.fibre || 0) >= 1) {
-    const wallBase = fenceCount < 8 ? 0.40 : 0.20;
+    const wallBase = inputs.stage === 3 ? 0.62 : fenceCount < 8 ? 0.40 : 0.20;
     addCraft('fence', wallBase + Math.min(0.22, (camp.animalIntrusions || 0) * 0.03), 0.12 + Math.min(0.18, (camp.animalIntrusions || 0) * 0.02) + (nudge.fence || 0));
   }
   const palisadeCount = walls.filter(w => w.kind === 'palisade').length;
@@ -852,5 +883,7 @@ export function recipeAlreadyBuilt(sim, recipeId) {
   if (recipeId === 'basket') return Boolean(camp.basket);
   if (recipeId === 'drying_rack') return Boolean(camp.rack);
   if (recipeId === 'torch') return (camp.torches || []).length >= (cfg(sim).maxTorches ?? 4);
+  if (recipeId === 'fire_pit_coal') return Boolean(camp.firePit);
+  if (recipeId === 'furnace' || recipeId === 'anvil') return Boolean(camp[recipeId]);
   return false;
 }

@@ -1,5 +1,5 @@
 // Camp upkeep ledger. Read-only snapshot of the camp and the maintenance jobs it needs.
-import { carryWeight, carryCapacity } from './camp2.js';
+import { carryWeight, carryCapacity, perimeterProgress } from './camp2.js';
 import { WEAR_TOOLS } from './tools.js';
 
 const FOOD = ['meat_raw', 'meat_cooked', 'meat_dried', 'fish_raw', 'fish_cooked'];
@@ -39,7 +39,10 @@ export function buildLedger(sim) {
 
   // Walls
   const walls = c?.walls || [];
-  if (!walls.length) line('walls', 'Walls', 'none', 'No walls yet');
+  const per = perimeterProgress(sim);
+  const showPerimeter = Boolean(c && (sim.stage?.level || 1) >= 3);
+  const perimeterText = per.filled + '/' + per.total + ' perimeter';
+  if (!walls.length) line('walls', 'Walls', 'none', showPerimeter ? perimeterText : 'No walls yet');
   else {
     const maxHp = T.camp2?.wallHp ?? 3;
     const hp = walls.reduce((s, w) => s + (w.hp ?? maxHp), 0);
@@ -47,7 +50,10 @@ export function buildLedger(sim) {
     const broken = walls.filter(w => w.state === 'broken').length;
     const scratched = walls.filter(w => (w.hp ?? maxHp) < maxHp).length;
     const status = broken || damaged.length >= 2 ? 'red' : (damaged.length || scratched ? 'amber' : 'green');
-    const l = line('walls', 'Walls', status, hp + '/' + walls.length * maxHp + ' HP · ' + damaged.length + ' damaged', { hp, maxHp: walls.length * maxHp, damaged: damaged.length });
+    const text = showPerimeter
+      ? perimeterText + (damaged.length ? ' · ' + damaged.length + ' damaged' : '')
+      : hp + '/' + walls.length * maxHp + ' HP · ' + damaged.length + ' damaged';
+    const l = line('walls', 'Walls', status, text, { hp, maxHp: walls.length * maxHp, damaged: damaged.length });
     if (damaged.length) job(l, { id: 'wallRepair', kind: 'upkeep', label: 'Repair camp wall', cond: { type: 'wallRepair' }, actions: ['repair_wall'], items: ['stick', 'log'], priority: status === 'red' ? 86 : 72 });
   }
 

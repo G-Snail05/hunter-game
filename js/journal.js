@@ -56,7 +56,10 @@ const SKILL_META = [
 const RECIPE_ORDER = [
   'fire', 'knife', 'spear', 'string', 'bow', 'arrows', 'axe', 'cooking', 'clothing', 'bed', 'tent',
   'basket', 'drying_rack', 'torch', 'fence', 'palisade',
-  'hammer', 'bone_hook', 'fishing_rod', 'bone_needle', 'waterskin', 'digging_stick'
+  'hammer', 'bone_hook', 'fishing_rod', 'bone_needle', 'waterskin', 'digging_stick',
+  'carry_torch', 'pickaxe_stone', 'fire_pit_coal', 'furnace', 'iron_ingot', 'anvil',
+  'pickaxe_iron', 'knife_iron', 'axe_iron', 'hammer_iron', 'spear_tip_iron', 'spear_iron',
+  'obsidian_shards', 'knife_obsidian', 'arrows_obsidian'
 ];
 
 const PLACE_META = [
@@ -67,6 +70,12 @@ const PLACE_META = [
   { id: 'rock',  label: 'Rocky Ground', icon: 'journal_icon_place_rock',  desc: 'Boulders rich with stone and sharp flint.' },
   { id: 'snow',  label: 'Snowfield',    icon: 'journal_icon_place_snow',  desc: 'Bitter frozen ground that saps warmth fast.' },
   { id: 'fire',  label: 'Hearth Fire',  icon: 'journal_icon_place_fire',  desc: 'A crackling blaze that warms, dries, and cooks.' },
+  { id: 'cave_interior', label: 'Cave Interior', icon: 'journal_icon_place_cave_interior', desc: 'Tunnels beneath the mountains, rich in coal and iron.' },
+  { id: 'cave_wall', label: 'Cave Wall', icon: 'journal_icon_place_cave_wall', desc: 'Solid rock walls; some hold veins of coal or iron.' },
+  { id: 'cave_shallow_water', label: 'Shallow Cave Water', icon: 'journal_icon_place_cave_shallow_water', desc: 'Clear, shallow water that can be waded through.' },
+  { id: 'cave_deep_water', label: 'Deep Cave Water', icon: 'journal_icon_place_cave_deep_water', desc: 'Dark pools too deep to cross.' },
+  { id: 'cave_lava', label: 'Lava Chamber', icon: 'journal_icon_place_cave_lava', desc: 'Glowing molten rock, ringed with obsidian crystals.' },
+  { id: 'cave_entrance_inside', label: 'Cave Exit', icon: 'journal_icon_place_cave_entrance_inside', desc: 'Daylight spilling in from the surface.' },
 ];
 
 const WEATHER_META = [
@@ -610,7 +619,9 @@ export function createJournal({ art, tuning, onClose }) {
           continue;
         }
         html += '<div class="j-item-box">' + ingredientList(r.inputs);
-        if (r.altInputs) html += '<div class="j-item-note">Or without a tool:</div>' + ingredientList(r.altInputs);
+        if (r.altInputs) html += '<div class="j-item-note">' + (r.category === 'delve' || r.id === 'carry_torch' ? 'Or:' : 'Or without a tool:') + '</div>' + ingredientList(r.altInputs);
+        for (const alt of r.moreInputs || []) html += '<div class="j-item-note">Or:</div>' + ingredientList(alt);
+        if (r.requiresStructure) html += '<div class="j-item-note">Requires ' + esc(labelOf(r.requiresStructure)) + '.</div>';
         const req = [];
         const tools = r.requiresTools || (r.requiresTool ? [r.requiresTool] : []);
         if (tools.length) req.push('Tool: ' + tools.map(labelOf).join(', '));

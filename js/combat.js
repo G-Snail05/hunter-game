@@ -3,7 +3,7 @@ import { dist, isWalkable, spawnGroundItem } from './world.js';
 import { animalReceiveDamage, provokeAnimal } from './animal-combat.js';
 import { getBelief, recordObservation, formatBelief, markSeen } from './memory.js';
 import { humanCanStand, litTorches, canCarry, wallBlocksAnimal, wallBlocksHuman } from './camp2.js';
-import { wearTool, ensureToolState, WEAR_TOOLS } from './tools.js';
+import { wearTool, ensureToolState, WEAR_TOOLS, maxDurability } from './tools.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export function setHumanFacing(h, facing) {
@@ -763,11 +763,11 @@ export function throwSpear(sim, animal, id) {
   const w = weaponDef(T, id);
   ensureToolState(sim);
   h.durability ||= {};
-  const before = h.durability[id] ?? (T.tools?.maxDurability ?? 100);
-  const after = Math.max(0, before - W.durabilityLoss);
+  const before = h.durability[id] ?? maxDurability(T, id);
+  const after = Math.max(0, before - W.durabilityLoss * (T.tools?.wearMultiplierByItem?.[id] ?? 1));
 
   h.inventory[id] -= 1;
-  if (h.inventory[id] > 0) h.durability[id] = T.tools?.maxDurability ?? 100;
+  if (h.inventory[id] > 0) h.durability[id] = maxDurability(T, id);
   else h.durability[id] = 0;
 
   const sw = swingStats(h.stats, T, id);

@@ -12,6 +12,15 @@ export const ITEM_CATEGORIES = [
   { id: 'food', label: 'Food & Drink' },
   { id: 'materials', label: 'Materials' },
   { id: 'camp', label: 'Camp Structures' },
+  { id: 'deposits', label: 'Cave Deposits' },
+];
+
+export const CAVE_DEPOSITS = [
+  { id: 'cave_coal', label: 'Coal Deposit', type: 'coal', wall: false },
+  { id: 'cave_coal_wall', label: 'Coal Wall Vein', type: 'coal', wall: true },
+  { id: 'cave_iron', label: 'Iron Deposit', type: 'iron', wall: false },
+  { id: 'cave_iron_wall', label: 'Iron Wall Vein', type: 'iron', wall: true },
+  { id: 'cave_obsidian', label: 'Obsidian Crystal', type: 'obsidian', wall: false },
 ];
 
 const TOOLS = new Set(['knife', 'axe', 'hammer', 'fishing_rod', 'bone_needle', 'digging_stick', 'bone_hook']);
@@ -19,6 +28,7 @@ const GEAR = new Set(['clothing', 'waterskin']);
 const CAMP_ART = {
   fire: 'item_fire_f0', bed: 'item_bed_hide', tent: 'item_tent', basket: 'icon_basket',
   drying_rack: 'icon_drying_rack', torch: 'icon_torch', fence: 'icon_fence', palisade: 'icon_palisade',
+  fire_pit_coal: 'item_fire_pit_coal_f0', furnace: 'item_furnace_unlit', anvil: 'item_anvil',
 };
 
 export function baseItemId(id) {
@@ -27,6 +37,8 @@ export function baseItemId(id) {
 
 export function itemCategory(id, def = {}, tuning = {}) {
   const base = baseItemId(id);
+  if (id === 'pickaxe_stone' || id === 'pickaxe_iron') return 'tools';
+  if (id === 'cave_torch') return 'gear';
   if (def.food != null || tuning.plants?.[id]) return 'food';
   if (TOOLS.has(base)) return 'tools';
   if (GEAR.has(base)) return 'gear';
@@ -52,6 +64,11 @@ export function buildItemCatalogue(tuning) {
     if (r.output && tuning.items?.[r.output]) continue;
     add({ id, label: r.label || id, def: { id, label: r.label }, category: 'camp', source: 'structure' });
   }
+  if (tuning.caves) {
+    for (const d of CAVE_DEPOSITS) {
+      add({ id: d.id, label: d.label, def: { ...d }, category: 'deposits', source: 'deposit' });
+    }
+  }
   return items;
 }
 
@@ -63,7 +80,8 @@ export function groupedItemCatalogue(tuning) {
 
 export function catalogueArt(item, art) {
   let key;
-  if (item.source === 'plant') key = 'plant_' + item.id;
+  if (item.source === 'deposit') key = 'tile_' + item.id;
+  else if (item.source === 'plant') key = 'plant_' + item.id;
   else if (item.source === 'structure') key = CAMP_ART[item.id] || itemArtKey(item.id);
   else key = itemArtKey(item.id);
   if (!art || art.getIconSrc(key)) return key;
@@ -108,7 +126,11 @@ export function itemCounts(sim, item) {
       else if (item.id === 'drying_rack') stored = camp.rack ? 1 : 0;
       else if (item.id === 'torch') stored = (camp.torches || []).length;
       else if (item.id === 'fence' || item.id === 'palisade') stored = (camp.walls || []).filter(w => w.kind === item.id).length;
+      else if (item.id === 'fire_pit_coal') stored = camp.firePit ? 1 : 0;
+      else if (item.id === 'furnace' || item.id === 'anvil') stored = camp[item.id] ? 1 : 0;
     }
+  } else if (item.source === 'deposit') {
+    stored = 0;
   } else {
     stored = storageCount(camp, item.id);
   }
@@ -124,6 +146,7 @@ export function itemDiscovery(sim, item) {
     const seen = hasSeen(mem, 'plants', item.id) || hasSeen(mem, 'plants', 'berry_mystery');
     return { state: seen ? 'seen' : 'unknown' };
   }
+  if (item.source === 'deposit') return { state: hasSeen(mem, 'places', item.id) ? 'known' : 'unknown' };
   const counts = itemCounts(sim, item);
   if (counts.carried > 0 || counts.stored > 0 || counts.worn) return { state: 'known' };
   if (hasSeen(mem, 'items', item.id)) return { state: 'known' };
@@ -164,6 +187,37 @@ export function itemStats(sim, item) {
   const base = baseItemId(id);
   const w = T.combat?.weapons?.[id];
 
+  if (item.source === 'deposit') {
+    const dep = T.caves.deposits[d.type];
+    add('Yield', dep.qty + ' × ' + (T.items[dep.item]?.label || dep.item));
+    add('Required tool', dep.tier >= 2 ? 'Iron Pickaxe' : 'Stone Pickaxe or Iron Pickaxe');
+    add('Strikes', d.type === 'coal' ? 2 : 4);
+    add('When depleted', d.wall ? 'Recessed wall (blocking)' : 'Walkable rubble');
+    return rows;
+  }
+  if (id === 'arrow_obsidian') {
+    add('Damage', 'Bow damage +' + num(d.weaponDamageBonus || 0));
+    add('Sharpness', num(d.sharpness || 0));
+  }
+  if (T.caves?.pickaxes?.[id]) {
+    const p = T.caves.pickaxes[id];
+    add('Mining tier', p.tier);
+    add('Can mine', p.tier >= 2 ? 'Coal, iron, obsidian' : 'Coal, iron');
+    add('Time per strike', num(p.strikeTicks / tps) + ' s');
+  }
+  if (id === 'cave_torch') {
+    add('Burn time', num(T.caves.torchTicks / tps) + ' s');
+    add('Light radius', num(T.caves.torchRadius) + ' tiles');
+  }
+  if (id === 'coal') add('Use', 'Fuel for the coal fire pit, furnace and torches');
+  if (id === 'iron_ore') add('Use', 'Smelt into iron ingots in a furnace');
+  if (id === 'iron_ingot') add('Use', 'Build an anvil and forge iron gear');
+  if (id === 'obsidian') add('Use', 'Knap into obsidian shards');
+  if (id === 'obsidian_shards') add('Use', 'Make obsidian knives and arrows');
+  if (id === 'spear_tip_iron') add('Use', 'Attach to a stick at an anvil');
+  if (d.sharpness != null && id !== 'arrow_obsidian') add('Sharpness', num(d.sharpness));
+  if (id === 'axe_iron') add('Chopping', 'Faster; +1 stick per chop');
+
   if (w) {
     add('Damage', 'Base attack +' + num(w.damage));
     add('Reach', num(w.reach) + ' tiles');
@@ -192,13 +246,13 @@ export function itemStats(sim, item) {
     let material = null;
     if (id.endsWith('_iron')) material = 'Iron';
     else if (id.endsWith('_obsidian')) material = 'Obsidian';
-    else if (['spear', 'knife', 'axe', 'hammer'].includes(id)) material = 'Stone';
+    else if (['spear', 'knife', 'axe', 'hammer', 'pickaxe_stone'].includes(id)) material = 'Stone';
     else if (['bone_hook', 'bone_needle'].includes(id)) material = 'Bone';
     else if (['bow', 'fishing_rod', 'digging_stick'].includes(id)) material = 'Wood';
     else if (id === 'arrow') material = 'Flint';
     add('Material', material);
     if (WEAR_TOOLS.includes(id)) {
-      const max = tools.maxDurability ?? 100;
+      const max = tools.maxDurabilityByItem?.[id] ?? tools.maxDurability ?? 100;
       const current = (h.inventory?.[id] || 0) > 0 ? (h.durability?.[id] ?? max) : null;
       add('Durability', current != null ? Math.round(current) + ' / ' + max : max);
       const repair = tools.repairMaterial?.[id];
@@ -209,6 +263,7 @@ export function itemStats(sim, item) {
 
   if (id === 'knife') add('Skinning time', tools.skinSeconds != null ? num(tools.skinSeconds) + ' s' : null);
   if (id === 'hammer' && tools.hammerBuildFactor != null) add('Build time', '×' + num(tools.hammerBuildFactor));
+  if ((id === 'hammer_iron' || id === 'hammer_obsidian') && tools.hammerBuildFactor != null) add('Build time', '×' + num(tools.hammerBuildFactor * (id === 'hammer_iron' ? .85 : .92)));
   if (id === 'fishing_rod') {
     add('Fishing range', tools.fishRadius != null ? num(tools.fishRadius) + ' tiles' : null);
     add('Base catch chance', tools.fishBaseSuccess != null ? pct(tools.fishBaseSuccess) : null);
@@ -265,6 +320,17 @@ export function itemStats(sim, item) {
       if (id === 'fence' && C.fenceBlocks) add('Blocks', C.fenceBlocks.join(', '));
     }
     if (id === 'fire' && T.combat?.fire) add('Fire radius', num(T.combat.fire.fireRadius) + ' tiles');
+    if (id === 'fire_pit_coal') {
+      const F = T.caves.firePit;
+      add('Fuel', 'Coal or wood');
+      add('Burn time', '×' + num(F.burnMultiplier) + ' per fuel');
+      add('Warmth radius', num(F.warmthRadius) + ' tiles');
+    }
+    if (id === 'furnace') {
+      add('Use', 'Smelts Iron Ore + Coal into Iron Ingot');
+      add('Smelting time', num(T.caves.furnace.smeltTicks / tps) + ' s');
+    }
+    if (id === 'anvil') add('Use', 'Forges iron pickaxes, knives, axes, hammers and spears');
   }
 
   if (C.itemWeight?.[id] != null) add('Carry weight', num(C.itemWeight[id]));

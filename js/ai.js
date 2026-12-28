@@ -8,7 +8,7 @@ import { toolsCandidates } from './tools.js';
 import { adjustHunt } from './planner.js';
 import { filterStageCandidates } from './stages.js';
 import { combatOn, chooseWeapon, assessFight } from './combat.js';
-import { WEAR_TOOLS } from './tools.js';
+import { WEAR_TOOLS, bestTool } from './tools.js';
 
 export function computeUrgencies(needs, isNight, tuning) {
   const ai = tuning.ai;
@@ -26,10 +26,10 @@ export function computeUrgencies(needs, isNight, tuning) {
 }
 
 export function bestHeldWeapon(inventory) {
-  if ((inventory.bow || 0) > 0 && (inventory.arrow || 0) > 0) return 'bow';
-  if ((inventory.spear || 0) > 0) return 'spear';
-  if ((inventory.axe || 0) > 0) return 'axe';
-  if ((inventory.knife || 0) > 0) return 'knife';
+  if ((inventory.bow || 0) > 0 && ((inventory.arrow || 0) > 0 || (inventory.arrow_obsidian || 0) > 0)) return 'bow';
+  for (const id of ['spear_iron', 'spear_obsidian', 'spear', 'axe_iron', 'axe_obsidian', 'axe', 'knife_obsidian', 'knife_iron', 'knife']) {
+    if ((inventory[id] || 0) > 0) return id;
+  }
   return 'barehanded';
 }
 
@@ -43,6 +43,9 @@ export function canSatisfyRecipe(recipe, inventory, nearFire, hasCamp = false) {
   }
   if (recipe.requiresNearFire && !nearFire) return false;
   if (recipe.requiresCamp && !hasCamp) return false;
+  if ((recipe.category === 'delve' || recipe.id === 'carry_torch') && recipe.altInputs) {
+    return [recipe.inputs, recipe.altInputs, ...(recipe.moreInputs || [])].some(o => hasInputs(o, inventory));
+  }
   if (recipe.requiresTools) {
     for (const tool of recipe.requiresTools) if ((inventory[tool] || 0) <= 0) return false;
   }
@@ -387,10 +390,10 @@ export function decideAction(inputs, mem, tuning, rng) {
     if (minIntel !== undefined && intel < minIntel) continue;
     if (inputs.blockedCrafts && inputs.blockedCrafts.includes(recipeId)) continue;
     // Skip redundant items
-    if (recipeId === 'spear' && (inventory.spear || 0) >= 1) continue;
-    if (recipeId === 'knife' && (inventory.knife || 0) >= 1) continue;
+    if (recipeId === 'spear' && bestTool(inventory, 'spear')) continue;
+    if (recipeId === 'knife' && bestTool(inventory, 'knife')) continue;
     if (recipeId === 'bow' && (inventory.bow || 0) >= 1) continue;
-    if (recipeId === 'axe' && (inventory.axe || 0) >= 1) continue;
+    if (recipeId === 'axe' && bestTool(inventory, 'axe')) continue;
     if (recipeId === 'string' && (inventory.string || 0) >= 2) continue;
     const wallNeed = Boolean(camp && ((camp.walls?.length || 0) < 8));
     if (recipeId === 'arrows' && ((inventory.arrow || 0) >= 9 || (wallNeed && (inventory.fibre || 0) >= 1 && (inventory.stick || 0) <= 2 && (inventory.arrow || 0) >= 3) || ((inventory.flint || 0) <= 1 && !campFireLit && (isCold || needs.temp < 52)))) continue;
@@ -470,7 +473,7 @@ export function decideAction(inputs, mem, tuning, rng) {
   }
 
   // 10b. Chop tree with stone axe for sticks & fuel
-  if ((inventory.axe || 0) > 0 && nearestTree && (inventory.stick || 0) < 4 && needs.stamina > 20) {
+  if (bestTool(inventory, 'axe') && nearestTree && (inventory.stick || 0) < (inputs.stage === 3 ? 6 : 4) && needs.stamina > 20) {
     const b = getBelief(mem, 'axe', 'chop', 'tree');
     const conf = b ? b.confidence : 0;
     const stickNeed = (inventory.stick || 0) < 2 ? 0.44 : 0.26;
@@ -536,6 +539,12 @@ export function decideAction(inputs, mem, tuning, rng) {
   // 11b. Camp storage, torches, fences and walls
   if (!tuning.camp2?.disableAi) camp2Candidates(inputs, mem, tuning, pushCandidate);
   toolsCandidates(inputs, mem, tuning, pushCandidate);
+  if ((inputs.stage || 1) >= 4 && inputs.delveAction) {
+    pushCandidate({
+      ...inputs.delveAction,
+      needWeight: 0.65, expectedValue: 0.9, confidence: 0.7, curiosity: 0.08
+    });
+  }
 
   // 12. Explore (always available fallback)
   pushCandidate({

@@ -116,10 +116,11 @@ export function registerLedgerTests(test, tuning) {
     h.needs.hunger = 5;
     const hungry = decideAction(gatherPerceptions(sim), sim.memory, tuning, createRng(3));
     assert.ok(hungry.candidates.some(c => c.type === 'eat_item'), 'eating remains available');
-    assert.equal(tuning.stages.list.find(s => s.level === 4).locked, true);
+    assert.equal(tuning.stages.list.find(s => s.level === 4).locked, false);
+    assert.equal(suggestionUnlocked(sim, 'delve'), false);
   });
 
-  test('Stage-up needs key builds and enough good ledger days, writes a journal entry, and stops before Delve', () => {
+  test('Stage-up needs key builds and enough good ledger days, writes a journal entry, and waits for a full perimeter', () => {
     const sim = make(8);
     const h = sim.human, c = sim.world.camp;
     h.inventory = { spear: 1, knife: 1, meat_dried: 6 };
@@ -147,8 +148,8 @@ export function registerLedgerTests(test, tuning) {
     advance(40);
     assert.equal(sim.stage.level, 3);
     advance(day * 4);
-    assert.equal(sim.stage.level, 3, 'Delve remains locked');
-    assert.equal(stageProgress(sim).next.locked, true);
+    assert.equal(sim.stage.level, 3, 'Delve requires a complete camp perimeter');
+    assert.equal(stageProgress(sim).next.locked, false);
 
     const low = make(3);
     assert.ok(stageProgress(low).need > stageProgress(make(8)).need);

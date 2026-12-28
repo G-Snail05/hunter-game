@@ -1,5 +1,6 @@
 // Daily planner: stock-aware, intelligence-gated tasks layered over the utility AI.
-import { storageCount, canCarry } from './camp2.js';
+import { storageCount, canCarry, perimeterProgress } from './camp2.js';
+import { delvePlanInfo, delveTaskDone } from './delve.js';
 import { recordObservation, getBelief } from './memory.js';
 import { isWalkable, TILE } from './world.js';
 import { ledgerEnabled, updateLedger, ledgerJob } from './ledger.js';
@@ -13,7 +14,8 @@ export const SUGGESTIONS = {
   explore:{ id: 'explore',label: 'Explore' },
   camp:   { id: 'camp',   label: 'Stay near camp' },
   storage:{ id: 'storage',label: 'Build storage' },
-  torches:{ id: 'torches',label: 'Make torches' }
+  torches:{ id: 'torches',label: 'Make torches' },
+  delve:  { id: 'delve',  label: 'Delve' }
 };
 
 const FOOD = ['meat_raw', 'meat_cooked', 'meat_dried', 'fish_raw', 'fish_cooked'];
@@ -97,7 +99,7 @@ export function computeStock(sim) {
   const tier = plannerTier(h.stats.intelligence, T);
   const desiredFoodDays = m.foodBuffer + (tier === 'high' ? (T.planner?.highFoodDaysExtra ?? 0) : 0);
   const walls = camp?.walls?.length || 0;
-  const wallSlotsLeft = camp ? Math.max(0, 8 - walls) : 0;
+  const wallSlotsLeft = camp ? (stageLevel(sim) >= 3 ? perimeterProgress(sim).remaining : Math.max(0, 8 - walls)) : 0;
   const wallBatch = Math.min(2, wallSlotsLeft);
   const needs = {
     stick: 1 + wallBatch * 2,
@@ -183,10 +185,18 @@ function countMade(sim, id) {
 function wallTask(sim, priority = 60, suggested = false) {
   const c = sim.world.camp, h = sim.human;
   const walls = c?.walls?.length || 0;
-  const left = Math.max(1, 8 - walls);
-  const count = Math.min(suggested ? 2 : (plannerTier(h.stats.intelligence, sim.tuning) === 'high' ? 2 : 1), left);
+  const full = stageLevel(sim) >= 3 && c;
+  const left = full ? Math.max(1, perimeterProgress(sim).remaining) : Math.max(1, 8 - walls);
+  const count = Math.min(full ? 3 : suggested ? 2 : (plannerTier(h.stats.intelligence, sim.tuning) === 'high' ? 2 : 1), left);
   const target = walls + count;
   const haveMats = (h.inventory.stick || 0) >= 2 && (h.inventory.fibre || 0) >= 1;
+  if (full) {
+    const pp = perimeterProgress(sim);
+    return newTask(sim, 'walls', 'Complete camp perimeter (' + pp.filled + '/' + pp.total + ')', { type: 'walls', target, perimeter: pp.filled + count }, {
+      recipes: ['fence', 'palisade'], items: ['stick', 'fibre'],
+      actions: (h.inventory.axe > 0 || h.inventory.axe_iron > 0) ? ['chop'] : [], priority
+    });
+  }
   return newTask(sim, 'walls', haveMats ? 'Build camp wall' : 'Gather sticks for wall', { type: 'walls', target }, {
     recipes: ['fence', 'palisade'], items: ['stick', 'fibre'],
     actions: h.inventory.axe > 0 ? ['chop'] : [], priority
@@ -209,7 +219,15 @@ export function taskDone(sim, t, s = computeStock(sim)) {
       return s.foodDays >= d.min || ((h.huntsWon || 0) > d.startKills && s.foodDays >= Math.min(d.min, 0.6));
     case 'kills': return (h.huntsWon || 0) >= d.target;
     case 'craft': return countMade(sim, d.recipe) > d.start;
-    case 'walls': return !c ? false : (c.walls?.length || 0) >= d.target;
+    case 'walls': {
+      if (!c) return false;
+      if (d.perimeter != null) {
+        const pp = perimeterProgress(sim);
+        return pp.complete || pp.filled >= d.perimeter;
+      }
+      return (c.walls?.length || 0) >= d.target;
+    }
+    case 'delve': return delveTaskDone(sim, t);
     case 'repair': return !(inv[d.tool] > 0) && h.toolBroke !== d.tool ? true : (h.durability?.[d.tool] ?? 100) >= 80;
     case 'waterskin': return !(inv.waterskin > 0) || (h.waterskinWater || 0) >= (sim.tuning.tools?.waterskinCapacity ?? 3);
     case 'torch': return !c || !(c.torches || []).some(x => x.state !== 'lit' || x.fuel < (sim.tuning.camp2?.torchRefuelBelow ?? 120));
@@ -228,6 +246,12 @@ export function generatePlan(sim, reason = 'day start') {
   const kept = old ? old.tasks.filter(t => t.suggested && (t.status === 'pending' || t.status === 'active') && !taskDone(sim, t)) : [];
   if (tier === 'low') {
     h.plan = kept.length ? { ...old, tier, tasks: kept } : null;
+    if (stageLevel(sim) >= 4 && !h.plan?.tasks.some(t => t.kind === 'delve')) {
+      const dt = delveTask(sim, 80);
+      if (!h.plan) h.plan = { day: sim.day, createdTick: sim.tick, reason, tier, horizon: 'today', tasks: [], currentId: null, interrupted: null, detour: null, foodDays: 0 };
+      h.plan.tasks.push(dt);
+      if (!h.plan.currentId) { h.plan.currentId = dt.id; dt.status = 'active'; }
+    }
     return h.plan;
   }
   const s = computeStock(sim), inv = h.inventory, c = sim.world.camp;
@@ -315,7 +339,7 @@ export function generatePlan(sim, reason = 'day start') {
   if (c && s.wallSlotsLeft > 0 && allowed(sim, 'fence')
       && (!(sim.currentBiome === 'uplands' || sim.climateId === 'cold') || (h.wearingClothing && (inv.stick || 0) >= 3))) {
     const abundant = s.foodDays >= s.desiredFoodDays;
-    add(wallTask(sim, abundant ? 74 : 57));
+    add(wallTask(sim, stageLevel(sim) === 3 ? (abundant ? 82 : 70) : abundant ? 74 : 57));
   }
 
   // Torches
@@ -407,6 +431,10 @@ export function generatePlan(sim, reason = 'day start') {
     }
   }
 
+  if (stagesEnabled(T) && stageLevel(sim) >= 4) {
+    add(delveTask(sim, 80));
+  }
+
   // Fallbacks so every plan has at least two tasks.
   add(gatherTask(sim, 'stick', s.stock.stick + 2, 'Gather wood', 20));
   add(gatherTask(sim, 'fibre', s.stock.fibre + 2, 'Gather fibre', 19));
@@ -487,7 +515,19 @@ function plural(k) {
   return ({ stick: 'sticks', log: 'logs', stone: 'stone', flint: 'flint', fibre: 'fibre', hide: 'hides', feather: 'feathers' })[k] || k;
 }
 
+function delveTask(sim, priority = 80) {
+  const info = delvePlanInfo(sim);
+  return newTask(sim, 'delve', info.label, { type: 'delve', step: info.step, start: info.value, recipe: info.recipe }, {
+    actions: ['delve'], priority
+  });
+}
+
 function refreshLabel(sim, t) {
+  if (t.kind === 'walls' && t.cond.perimeter != null) {
+    const pp = perimeterProgress(sim);
+    t.label = 'Complete camp perimeter (' + pp.filled + '/' + pp.total + ')';
+    return;
+  }
   if (t.kind !== 'walls') return;
   const inv = sim.human.inventory;
   if (((inv.stick || 0) >= 2 && (inv.fibre || 0) >= 1) || ((inv.log || 0) >= 2 && inv.axe > 0 && inv.hammer > 0)) t.label = 'Build camp wall';
@@ -626,6 +666,22 @@ function progressPlan(sim) {
       log(sim, 'Set aside for now: ' + t.label + '.', 'plan');
     } else refreshLabel(sim, t);
   }
+  if (stagesEnabled(T) && stageLevel(sim) >= 4 && !p.tasks.some(t => t.kind === 'delve' && (t.status === 'pending' || t.status === 'active'))) {
+    const last = [...p.tasks].reverse().find(t => t.kind === 'delve');
+    if (!last || (last.status === 'done' && sim.tick - (last.doneTick || 0) >= 20) || (last.status === 'skipped' && sim.tick - last.createdTick >= 600)) {
+      const next = delveTask(sim, 80);
+      if (p.tasks.length >= 4) {
+        let drop = p.tasks.findIndex(t => t.status === 'done' || t.status === 'skipped');
+        if (drop < 0) {
+          let low = Infinity;
+          p.tasks.forEach((t, i) => { if (!t.suggested && t.priority < low) { low = t.priority; drop = i; } });
+        }
+        if (drop >= 0) p.tasks.splice(drop, 1);
+      }
+      if (p.tasks.length < 4) p.tasks.push(next);
+    }
+  }
+
   const cur = p.tasks.find(t => t.id === p.currentId);
   if (!cur || (cur.status !== 'active' && cur.status !== 'pending')) selectNext(sim);
 
@@ -1212,7 +1268,7 @@ export function suggestTask(sim, id, opts = {}) {
   if (suggestionsLeft(sim) <= 0) return { ok: false, reason: 'limit' };
   const c = sim.world.camp;
   if ((id === 'walls' || id === 'camp' || id === 'storage' || id === 'torches') && !c) return { ok: false, reason: 'no camp' };
-  if (id === 'walls' && (c.walls?.length || 0) >= 16) return { ok: false, reason: 'walls complete' };
+  if (id === 'walls' && (stageLevel(sim) >= 3 ? perimeterProgress(sim).complete : (c.walls?.length || 0) >= 16)) return { ok: false, reason: 'walls complete' };
 
   const s = computeStock(sim);
   if (!sim.suggestions || sim.suggestions.day !== sim.day) sim.suggestions = { day: sim.day, used: 0 };
@@ -1233,6 +1289,13 @@ export function suggestTask(sim, id, opts = {}) {
   else if (id === 'wood') t = gatherTask(sim, 'stick', s.stock.stick + 3, 'Gather wood (suggested)', 100);
   else if (id === 'fibre') t = gatherTask(sim, 'fibre', s.stock.fibre + 3, 'Gather fibre (suggested)', 100);
   else if (id === 'walls') t = wallTask(sim, 100, true);
+  else if (id === 'delve') {
+    t = delveTask(sim, 100);
+    t.label += ' (suggested)';
+    h.delveSuggestedUntil = sim.tick + 600;
+    h.delveCooldownUntil = 0;
+    h.delveCheckUntil = 0;
+  }
   else if (id === 'explore') t = newTask(sim, 'explore', 'Explore (suggested)', { type: 'time', ticks: 200 }, { actions: ['explore'], priority: 100 });
   else if (id === 'storage') {
     const id2 = !c?.basket ? 'basket' : 'drying_rack';
@@ -1260,7 +1323,7 @@ export function suggestTask(sim, id, opts = {}) {
   delete p.finishedTick;
   if (p.interrupted) p.interrupted.taskId = t.id;
   // Start the suggested task on the next decision unless survival is in progress.
-  if (h.action && !h.crafting && !isUrgent(h.action, { needs: h.needs, stats: h.stats, isNight: sim.isNight, dayProgress: sim.dayProgress, ambientTempC: sim.ambientTempC }, T)) {
+  if (h.caveIndex == null && h.action && !h.crafting && !isUrgent(h.action, { needs: h.needs, stats: h.stats, isNight: sim.isNight, dayProgress: sim.dayProgress, ambientTempC: sim.ambientTempC }, T)) {
     h.action = null;
     h.path = null;
     h.committed = null;

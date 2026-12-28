@@ -877,11 +877,12 @@
     "knife_obsidian": {
       "id": "knife_obsidian",
       "label": "Obsidian Knife",
-      "weaponDamageBonus": 11,
+      "weaponDamageBonus": 13,
       "hitBonus": 0.16,
       "range": 1.2,
       "caveReady": true,
-      "stackable": false
+      "stackable": false,
+      "sharpness": 3
     },
     "axe_obsidian": {
       "id": "axe_obsidian",
@@ -904,7 +905,50 @@
     "arrow_obsidian": {
       "id": "arrow_obsidian",
       "label": "Obsidian Arrow",
+      "caveReady": true,
+      "weaponDamageBonus": 5,
+      "sharpness": 3
+    },
+    "coal": {
+      "id": "coal",
+      "label": "Coal"
+    },
+    "iron_ore": {
+      "id": "iron_ore",
+      "label": "Iron Ore"
+    },
+    "obsidian": {
+      "id": "obsidian",
+      "label": "Obsidian"
+    },
+    "obsidian_shards": {
+      "id": "obsidian_shards",
+      "label": "Obsidian Shards"
+    },
+    "iron_ingot": {
+      "id": "iron_ingot",
+      "label": "Iron Ingot"
+    },
+    "spear_tip_iron": {
+      "id": "spear_tip_iron",
+      "label": "Iron Spear Tip",
+      "stackable": false
+    },
+    "pickaxe_stone": {
+      "id": "pickaxe_stone",
+      "label": "Stone Pickaxe",
+      "stackable": false,
       "caveReady": true
+    },
+    "pickaxe_iron": {
+      "id": "pickaxe_iron",
+      "label": "Iron Pickaxe",
+      "stackable": false,
+      "caveReady": true
+    },
+    "cave_torch": {
+      "id": "cave_torch",
+      "label": "Carrying Torch"
     }
   },
   "recipes": {
@@ -1174,6 +1218,212 @@
       "output": "bone_hook",
       "baseDiscoverChance": 0.5,
       "category": "tool"
+    },
+    "pickaxe_stone": {
+      "id": "pickaxe_stone",
+      "label": "Stone Pickaxe",
+      "inputs": {
+        "stick": 1,
+        "stone": 2,
+        "string": 1
+      },
+      "output": "pickaxe_stone",
+      "baseDiscoverChance": 1,
+      "category": "delve",
+      "requiresDiscovery": "pickaxe_stone_found",
+      "altInputs": {
+        "stick": 1,
+        "stone": 2,
+        "fibre": 2
+      }
+    },
+    "carry_torch": {
+      "id": "carry_torch",
+      "label": "Carrying Torch",
+      "inputs": {
+        "stick": 1,
+        "fat": 1
+      },
+      "output": "cave_torch",
+      "baseDiscoverChance": 1,
+      "category": "light",
+      "requiresNearFire": false,
+      "altInputs": {
+        "stick": 1,
+        "fibre": 1
+      },
+      "moreInputs": [
+        {
+          "stick": 1,
+          "coal": 1
+        }
+      ]
+    },
+    "fire_pit_coal": {
+      "id": "fire_pit_coal",
+      "label": "Coal Fire Pit",
+      "inputs": {
+        "stone": 2,
+        "coal": 1
+      },
+      "output": "fire_pit_coal_placeable",
+      "baseDiscoverChance": 1,
+      "category": "warmth",
+      "requiresCamp": true
+    },
+    "furnace": {
+      "id": "furnace",
+      "label": "Furnace",
+      "inputs": {
+        "stone": 3,
+        "flint": 1,
+        "coal": 1
+      },
+      "output": "furnace_placeable",
+      "baseDiscoverChance": 1,
+      "category": "delve",
+      "requiresCamp": true,
+      "altInputs": {
+        "stone": 3,
+        "stick": 2
+      }
+    },
+    "iron_ingot": {
+      "id": "iron_ingot",
+      "label": "Smelt Iron Ingot",
+      "inputs": {
+        "iron_ore": 1,
+        "coal": 1
+      },
+      "output": "iron_ingot",
+      "baseDiscoverChance": 1,
+      "category": "delve",
+      "requiresCamp": true,
+      "requiresStructure": "furnace"
+    },
+    "anvil": {
+      "id": "anvil",
+      "label": "Anvil",
+      "inputs": {
+        "iron_ingot": 2,
+        "stone": 1
+      },
+      "output": "anvil_placeable",
+      "baseDiscoverChance": 1,
+      "category": "delve",
+      "requiresCamp": true
+    },
+    "pickaxe_iron": {
+      "id": "pickaxe_iron",
+      "label": "Iron Pickaxe",
+      "inputs": {
+        "iron_ingot": 2,
+        "stick": 1
+      },
+      "output": "pickaxe_iron",
+      "baseDiscoverChance": 1,
+      "category": "delve",
+      "requiresCamp": true,
+      "requiresStructure": "anvil"
+    },
+    "knife_iron": {
+      "id": "knife_iron",
+      "label": "Iron Knife",
+      "inputs": {
+        "iron_ingot": 1,
+        "stick": 1
+      },
+      "output": "knife_iron",
+      "baseDiscoverChance": 1,
+      "category": "delve",
+      "requiresCamp": true,
+      "requiresStructure": "anvil"
+    },
+    "axe_iron": {
+      "id": "axe_iron",
+      "label": "Iron Axe",
+      "inputs": {
+        "iron_ingot": 1,
+        "stick": 1
+      },
+      "output": "axe_iron",
+      "baseDiscoverChance": 1,
+      "category": "delve",
+      "requiresCamp": true,
+      "requiresStructure": "anvil"
+    },
+    "hammer_iron": {
+      "id": "hammer_iron",
+      "label": "Iron Hammer",
+      "inputs": {
+        "iron_ingot": 2,
+        "stick": 1
+      },
+      "output": "hammer_iron",
+      "baseDiscoverChance": 1,
+      "category": "delve",
+      "requiresCamp": true,
+      "requiresStructure": "anvil"
+    },
+    "spear_tip_iron": {
+      "id": "spear_tip_iron",
+      "label": "Iron Spear Tip",
+      "inputs": {
+        "iron_ingot": 1
+      },
+      "output": "spear_tip_iron",
+      "baseDiscoverChance": 1,
+      "category": "delve",
+      "requiresCamp": true,
+      "requiresStructure": "anvil"
+    },
+    "spear_iron": {
+      "id": "spear_iron",
+      "label": "Iron Spear",
+      "inputs": {
+        "spear_tip_iron": 1,
+        "stick": 1
+      },
+      "output": "spear_iron",
+      "baseDiscoverChance": 1,
+      "category": "delve",
+      "requiresCamp": true,
+      "requiresStructure": "anvil"
+    },
+    "obsidian_shards": {
+      "id": "obsidian_shards",
+      "label": "Obsidian Shards",
+      "inputs": {
+        "obsidian": 1
+      },
+      "output": "obsidian_shards",
+      "baseDiscoverChance": 1,
+      "category": "delve",
+      "outputCount": 2
+    },
+    "knife_obsidian": {
+      "id": "knife_obsidian",
+      "label": "Obsidian Knife",
+      "inputs": {
+        "obsidian_shards": 1,
+        "stick": 1
+      },
+      "output": "knife_obsidian",
+      "baseDiscoverChance": 1,
+      "category": "delve"
+    },
+    "arrows_obsidian": {
+      "id": "arrows_obsidian",
+      "label": "Obsidian Arrows",
+      "inputs": {
+        "obsidian_shards": 1,
+        "stick": 1,
+        "feather": 1
+      },
+      "output": "arrow_obsidian",
+      "baseDiscoverChance": 1,
+      "category": "delve",
+      "outputCount": 3
     }
   },
   "learning": {
@@ -1607,7 +1857,22 @@
       "bone_needle": "knapping",
       "waterskin": "sewing",
       "digging_stick": "knapping",
-      "bone_hook": "knapping"
+      "bone_hook": "knapping",
+      "pickaxe_stone": "knapping",
+      "carry_torch": "firemaking",
+      "fire_pit_coal": "firemaking",
+      "furnace": "knapping",
+      "iron_ingot": "knapping",
+      "anvil": "knapping",
+      "pickaxe_iron": "knapping",
+      "knife_iron": "knapping",
+      "axe_iron": "knapping",
+      "hammer_iron": "knapping",
+      "spear_tip_iron": "knapping",
+      "spear_iron": "knapping",
+      "obsidian_shards": "knapping",
+      "knife_obsidian": "knapping",
+      "arrows_obsidian": "knapping"
     },
     "durationSec": {
       "spear": 1.6,
@@ -1631,7 +1896,22 @@
       "bone_needle": 2.2,
       "waterskin": 2.6,
       "digging_stick": 1.8,
-      "bone_hook": 1.6
+      "bone_hook": 1.6,
+      "pickaxe_stone": 2,
+      "carry_torch": 2,
+      "fire_pit_coal": 2,
+      "furnace": 2,
+      "iron_ingot": 3,
+      "anvil": 2,
+      "pickaxe_iron": 2,
+      "knife_iron": 2,
+      "axe_iron": 2,
+      "hammer_iron": 2,
+      "spear_tip_iron": 2,
+      "spear_iron": 2,
+      "obsidian_shards": 2,
+      "knife_obsidian": 2,
+      "arrows_obsidian": 2
     },
     "durationSkillReductionPerLevel": 0.14,
     "minDurationSec": 0.6,
@@ -1676,7 +1956,22 @@
       "bone_needle": 0.6,
       "waterskin": 0.58,
       "digging_stick": 0.66,
-      "bone_hook": 0.62
+      "bone_hook": 0.62,
+      "pickaxe_stone": 0.95,
+      "carry_torch": 0.95,
+      "fire_pit_coal": 0.95,
+      "furnace": 0.95,
+      "iron_ingot": 0.95,
+      "anvil": 0.95,
+      "pickaxe_iron": 0.95,
+      "knife_iron": 0.95,
+      "axe_iron": 0.95,
+      "hammer_iron": 0.95,
+      "spear_tip_iron": 0.95,
+      "spear_iron": 0.95,
+      "obsidian_shards": 0.95,
+      "knife_obsidian": 0.95,
+      "arrows_obsidian": 0.95
     },
     "successPerSkillLevel": 0.13,
     "successPerIntelPoint": 0.04,
@@ -1812,7 +2107,16 @@
       "knife_obsidian": 0.2,
       "axe_obsidian": 0.45,
       "hammer_obsidian": 0.4,
-      "arrow_obsidian": 0.037
+      "arrow_obsidian": 0.037,
+      "coal": 0.2,
+      "iron_ore": 0.3,
+      "obsidian": 0.25,
+      "obsidian_shards": 0.1,
+      "iron_ingot": 0.3,
+      "spear_tip_iron": 0.15,
+      "pickaxe_stone": 0.4,
+      "pickaxe_iron": 0.45,
+      "cave_torch": 0.15
     },
     "dropPriority": [
       "stone",
@@ -1908,7 +2212,17 @@
       "fishing_rod": "stick",
       "bone_needle": "bone",
       "digging_stick": "stick",
-      "bow": "string"
+      "bow": "string",
+      "pickaxe_stone": "stone",
+      "pickaxe_iron": "iron_ingot",
+      "knife_iron": "iron_ingot",
+      "axe_iron": "iron_ingot",
+      "hammer_iron": "iron_ingot",
+      "spear_iron": "iron_ingot",
+      "knife_obsidian": "obsidian_shards",
+      "spear_obsidian": "obsidian_shards",
+      "axe_obsidian": "obsidian_shards",
+      "hammer_obsidian": "obsidian_shards"
     },
     "skinSeconds": 1.4,
     "noKnifeMeatLoss": 0,
@@ -1929,7 +2243,31 @@
     "hammerBuildFactor": 0.72,
     "needleDurationFactor": 0.7,
     "needleSuccessBonus": 0.12,
-    "digRootBonus": 8
+    "digRootBonus": 8,
+    "maxDurabilityByItem": {
+      "pickaxe_stone": 100,
+      "pickaxe_iron": 160,
+      "knife_iron": 150,
+      "axe_iron": 150,
+      "hammer_iron": 150,
+      "spear_iron": 150,
+      "knife_obsidian": 120,
+      "spear_obsidian": 120,
+      "axe_obsidian": 120,
+      "hammer_obsidian": 120
+    },
+    "wearMultiplierByItem": {
+      "pickaxe_stone": 1,
+      "pickaxe_iron": 1,
+      "knife_iron": 0.6,
+      "axe_iron": 0.6,
+      "hammer_iron": 0.6,
+      "spear_iron": 0.6,
+      "knife_obsidian": 0.8,
+      "spear_obsidian": 0.8,
+      "axe_obsidian": 0.8,
+      "hammer_obsidian": 0.8
+    }
   },
   "biomes": {
     "meadow": {
@@ -2224,18 +2562,74 @@
           "arrows",
           "bone_hook",
           "palisade"
-        ]
+        ],
+        "advance": {
+          "greenDays": 2,
+          "requirements": [
+            {
+              "id": "walls",
+              "label": "Complete the camp perimeter",
+              "any": [
+                "walls"
+              ],
+              "recipes": [
+                "fence",
+                "palisade"
+              ]
+            },
+            {
+              "id": "torches",
+              "label": "Place a camp torch",
+              "any": [
+                "torches"
+              ],
+              "recipes": [
+                "torch"
+              ],
+              "fallback": {
+                "afterDays": 3,
+                "any": [
+                  "camp"
+                ]
+              }
+            }
+          ]
+        }
       },
       {
         "level": 4,
         "name": "Delve",
-        "locked": true,
-        "description": "Caves, coming soon",
-        "recipes": [],
+        "locked": false,
+        "description": "Caves, mining and the camp workshop.",
+        "recipes": [
+          "pickaxe_stone",
+          "carry_torch",
+          "fire_pit_coal",
+          "furnace",
+          "iron_ingot",
+          "anvil",
+          "pickaxe_iron",
+          "knife_iron",
+          "axe_iron",
+          "hammer_iron",
+          "spear_tip_iron",
+          "spear_iron",
+          "obsidian_shards",
+          "knife_obsidian",
+          "arrows_obsidian"
+        ],
         "actions": [
           "delve"
         ],
-        "goals": []
+        "goals": [
+          "pickaxe_stone",
+          "fire_pit_coal",
+          "furnace",
+          "iron_ingot",
+          "anvil",
+          "pickaxe_iron"
+        ],
+        "journal": "The boarded caves can now be opened, and a workshop can be built at camp."
       }
     ],
     "suggestions": {
@@ -2246,7 +2640,8 @@
       "camp": 1,
       "storage": 2,
       "walls": 3,
-      "torches": 3
+      "torches": 3,
+      "delve": 4
     }
   },
   "combat": {
@@ -2396,10 +2791,11 @@
       "knife_obsidian": {
         "type": "knife",
         "material": "obsidian",
-        "damage": 11,
+        "damage": 13,
         "reach": 1.2,
         "weight": 0.6,
-        "hitBonus": 0.16
+        "hitBonus": 0.16,
+        "sharpness": 3
       },
       "axe_obsidian": {
         "type": "axe",
@@ -2608,6 +3004,62 @@
       "outOfReachPenalty": 0.1,
       "minChance": 0,
       "maxChance": 0.95
+    }
+  },
+  "caves": {
+    "plankHp": 4,
+    "torchTicks": 700,
+    "wadingSpeed": 0.75,
+    "daylightRadius": 3.2,
+    "torchRadius": 4.2,
+    "returnNeeds": {
+      "hunger": 45,
+      "thirst": 45,
+      "sleep": 35,
+      "temp": 36,
+      "health": 45
+    },
+    "packFullFraction": 0.82,
+    "tripCooldownTicks": 180,
+    "deposits": {
+      "coal": {
+        "item": "coal",
+        "qty": 2,
+        "tier": 1
+      },
+      "iron": {
+        "item": "iron_ore",
+        "qty": 2,
+        "tier": 1
+      },
+      "obsidian": {
+        "item": "obsidian",
+        "qty": 2,
+        "tier": 2
+      }
+    },
+    "pickaxes": {
+      "pickaxe_stone": {
+        "tier": 1,
+        "strikeTicks": 7,
+        "wear": 1,
+        "maxDurability": 100
+      },
+      "pickaxe_iron": {
+        "tier": 2,
+        "strikeTicks": 4,
+        "wear": 1,
+        "maxDurability": 160
+      }
+    },
+    "firePit": {
+      "burnMultiplier": 3,
+      "warmthRadius": 5.5,
+      "woodFuelTicks": 600,
+      "coalFuelTicks": 900
+    },
+    "furnace": {
+      "smeltTicks": 30
     }
   }
 }

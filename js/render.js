@@ -7,6 +7,7 @@ import { animalName } from './animal-combat.js';
 import { CAMP2_SPRITES, wallSpriteKey } from './camp2.js';
 import { carcassSpriteKey, toolsItemArtKey } from './tools.js';
 import { toolAnimation } from './anims.js';
+import { renderCave, drawCaveFx, addWorkshopDrawables, drawWorkshopGlows, miningSprite } from './cave-render.js';
 import { fallbackDir, drawCombatHuman, drawHeldTorch, drawCombatAnimal, drawGroundWeapon, drawSpearFlight, drawCombatFx, drawDodgeFx } from './combat-render.js';
 
 function autotileKey(prefix, isOther, tx, ty) {
@@ -65,6 +66,15 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
   ctx.imageSmoothingEnabled = false;
 
   const world = sim.world;
+  if (sim.human.caveIndex != null && world.caves?.[sim.human.caveIndex]) {
+    renderCave(ctx, sim, art, timeSec, { cssW, cssH, step, scale, camera }, {
+      itemArtKey,
+      humanSprite: (a, h, t, s) => miningSprite(a, h, s) || resolveHumanSprite(a, h, t),
+      drawHeldTorch
+    });
+    ctx.restore();
+    return;
+  }
   const worldPxW = world.width * step;
   const worldPxH = world.height * step;
 
@@ -163,13 +173,25 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
     }
   }
 
-  // 1b. Sealed cave mouths (32x32 spanning cols x..x+1, rows y-1..y)
+  // 1b. Cave mouths: boarded, damaged or open (32x32 spanning cols x..x+1, rows y-1..y)
   if (world.caveMouths && world.caveMouths.length) {
-    const cmSp = art.getSprite('tile_cave_mouth');
-    if (cmSp) {
-      for (const cm of world.caveMouths) {
-        if (!inView(cm.tx, cm.ty, 3)) continue;
-        ctx.drawImage(cmSp.img, cm.tx * step, (cm.ty - 1) * step, cmSp.width * scale, cmSp.height * scale);
+    for (const cm of world.caveMouths) {
+      if (!inView(cm.tx, cm.ty, 3)) continue;
+      const state = cm.state || 'boarded';
+      const wanted = state === 'open' ? 'tile_cave_mouth_open' : state === 'damaged' ? 'tile_cave_mouth_damaged' : 'tile_cave_mouth';
+      let cmSp = art.getSprite(wanted);
+      let fallback = false;
+      if (!cmSp || cmSp.placeholder) {
+        cmSp = art.getSprite('tile_cave_mouth');
+        fallback = state !== 'boarded';
+      }
+      if (!cmSp) continue;
+      ctx.drawImage(cmSp.img, cm.tx * step, (cm.ty - 1) * step, cmSp.width * scale, cmSp.height * scale);
+      if (fallback) {
+        ctx.fillStyle = state === 'open' ? 'rgba(12, 8, 18, 0.88)' : 'rgba(12, 8, 18, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse((cm.tx + 1) * step, (cm.ty + .35) * step, step * .48, step * .58, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
   }
@@ -283,7 +305,7 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
     ? world.fires.find(f => Math.hypot(f.x - camp.x, f.y - camp.y) <= relightRad)
     : null;
 
-  if (camp && !campLitFire) {
+  if (camp && !campLitFire && !camp.firePit) {
     drawList.push({
       y: camp.y * step,
       draw() {
@@ -326,8 +348,11 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
     });
   }
 
+  addWorkshopDrawables(drawList, ctx, sim, art, timeSec, step, scale);
+
   // Fires
   for (const f of world.fires) {
+    if (f.kind === 'coal_pit') continue;
     if (!inView(f.x, f.y, 4)) continue;
     const isCampF = Boolean(camp && campLitFire && f.id === campLitFire.id);
     drawList.push({
@@ -488,6 +513,7 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
   }
 
   drawCombatFx(ctx, art, sim, step, scale);
+  drawCaveFx(ctx, sim, art, step, scale);
 
   // 4. Floating belief/thought popups
   ctx.font = 'bold 12px "Pixelify Sans", ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -565,6 +591,8 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
       ctx.fill();
     }
   }
+
+  drawWorkshopGlows(ctx, sim, art, timeSec, step, scale, Math.round(camX), Math.round(camY));
 
   // 6. Weather particles (rain / snow)
   if (sim.weather === 'rain' || sim.weather === 'snow') {
@@ -736,6 +764,10 @@ function resolveAnimalSprite(art, a, timeSec) {
 }
 
 export function itemArtKey(kind, qty = 1) {
+  if (kind === 'cave_torch') return 'item_torch_f0';
+  if (kind === 'fire_pit_coal' || kind === 'fire_pit_coal_placeable') return 'item_fire_pit_coal_f0';
+  if (kind === 'furnace' || kind === 'furnace_placeable') return 'item_furnace_unlit';
+  if (kind === 'anvil' || kind === 'anvil_placeable') return 'item_anvil';
   if (kind === 'arrow_obsidian') return qty >= 2 ? 'item_arrows_obsidian' : 'item_arrow_obsidian';
   if (kind === 'fibre') return CAMP2_SPRITES.fibre;
   if (kind === 'fat') return CAMP2_SPRITES.fat;

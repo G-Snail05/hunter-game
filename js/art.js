@@ -181,6 +181,13 @@ export function createArtLoader(basePath = './assets/pack') {
   return {
     init,
     getSprite,
+    getNormalSprite(key) {
+      const img = images.get(key);
+      if (!img) return null;
+      const entry = entries.get(key) || {};
+      const size = entry.native_size || [img.width || 16, img.height || 16];
+      return { img, width: size[0], height: size[1], anchor: entry.anchor || [size[0] / 2, size[1] - 1], key };
+    },
     getAnim,
     getIconSrc,
     setHighContrast(v) { highContrast = Boolean(v); },

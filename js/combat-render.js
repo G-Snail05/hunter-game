@@ -272,7 +272,8 @@ function drawSpearShape(ctx, x, y, angle, material = 'stone') {
 export function drawHeldTorch(ctx, art, sim, timeSec, step, scale) {
   const h = sim.human;
   if (!h.alive || h.inTent) return;
-  if (!((h.heldTorchUntil || 0) > sim.tick || (h.inventory.torch || 0) > 0)) return;
+  if (!((h.heldTorchUntil || 0) > sim.tick || (h.inventory.torch || 0) > 0 || (h.caveIndex != null && (h.caveTorchTicks || 0) > 0))) return;
+  if (h.caveIndex != null && h.pose === 'mine') return;
   const dir = fallbackDir(h) === 'left' ? -1 : 1;
   const sp = art.getAnim('item_torch', timeSec);
   const x = h.x * step + dir * 7 * scale, y = h.y * step - 1 * scale;

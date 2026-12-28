@@ -379,7 +379,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
         : '';
       chips.innerHTML = `
         <span class="chip">Day ${sim.day} · ${clock}${sim.isNight ? ' 🌙' : ' ☀️'}</span>
-        <span class="chip">${tuning.biomes?.[sim.currentBiome]?.label || tuning.climates[sim.climateId].label}</span>
+        <span class="chip">${sim.human.caveIndex != null && sim.world.caves?.[sim.human.caveIndex] ? ({ shallow: 'Shallow Cave', deep: 'Deep Cave' }[sim.world.caves[sim.human.caveIndex].kind] || 'Cave') : (tuning.biomes?.[sim.currentBiome]?.label || tuning.climates[sim.climateId].label)}</span>
         <span class="chip">${wLabel} · ${tempText}</span>
         ${stageBadge(sim)}
         ${campChip}

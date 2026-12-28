@@ -262,11 +262,11 @@ export function createWorld(tuning, spawnBiomeOrClimate, rng) {
   const caveMouths = [];
   if (caveCandidates.length > 0) {
     const first = caveCandidates[rng.int(0, Math.min(caveCandidates.length - 1, Math.floor(caveCandidates.length * 0.45)))];
-    caveMouths.push({ tx: first.tx, ty: first.ty, x: first.tx + 1, y: first.ty + 0.5 });
+    caveMouths.push({ tx: first.tx, ty: first.ty, x: first.tx + 1, y: first.ty + 0.5, state: 'boarded', plankHp: tuning.caves?.plankHp ?? 3 });
     const far = caveCandidates.filter(c => Math.abs(c.tx - first.tx) >= 10);
     if (far.length > 0) {
       const second = rng.pick(far);
-      caveMouths.push({ tx: second.tx, ty: second.ty, x: second.tx + 1, y: second.ty + 0.5 });
+      caveMouths.push({ tx: second.tx, ty: second.ty, x: second.tx + 1, y: second.ty + 0.5, state: 'boarded', plankHp: tuning.caves?.plankHp ?? 3 });
     }
     for (const cm of caveMouths) {
       tiles[cm.ty * w + cm.tx] = TILE.CAVE_MOUTH;

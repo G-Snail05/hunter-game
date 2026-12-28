@@ -1,5 +1,6 @@
 import { buildLedger, ledgerEnabled } from './ledger.js';
 import { stagesEnabled, stageProgress, stageDef, stageLevel } from './stages.js';
+import { perimeterProgress } from './camp2.js';
 
 const esc = v => String(v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
@@ -41,7 +42,8 @@ export function createLedgerUI(root) {
         progress = '<div class="stage-progress">Next: ' + esc(stageDef(T, p.next.level).description) + '</div>';
       }
       stageHtml = '<details data-ledger-ui="stages"' + (open.stages ? ' open' : '') + '><summary class="hud-header"><span class="hud-icon hud-icon-stage" aria-hidden="true"></span><strong>Stage ' + p.level + ' · ' + esc(p.name) + '</strong><span>'
-        + (p.next && !p.next.locked ? Math.min(p.greenDays, p.need).toFixed(1) + '/' + p.need + ' good days' : 'Caves, coming soon')
+        + (p.level === 3 ? perimeterProgress(sim).filled + '/' + perimeterProgress(sim).total + ' perimeter · ' : '')
+        + (p.next && !p.next.locked ? Math.min(p.greenDays, p.need).toFixed(1) + '/' + p.need + ' good days' : p.next ? 'Locked' : 'Final stage')
         + '</span></summary><ul class="plan-list stage-list">' + list + '</ul>' + progress + '</details>';
     }
     render('stage-panel', stageHtml);

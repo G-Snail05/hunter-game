@@ -130,6 +130,11 @@ export function isBeliefFading(belief, tick, tuning) {
 // - 'locked': idea is reachable/known-of (an ingredient or parent is seen) but a prerequisite is missing
 // - 'unknown': not yet discovered or hinted
 export function getRecipeState(recipeId, mem, inventory = {}, world = null) {
+  if (recipeId === 'pickaxe_stone' && !hasDiscovery(mem, 'pickaxe_stone_found')) {
+    return hasSeen(mem, 'places', 'cave_interior')
+      ? { state: 'locked', missingPrereq: 'a Stone Pickaxe found in a cave' }
+      : { state: 'unknown', missingPrereq: null };
+  }
   if (hasDiscovery(mem, recipeId)) {
     return { state: 'known', missingPrereq: null };
   }
@@ -174,6 +179,31 @@ export function getRecipeState(recipeId, mem, inventory = {}, world = null) {
     if ((hasSeen(mem, 'items', 'hide') || (inventory.hide || 0) > 0) && !hasCamp) {
       return { state: 'locked', missingPrereq: 'camp' };
     }
+  }
+  const knownItem = k => hasSeen(mem, 'items', k) || (inventory[k] || 0) > 0;
+  const delveHints = {
+    carry_torch: ['stick', null],
+    fire_pit_coal: ['coal', null],
+    furnace: ['iron_ore', null],
+    iron_ingot: ['iron_ore', 'furnace'],
+    anvil: ['iron_ingot', null],
+    pickaxe_iron: ['iron_ingot', 'anvil'],
+    knife_iron: ['iron_ingot', 'anvil'],
+    axe_iron: ['iron_ingot', 'anvil'],
+    hammer_iron: ['iron_ingot', 'anvil'],
+    spear_tip_iron: ['iron_ingot', 'anvil'],
+    spear_iron: ['spear_tip_iron', 'anvil'],
+    obsidian_shards: ['obsidian', null],
+    knife_obsidian: ['obsidian_shards', null],
+    arrows_obsidian: ['obsidian_shards', null]
+  };
+  const hint = delveHints[recipeId];
+  if (hint && knownItem(hint[0])) {
+    if (recipeId === 'carry_torch') {
+      if (!hasSeen(mem, 'places', 'cave_interior') && !hasSeen(mem, 'places', 'cave_mouth')) return { state: 'unknown', missingPrereq: null };
+    }
+    if (hint[1] && !world?.camp?.[hint[1]]) return { state: 'locked', missingPrereq: hint[1] };
+    return { state: 'known', missingPrereq: null };
   }
   return { state: 'unknown', missingPrereq: null };
 }

@@ -1,6 +1,7 @@
 // Pure fixed-timestep simulation (10 ticks/sec) for the Hunter-Gatherer AI game.
 
 import { createRng } from './rng.js';
+import { chooseDelveAction, delveReady, controlDelve, executeDelve, updateDelve, delveRecipeLock, placeWorkshop } from './delve.js';
 import * as Combat from './combat.js';
 import { animalReceiveDamage, provokeAnimal, retaliationChance as animalRetaliationChance, animalName } from './animal-combat.js';
 import { isPlacementRecipe, approachPlacement, approachTree, chopTree, updateFelledTrees, } from './placement.js';
@@ -24,7 +25,7 @@ import {
 } from './camp2.js';
 import {
   ensureToolState, markCarcass, updateCarcasses, wearTool, noteToolMade, wearPenalty,
-  hammerSpeed, needleFactor, rootBonus, executeToolsAction, fishNearby, WEAR_TOOLS
+  hammerSpeed, needleFactor, rootBonus, executeToolsAction, fishNearby, WEAR_TOOLS, bestTool
 } from './tools.js';
 
 export function deriveStats(genes, tuning) {
@@ -331,6 +332,7 @@ export function stepSim(sim) {
   enforceCarryLimit(sim);
 
   updateFelledTrees(sim);
+  updateDelve(sim);
 
   // Update fires
   for (let i = sim.world.fires.length - 1; i >= 0; i--) {
@@ -352,7 +354,7 @@ export function stepSim(sim) {
   if (!sim.human.alive) return;
 
   // Track whether human spent part of the night near home camp
-  if (sim.isNight && sim.world.camp) {
+  if (sim.isNight && sim.world.camp && sim.human.caveIndex == null) {
     const campRad = (T.camp?.radius ?? 3.4) + 1.5;
     if (dist(sim.human.x, sim.human.y, sim.world.camp.x, sim.world.camp.y) <= campRad) {
       sim.world.camp.wasAtCampThisNight = true;
@@ -363,12 +365,19 @@ export function stepSim(sim) {
   updateProjectiles(sim, dt);
 
   // Update animals
-  updateAnimals(sim, dt);
+  if (sim.human.caveIndex != null) {
+    // Surface animals cannot see or reach the hunter while he is underground.
+    const hx = sim.human.x, hy = sim.human.y;
+    sim.human.x = -1000; sim.human.y = -1000;
+    try { updateAnimals(sim, dt); }
+    finally { sim.human.x = hx; sim.human.y = hy; }
+  } else updateAnimals(sim, dt);
   if (!sim.human.alive) return;
 
   // Check multiple-choice event trigger
   if (
     sim.enableEvents &&
+    sim.human.caveIndex == null &&
     sim.tick - sim.lastEventTick >= T.sim.eventMinIntervalTicks &&
     sim.tick % T.sim.eventCheckIntervalTicks === 0 &&
     sim.rng.chance(T.sim.eventChancePerCheck)
@@ -385,7 +394,10 @@ export function stepSim(sim) {
   if (sim.human.poseTimer > 0) sim.human.poseTimer -= 1;
   if (sim.human.actionCooldown > 0) sim.human.actionCooldown -= 1;
 
-  if (!sim.human.action || sim.tick % T.sim.decisionIntervalTicks === 0) {
+  const underground = sim.human.caveIndex != null;
+  if (underground) {
+    controlDelve(sim);
+  } else if (!sim.human.action || sim.tick % T.sim.decisionIntervalTicks === 0) {
     const inputs = gatherPerceptions(sim);
     const decision = decideAction(inputs, sim.memory, T, sim.rng);
     const { trace, candidates } = decision;
@@ -439,7 +451,18 @@ export function stepSim(sim) {
     }
   }
 
-  if (Combat.combatOn(T)) {
+  if (!underground && stageLevel(sim) >= 4) {
+    // Preserve an ongoing expedition unless the latest decision is an emergency.
+    const decidedNow = sim.human.action;
+    if (sim.delveAction && sim.delveAction.type === 'delve' && decidedNow !== sim.delveAction) {
+      const emergency = decidedNow && (decidedNow.type === 'flee' || decidedNow.type === 'fight');
+      if (!emergency) sim.human.action = sim.delveAction;
+      else sim.delveAction = null;
+    }
+    controlDelve(sim);
+    sim.delveAction = sim.human.action?.type === 'delve' ? sim.human.action : null;
+  }
+  if (Combat.combatOn(T) && sim.human.caveIndex == null) {
     const before = sim.human.action;
     Combat.controlCombat(sim, combatHooks);
     const after = sim.human.action;
@@ -449,10 +472,20 @@ export function stepSim(sim) {
     }
   }
   executeHumanAction(sim, dt);
+  if (sim.delveAction !== undefined) sim.delveAction = sim.human.action?.type === 'delve' ? sim.human.action : null;
   recordPlanWork(sim, dt);
   const plannedRoute = plannerEnabled(T) && sim.human.action && (sim.human.action.planTaskId || (sim.human.plan && sim.human.action.type !== 'flee'));
   if (sim.human.noRoute && sim.human.noRoute.tick === sim.tick && sim.human.action && (GOAL_TYPES.has(sim.human.action.type) || plannedRoute) && !isCampRouteGoal(sim, sim.human.action)) {
     const act = sim.human.action;
+    if (act.type === 'delve') {
+      sim.human.delveCooldownUntil = sim.tick + 100;
+      sim.human.delveCheckUntil = sim.tick + 100;
+      sim.delveAction = null;
+      if (act.mode === 'travel') {
+        sim.human.caveAvoid ||= {};
+        sim.human.caveAvoid[act.caveIndex] = sim.tick + 300;
+      }
+    }
     if (plannedRoute) recordPlanRouteFailure(sim, act);
     abandonGoal(sim, act, 'no safe route around a dangerous animal');
     const tr = sim.decisionTraces[sim.decisionTraces.length - 1];
@@ -471,17 +504,18 @@ function updateNeeds(sim, dt) {
   const camp = sim.world.camp;
   const tentCfg = T.camp?.tent || { shelterRadius: 1.6, warmthRecoverPerSec: 1.8, warmthTargetTemp: 55, coldLossMult: 0.35, sleepRecoverMult: 1.2 };
   const bedCfg = T.camp?.bed || { useRadius: 1.6, sleepRecoverMult: 1.55, staminaRecoverMult: 1.5 };
-  const nearFire = sim.world.fires.some(f => dist(h.x, h.y, f.x, f.y) <= T.sim.fireWarmthRadius);
-  const nearTent = Boolean(camp && camp.tent && dist(h.x, h.y, camp.tent.x, camp.tent.y) <= tentCfg.shelterRadius);
+  const underground = h.caveIndex != null;
+  const nearFire = !underground && sim.world.fires.some(f => dist(h.x, h.y, f.x, f.y) <= (f.kind === 'coal_pit' ? (T.caves?.firePit?.warmthRadius ?? 5.5) : T.sim.fireWarmthRadius));
+  const nearTent = Boolean(!underground && camp && camp.tent && dist(h.x, h.y, camp.tent.x, camp.tent.y) <= tentCfg.shelterRadius);
   const isSleeping = Boolean(h.action && h.action.type === 'sleep' && (!h.action.targetPos || dist(h.x, h.y, h.action.targetPos.x, h.action.targetPos.y) <= 1.8));
-  const atBed = Boolean(camp && camp.bed && (dist(h.x, h.y, camp.bed.x, camp.bed.y) <= bedCfg.useRadius || (nearTent && isSleeping)));
+  const atBed = Boolean(!underground && camp && camp.bed && (dist(h.x, h.y, camp.bed.x, camp.bed.y) <= bedCfg.useRadius || (nearTent && isSleeping)));
   h.inTent = Boolean(nearTent && isSleeping);
   const sheltered = nearTent;
-  const isMoving = h.pose === 'walk' || h.pose === 'hunt' || h.pose === 'chop' || h.pose === 'shoot';
+  const isMoving = h.pose === 'walk' || h.pose === 'hunt' || h.pose === 'chop' || h.pose === 'shoot' || h.pose === 'mine';
 
   // Wetness from rain / snow (blocked by tent)
   const isPrecip = sim.weather === 'rain' || sim.weather === 'snow';
-  if (isPrecip && !sheltered) {
+  if (isPrecip && !sheltered && !underground) {
     h.wetness = clamp((h.wetness || 0) + (T.needs.temp.wetnessGainPerSec ?? 0.08) * dt * (Combat.combatOn(T) ? (T.combat.survival?.[sim.spawnBiome]?.wetness ?? 1) : 1), 0, 1);
   } else {
     const dryRate = nearFire ? (T.needs.temp.wetnessDryAtFirePerSec ?? 0.35) : (T.needs.temp.wetnessDryPerSec ?? 0.14);
@@ -694,6 +728,7 @@ export function gatherPerceptions(sim) {
 
   return {
     tick: sim.tick,
+    ...(stageLevel(sim) >= 4 && h.caveIndex == null && !sim.isNight && delveReady(sim) ? { delveAction: chooseDelveAction(sim) } : {}),
     goalCooldowns: sim.human.goalCooldowns || null,
     blockedCrafts: Object.keys(T.recipes).filter(id => craftSafeguardBlocks(sim, id)),
     isNight: sim.isNight,
@@ -1074,6 +1109,11 @@ function executeHumanAction(sim, dt) {
     return;
   }
 
+  if (act.type === 'delve') {
+    executeDelve(sim, dt, moveToward);
+    return;
+  }
+
   if (act.type === 'deposit' || act.type === 'withdraw' || act.type === 'tend_torch' || act.type === 'repair_wall') {
     executeCamp2Action(sim, act, dt, moveToward);
     return;
@@ -1292,19 +1332,20 @@ function executeHumanAction(sim, dt) {
   }
 
   if (act.type === 'chop') {
-    if ((h.inventory.axe || 0) <= 0 || !act.targetPos) { h.action = null; return; }
+    const axeId = bestTool(h.inventory, 'axe');
+    if (!axeId || !act.targetPos) { h.action = null; return; }
     if (!approachTree(sim, act, dt, moveToward, abandonGoal)) return;
     if (h.actionCooldown > 0) return;
     const wc = T.skills?.woodcutting || { baseSticks: 2, bonusStickChancePerLevel: 0.28, campFireFuelTicks: 600, staminaCost: 7, chopCooldownTicks: 10 };
-    h.actionCooldown = wc.chopCooldownTicks;
+    h.actionCooldown = axeId === 'axe_iron' ? Math.max(1, Math.round(wc.chopCooldownTicks * .7)) : wc.chopCooldownTicks;
     h.pose = 'chop';
     h.poseTimer = 8;
     Combat.faceToward(h, act.targetPos);
     h.needs.stamina = clamp(h.needs.stamina - wc.staminaCost, 0, 100);
     addSkillUse(sim, 'woodcutting');
-    wearTool(sim, 'axe', T.tools?.wearChop ?? 3);
+    wearTool(sim, axeId, T.tools?.wearChop ?? 3);
     const level = h.skills.woodcutting.level;
-    const sticks = wc.baseSticks + (sim.rng.chance(level * wc.bonusStickChancePerLevel) ? 1 : 0);
+    const sticks = wc.baseSticks + (sim.rng.chance(level * wc.bonusStickChancePerLevel) ? 1 : 0) + (axeId === 'axe_iron' ? 1 : 0);
     h.inventory.stick = (h.inventory.stick || 0) + sticks;
     const logs = grantLogFromChop(sim);
     chopTree(sim, act, logs);
@@ -1312,10 +1353,13 @@ function executeHumanAction(sim, dt) {
     markSeen(sim.memory, 'items', 'stick', sim.tick);
     if (sim.world.camp) {
       const campFire = sim.world.fires.find(f => dist(f.x, f.y, sim.world.camp.x, sim.world.camp.y) <= (T.camp?.relightRadius ?? 1.6));
-      if (campFire) campFire.ttl = Math.min(T.sim.fireDurationTicks * 1.5, campFire.ttl + wc.campFireFuelTicks);
+      if (campFire) {
+        if (campFire.kind === 'coal_pit') campFire.ttl = Math.max(campFire.ttl, Math.min(T.sim.fireDurationTicks * 1.5 * T.caves.firePit.burnMultiplier, campFire.ttl + wc.campFireFuelTicks * T.caves.firePit.burnMultiplier));
+        else campFire.ttl = Math.min(T.sim.fireDurationTicks * 1.5, campFire.ttl + wc.campFireFuelTicks);
+      }
     }
     recordObservation(sim.memory, {
-      subject: 'axe', relation: 'chop', object: 'tree',
+      subject: axeId, relation: 'chop', object: 'tree',
       success: true, value: 0.85,
       tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
     });
@@ -1384,7 +1428,8 @@ function executeHumanAction(sim, dt) {
 
       const hitChance = clamp(0.46 + bowDef.hitBonus + level * arch.hitBonusPerLevel, 0.25, 0.95);
       const hit = sim.rng.chance(hitChance);
-      const dmg = Math.round((h.stats.baseAttack + bowDef.weaponDamageBonus + level * arch.damageBonusPerLevel) * sim.rng.range(0.85, 1.2));
+      const arrowBonus = ammo === 'arrow_obsidian' ? (T.items.arrow_obsidian?.weaponDamageBonus || 0) : 0;
+      const dmg = Math.round((h.stats.baseAttack + bowDef.weaponDamageBonus + arrowBonus + level * arch.damageBonusPerLevel) * sim.rng.range(0.85, 1.2));
       const dx = animal.x - h.x;
       const dy = animal.y - h.y;
       const len = Math.hypot(dx, dy) || 1;
@@ -1536,6 +1581,9 @@ function executeHumanAction(sim, dt) {
     const recipe = T.recipes[act.recipeId];
     if (!recipe) { h.action = null; return; }
     if (recipe.requiresCamp && !sim.world.camp) { h.action = null; return; }
+    if ((recipe.requiresDiscovery || recipe.requiresStructure || recipe.category === 'delve') && delveRecipeLock(sim, recipe.id)) {
+      h.action = null; h.crafting = null; h.craftProgress = null; return;
+    }
     const placing = isPlacementRecipe(recipe);
     if (placing) {
       if (!approachPlacement(sim, act, recipe, dt, moveToward, abandonGoal)) return;
@@ -1590,6 +1638,10 @@ function executeHumanAction(sim, dt) {
       }
       if (recipeAlreadyBuilt(sim, recipe.id)) { h.action = null; return; }
       let inputsToUse = recipe.inputs;
+      if (recipe.altInputs && (recipe.category === 'delve' || recipe.id === 'carry_torch') &&
+          !Object.entries(recipe.inputs).every(([k, q]) => (h.inventory[k] || 0) >= q)) {
+        inputsToUse = [recipe.altInputs, ...(recipe.moreInputs || [])].find(o => Object.entries(o).every(([k, q]) => (h.inventory[k] || 0) >= q)) || recipe.inputs;
+      }
       if (recipe.id === 'drying_rack' && (h.inventory.fibre || 0) < (recipe.inputs.fibre || 0) && (h.inventory.string || 0) >= 1) {
         inputsToUse = { stick: recipe.inputs.stick || 3, string: 1 };
       }
@@ -1618,6 +1670,7 @@ function executeHumanAction(sim, dt) {
 
     h.pose = 'idle';
     h.crafting.ticks += 1;
+    if (recipe.id === 'iron_ingot' && sim.world.camp?.furnace) sim.world.camp.furnace.smelting = true;
     const pct = Math.min(100, Math.round((h.crafting.ticks / h.crafting.duration) * 100));
     h.craftProgress = { recipeId: recipe.id, label: recipe.label, pct };
     h.thought = `Crafting ${recipe.label}… ${pct}%`;
@@ -1640,7 +1693,12 @@ function executeHumanAction(sim, dt) {
         const planned = h.buildPlan?.recipeId === recipe.id ? h.buildPlan.target : null;
         const fx = planned ? planned.x : (camp && !litAtCamp) ? camp.x : h.x;
         const fy = planned ? planned.y : (camp && !litAtCamp) ? camp.y : h.y;
-        sim.world.fires.push({
+        if (camp?.firePit && !litAtCamp && Math.hypot(fx - camp.firePit.x, fy - camp.firePit.y) < 1.6) {
+          sim.world.fires.push({
+            id: sim.world.nextId++, x: camp.firePit.x, y: camp.firePit.y, kind: 'coal_pit',
+            ttl: T.sim.fireDurationTicks * T.caves.firePit.burnMultiplier, isCampFire: true
+          });
+        } else sim.world.fires.push({
           id: sim.world.nextId++,
           x: fx,
           y: fy,
@@ -1684,6 +1742,8 @@ function executeHumanAction(sim, dt) {
       } else if (recipe.output === 'clothing') {
         h.wearingClothing = true;
         markSeen(sim.memory, 'items', 'clothing', sim.tick);
+      } else if (['fire_pit_coal_placeable', 'furnace_placeable', 'anvil_placeable'].includes(recipe.output)) {
+        placeWorkshop(sim, recipe.id);
       } else if (['basket_placeable', 'rack_placeable', 'torch_placeable', 'fence_section', 'palisade_section'].includes(recipe.output)) {
         placeCampOutput(sim, recipe.id);
         if (sim.world.camp) ensureCampStructures(sim.world.camp);
@@ -1699,7 +1759,7 @@ function executeHumanAction(sim, dt) {
       if (recipe.requiresTool) wearTool(sim, recipe.requiresTool, T.tools?.wearSew ?? 3);
       if (recipe.id === 'clothing' || recipe.id === 'string') wearTool(sim, 'bone_needle', T.tools?.wearSew ?? 3);
       if (recipe.id === 'fence' || recipe.id === 'palisade' || recipe.id === 'basket') {
-        if ((h.inventory.hammer || 0) > 0) wearTool(sim, 'hammer', T.tools?.wearBuild ?? 4);
+        if (bestTool(h.inventory, 'hammer')) wearTool(sim, bestTool(h.inventory, 'hammer'), T.tools?.wearBuild ?? 4);
       }
       if (recipe.requiresTools) {
         for (const tool of recipe.requiresTools) wearTool(sim, tool, T.tools?.wearBuild ?? 4);
