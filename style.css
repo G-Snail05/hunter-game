@@ -1,3 +1,100 @@
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./assets/fonts/pixelify-sans-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+20-7E, U+A0-A5, U+A7-AC, U+AE-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./assets/fonts/pixelify-sans-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+20, U+A0, U+100-130, U+132-137, U+139-151, U+154-17E, U+192, U+1FC-1FF, U+218-21B, U+237, U+2C7, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+2020, U+20A1, U+20A3-20A4, U+20A7;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./assets/fonts/pixelify-sans-extra-400-normal.woff2) format('woff2');
+  unicode-range: U+2D8-2D9, U+2DB, U+302, U+306-307, U+30A-30C, U+312, U+326-328, U+386, U+388-38A, U+38C, U+38E-38F, U+391-393, U+395-3A1, U+3A3-3A8, U+3AA-3AF, U+3B1-3C1, U+3C3-3CE, U+2030, U+203C, U+2070, U+2074-2079, U+2080-2089, U+2126, U+2153-2154, U+215B-215E, U+2206, U+220F, U+2211, U+221E, U+2248, U+2260, U+2264-2265, U+FB00-FB04, U+FB06;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(./assets/fonts/pixelify-sans-latin-500-normal.woff2) format('woff2');
+  unicode-range: U+20-7E, U+A0-A5, U+A7-AC, U+AE-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(./assets/fonts/pixelify-sans-latin-ext-500-normal.woff2) format('woff2');
+  unicode-range: U+20, U+A0, U+100-130, U+132-137, U+139-151, U+154-17E, U+192, U+1FC-1FF, U+218-21B, U+237, U+2C7, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+2020, U+20A1, U+20A3-20A4, U+20A7;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(./assets/fonts/pixelify-sans-extra-500-normal.woff2) format('woff2');
+  unicode-range: U+2D8-2D9, U+2DB, U+302, U+306-307, U+30A-30C, U+312, U+326-328, U+386, U+388-38A, U+38C, U+38E-38F, U+391-393, U+395-3A1, U+3A3-3A8, U+3AA-3AF, U+3B1-3C1, U+3C3-3CE, U+2030, U+203C, U+2070, U+2074-2079, U+2080-2089, U+2126, U+2153-2154, U+215B-215E, U+2206, U+220F, U+2211, U+221E, U+2248, U+2260, U+2264-2265, U+FB00-FB04, U+FB06;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(./assets/fonts/pixelify-sans-latin-600-normal.woff2) format('woff2');
+  unicode-range: U+20-7E, U+A0-A5, U+A7-AC, U+AE-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(./assets/fonts/pixelify-sans-latin-ext-600-normal.woff2) format('woff2');
+  unicode-range: U+20, U+A0, U+100-130, U+132-137, U+139-151, U+154-17E, U+192, U+1FC-1FF, U+218-21B, U+237, U+2C7, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+2020, U+20A1, U+20A3-20A4, U+20A7;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(./assets/fonts/pixelify-sans-extra-600-normal.woff2) format('woff2');
+  unicode-range: U+2D8-2D9, U+2DB, U+302, U+306-307, U+30A-30C, U+312, U+326-328, U+386, U+388-38A, U+38C, U+38E-38F, U+391-393, U+395-3A1, U+3A3-3A8, U+3AA-3AF, U+3B1-3C1, U+3C3-3CE, U+2030, U+203C, U+2070, U+2074-2079, U+2080-2089, U+2126, U+2153-2154, U+215B-215E, U+2206, U+220F, U+2211, U+221E, U+2248, U+2260, U+2264-2265, U+FB00-FB04, U+FB06;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./assets/fonts/pixelify-sans-latin-700-normal.woff2) format('woff2');
+  unicode-range: U+20-7E, U+A0-A5, U+A7-AC, U+AE-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./assets/fonts/pixelify-sans-latin-ext-700-normal.woff2) format('woff2');
+  unicode-range: U+20, U+A0, U+100-130, U+132-137, U+139-151, U+154-17E, U+192, U+1FC-1FF, U+218-21B, U+237, U+2C7, U+2DD, U+300-301, U+303-304, U+308, U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+2020, U+20A1, U+20A3-20A4, U+20A7;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./assets/fonts/pixelify-sans-extra-700-normal.woff2) format('woff2');
+  unicode-range: U+2D8-2D9, U+2DB, U+302, U+306-307, U+30A-30C, U+312, U+326-328, U+386, U+388-38A, U+38C, U+38E-38F, U+391-393, U+395-3A1, U+3A3-3A8, U+3AA-3AF, U+3B1-3C1, U+3C3-3CE, U+2030, U+203C, U+2070, U+2074-2079, U+2080-2089, U+2126, U+2153-2154, U+215B-215E, U+2206, U+220F, U+2211, U+221E, U+2248, U+2260, U+2264-2265, U+FB00-FB04, U+FB06;
+}
+
 :root {
   --bg: #171324;
   --panel: #221c35;
@@ -11,7 +108,7 @@
   --bad: #e65a5a;
   --blue: #52a9f5;
   --violet: #a67ef2;
-  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-ui: "Pixelify Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -126,7 +223,7 @@ button.active {
   flex-wrap: wrap;
 }
 .budget-pill {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 999px;
@@ -169,7 +266,7 @@ button.active {
   font-weight: 700;
 }
 .gene-val {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   font-weight: 700;
   min-width: 24px;
   text-align: center;
@@ -220,7 +317,7 @@ button.active {
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
-  font-family: var(--font-mono);
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   font-size: 12px;
 }
 .chip {
@@ -240,7 +337,7 @@ button.active {
   min-width: 44px;
   padding: 4px 8px;
   font-size: 12px;
-  font-family: var(--font-mono);
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
 }
 
 .main-grid {
@@ -323,7 +420,7 @@ button.active {
   color: var(--muted);
   margin-bottom: 2px;
 }
-.need-label-row b { color: var(--text); font-family: var(--font-mono); }
+.need-label-row b { color: var(--text); font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
 .bar-track {
   height: 7px;
   background: #141021;
@@ -356,7 +453,7 @@ button.active {
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 3px 7px;
-  font-family: var(--font-mono);
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
 }
 .inv-tag img { width: 16px; height: 16px; }
 .inv-tag.intel { border-color: var(--violet); color: #e2d1ff; }
@@ -435,7 +532,7 @@ button.active {
 .belief-text { font-size: 13px; font-weight: 500; }
 .belief-conf-lbl {
   font-size: 11px;
-  font-family: var(--font-mono);
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -479,7 +576,7 @@ details.instincts-box ul {
 .log-item.nudge { border-left-color: var(--blue); }
 .log-item.death { border-left-color: var(--bad); color: #ffd4d4; }
 .log-day {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   color: var(--muted);
   margin-right: 6px;
   font-size: 11px;
@@ -511,7 +608,7 @@ details.instincts-box ul {
 }
 .nudge-btn small {
   font-size: 11px;
-  font-family: var(--font-mono);
+  font-family: var(--font-ui); font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
 
@@ -573,7 +670,7 @@ details.instincts-box ul {
   padding: 8px;
 }
 .stat-box span { display: block; font-size: 11px; color: var(--muted); }
-.stat-box strong { font-size: 15px; font-family: var(--font-mono); }
+.stat-box strong { font-size: 15px; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
 .timeline-list {
   margin: 6px 0 12px;
   padding-left: 18px;
@@ -644,7 +741,7 @@ details.instincts-box ul {
   image-rendering: pixelated;
   flex-shrink: 0;
   color: #2a1a12;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-ui);
 }
 
 .journal-hc .journal-book {
@@ -1227,7 +1324,7 @@ details.instincts-box ul {
 
 /* Mastery badges and Need Records (mastery branch) */
 .j-belief-row.is-mastered { border-color: rgba(168, 120, 32, 0.55); background: rgba(214, 164, 60, 0.14); }
-.j-conf-pct { font-family: var(--font-mono); color: #3d2a14; }
+.j-conf-pct { font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: #3d2a14; }
 .j-mastered-badge {
   display: inline-block;
   font-size: 9.5px;
@@ -1243,7 +1340,7 @@ details.instincts-box ul {
 }
 .j-subhead-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .j-records-link {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-ui);
   font-size: 10.5px;
   padding: 2px 7px;
   min-height: 22px;
@@ -1276,7 +1373,7 @@ details.instincts-box ul {
   border: 3px solid #5a3a1c;
   border-radius: 6px;
   box-shadow: 0 0 0 2px #2a1a12, 0 8px 24px rgba(0, 0, 0, 0.5);
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-ui);
   text-align: left;
 }
 .records-head {
@@ -1562,3 +1659,181 @@ details.instincts-box ul {
     pointer-events: none;
   }
 }
+
+/* ---- Field Journal: Crafting → Items ---- */
+.j-craft-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 8px;
+  border: 1px solid rgba(74, 48, 32, 0.45);
+  border-radius: 4px;
+  background: rgba(120, 82, 46, 0.12);
+}
+.j-craft-switch button,
+.j-items-back {
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #3d2818;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.j-craft-switch button.active {
+  background: #5a3a1c;
+  border-color: #3d2818;
+  color: #fff3d6;
+}
+.j-item-group { margin-bottom: 9px; }
+.j-item-group .j-subhead {
+  margin: 0 0 4px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgba(74, 48, 32, 0.25);
+  font-size: 12px;
+  letter-spacing: 0.2px;
+}
+.j-item-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.j-item-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 5px 2px 4px;
+  border: 1px solid rgba(74, 48, 32, 0.28);
+  border-radius: 4px;
+  background: rgba(120, 82, 46, 0.09);
+  color: inherit;
+  font-family: var(--font-ui);
+  text-align: center;
+}
+.j-item-card:hover, .j-item-card:focus-visible {
+  background: rgba(120, 82, 46, 0.2);
+  border-color: #6b442a;
+}
+.j-item-img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+.j-item-name {
+  font-size: 11px;
+  line-height: 1.15;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.j-item-card.is-unknown .j-item-name { color: #6e4e38; }
+.j-item-dim { opacity: 0.55; }
+.j-item-silhouette { filter: brightness(0); opacity: 0.25; }
+.j-item-count {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: 10px;
+  line-height: 1.1;
+  font-weight: 700;
+  color: #5a3a1c;
+  font-variant-numeric: tabular-nums;
+}
+.j-items-back {
+  margin-bottom: 7px;
+  border-color: rgba(74, 48, 32, 0.4);
+  background: rgba(120, 82, 46, 0.1);
+  font-size: 12px;
+}
+.j-item-hero-art {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(120, 82, 46, 0.12);
+  border: 1px solid rgba(74, 48, 32, 0.35);
+  border-radius: 4px;
+}
+.j-item-large { width: 56px; height: 56px; object-fit: contain; image-rendering: pixelated; }
+.j-item-detail .j-detail-meta { min-width: 0; }
+.j-item-badge {
+  display: inline-block;
+  margin: 3px 0;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #5a3a1c;
+  color: #fff3d6;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.j-item-box {
+  background: rgba(120, 82, 46, 0.09);
+  border: 1px solid rgba(74, 48, 32, 0.22);
+  border-radius: 4px;
+  padding: 5px 6px;
+}
+.j-item-ingredients { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.j-item-ingredient { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; line-height: 1.2; }
+.j-item-ingredient img { width: 16px; height: 16px; object-fit: contain; }
+.j-item-note { font-size: 12px; line-height: 1.3; color: #5c3d28; margin-top: 3px; }
+.j-item-mastery {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.2;
+}
+.j-item-stats { margin: 0; }
+.j-item-stats > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px dotted rgba(74, 48, 32, 0.25);
+  font-size: 12px;
+  line-height: 1.25;
+}
+.j-item-stats dt { color: #5c3d28; flex: 0 0 auto; }
+.j-item-stats dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.journal-hc .j-item-card, .journal-hc .j-craft-switch, .journal-hc .j-item-box { border-color: #2a1a12; }
+
+/* Pixelify Sans across controls and headings */
+button, input, select, textarea, h1, h2, h3, h4, label { font-family: var(--font-ui); }
+input[type="number"] { font-family: var(--font-mono); }
+.journal-book { line-height: 1.3; }
+.j-title { font-size: 17px; line-height: 1.2; font-weight: 600; }
+.j-subhead { letter-spacing: 0.2px; }
+
+@media (min-width: 1100px) and (min-height: 740px) {
+  .journal-book {
+    width: 420px;
+    height: 700px;
+  }
+  .j-item-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.j-item-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+}
+.j-item-stats > div {
+  flex-direction: column;
+  gap: 0;
+  padding: 3px 5px;
+  border-bottom: 0;
+  border-radius: 3px;
+  background: rgba(120, 82, 46, 0.09);
+}
+.j-item-stats dt { font-size: 10.5px; }
+.j-item-stats dd { text-align: left; }
+.j-item-detail .j-detail-hero { margin-bottom: 6px; }
+.j-item-detail .j-item-hero-art { width: 56px; height: 56px; flex-basis: 56px; }
+.j-item-detail .j-item-large { width: 48px; height: 48px; }

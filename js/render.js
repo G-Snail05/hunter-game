@@ -490,7 +490,7 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
   drawCombatFx(ctx, art, sim, step, scale);
 
   // 4. Floating belief/thought popups
-  ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = 'bold 12px "Pixelify Sans", ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = 'center';
   const targetId = sim.human.alive && (sim.human.action?.type === 'fight' || sim.human.action?.type === 'hunt') ? sim.human.action.targetId : null;
   if (targetId != null) {

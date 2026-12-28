@@ -15,6 +15,10 @@ import {
   confidenceLabel
 } from './memory.js';
 import { itemArtKey } from './render.js';
+import {
+  ITEM_CATEGORIES, buildItemCatalogue, groupedItemCatalogue, catalogueArt,
+  itemRecipes, itemCounts, itemDiscovery, itemStats, itemBeliefs
+} from './journal-items.js';
 
 export const JOURNAL_TABS = [
   { id: 'animals',     label: 'Animals',     icon: 'journal_tab_animals' },
@@ -213,6 +217,11 @@ export function createJournal({ art, tuning, onClose }) {
   let open = false;
   let activeTab = 'animals';
   let selectedEntry = null;
+  let craftingView = 'recipes';
+  let selectedItem = null;
+  let craftingSim = null;
+  let restoreCraftingScroll = null;
+  const craftingScroll = { recipes: 0, items: 0 };
 
   function setOpen(nextOpen, tab = null, entry = null) {
     open = Boolean(nextOpen);
@@ -226,7 +235,7 @@ export function createJournal({ art, tuning, onClose }) {
   }
 
   function isOpen() { return open; }
-  function getState() { return { open, activeTab, selectedEntry }; }
+  function getState() { return { open, activeTab, selectedEntry, craftingView, selectedItem }; }
 
   function render(container, sim) {
     if (!open || !sim) {
@@ -234,6 +243,12 @@ export function createJournal({ art, tuning, onClose }) {
       lastRender = null;
       return;
     }
+    if (craftingSim && craftingSim !== sim) {
+      selectedItem = null;
+      craftingScroll.recipes = 0;
+      craftingScroll.items = 0;
+    }
+    craftingSim = sim;
     const hcClass = art.isHighContrast() ? 'journal-hc' : '';
     const bookSrc = art.getIconSrc('journal_book');
     const divSrc = art.getIconSrc('journal_doodle_divider');
@@ -277,7 +292,8 @@ export function createJournal({ art, tuning, onClose }) {
     if (lastRender && lastRender.container === container && lastRender.sim === sim
         && lastRender.html === html && container.firstElementChild) return;
 
-    const view = activeTab + ':' + (selectedEntry ? selectedEntry.id : '');
+    const view = activeTab + ':' + (selectedEntry ? selectedEntry.id : '')
+      + (activeTab === 'crafting' ? ':' + craftingView + ':' + (craftingView === 'items' ? (selectedItem || '') : '') : '');
     const sameView = Boolean(lastRender && lastRender.container === container && lastRender.sim === sim && lastRender.view === view);
     const selectors = ['.journal-backdrop', '.journal-stage', '.journal-book', '.journal-page', '.j-scroll'];
     const saved = sameView ? selectors.map(selector => {
@@ -294,6 +310,11 @@ export function createJournal({ art, tuning, onClose }) {
       if (node) node.scrollTop = state.top;
     }
     if (sameView) container.scrollTop = containerTop;
+    if (!sameView && restoreCraftingScroll != null) {
+      const node = container.querySelector('.j-scroll');
+      if (node) node.scrollTop = restoreCraftingScroll;
+    }
+    restoreCraftingScroll = null;
 
     container.querySelector('[data-jact="backdrop"]').addEventListener('click', (e) => {
       if (e.target === e.currentTarget) {
@@ -323,6 +344,30 @@ export function createJournal({ art, tuning, onClose }) {
         render(container, sim);
       });
     });
+    container.querySelectorAll('[data-jcraft]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.jcraft;
+        if (next === craftingView) return;
+        const current = container.querySelector('.j-scroll')?.scrollTop || 0;
+        if (craftingView === 'recipes' || !selectedItem) craftingScroll[craftingView] = current;
+        craftingView = next;
+        if (next === 'items') selectedItem = null;
+        restoreCraftingScroll = craftingScroll[next] || 0;
+        render(container, sim);
+      });
+    });
+    container.querySelectorAll('[data-jitem]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        craftingScroll.items = container.querySelector('.j-scroll')?.scrollTop || 0;
+        selectedItem = btn.dataset.jitem;
+        render(container, sim);
+      });
+    });
+    container.querySelector('[data-jact="all-items"]')?.addEventListener('click', () => {
+      selectedItem = null;
+      restoreCraftingScroll = craftingScroll.items || 0;
+      render(container, sim);
+    });
     container.querySelectorAll('[data-jentry]').forEach(card => {
       card.addEventListener('click', () => {
         selectedEntry = {
@@ -338,7 +383,15 @@ export function createJournal({ art, tuning, onClose }) {
   function renderTabBody(sim, tab) {
     if (tab === 'animals') return renderAnimalsTab(sim);
     if (tab === 'plants') return renderPlantsTab(sim);
-    if (tab === 'crafting') return renderCraftingTab(sim);
+    if (tab === 'crafting') {
+      const selector = '<div class="j-craft-switch" role="group" aria-label="Crafting view">'
+        + [['recipes', 'Recipes'], ['items', 'Items']].map(([id, label]) =>
+          '<button type="button" data-jcraft="' + id + '" class="' + (craftingView === id ? 'active' : '') + '" aria-pressed="' + (craftingView === id) + '">' + label + '</button>'
+        ).join('') + '</div>';
+      if (craftingView !== 'items') return selector + renderCraftingTab(sim);
+      const item = selectedItem ? buildItemCatalogue(sim.tuning).find(i => i.id === selectedItem) : null;
+      return selector + (item ? renderItemDetail(sim, item) : renderItemsGrid(sim));
+    }
     if (tab === 'stats') return renderStatsTab(sim);
     if (tab === 'skills') return renderSkillsTab(sim);
     if (tab === 'places') return renderPlacesTab(sim);
@@ -472,6 +525,151 @@ export function createJournal({ art, tuning, onClose }) {
     }).join('');
 
     return '<div class="j-recipe-list">' + rows + '</div>';
+  }
+
+  function itemVisual(sim, item, cls) {
+    const disc = itemDiscovery(sim, item);
+    const key = catalogueArt(item, art);
+    if (disc.state === 'known') {
+      return { disc, label: item.label, html: imgTag(art, key, cls, item.label) };
+    }
+    if (disc.state === 'seen') {
+      return { disc, label: 'Red berries?', html: imgTag(art, 'plant_berry_mystery', cls + ' j-item-dim', 'Red berries?') };
+    }
+    const dimmed = art.getDimmedKey(key);
+    if (disc.state === 'locked' && dimmed) {
+      return { disc, label: '???', html: imgTag(art, dimmed, cls + ' j-item-dim', 'Unknown item') };
+    }
+    return { disc, label: '???', html: imgTag(art, key, cls + ' j-item-silhouette', 'Unknown item') };
+  }
+
+  function renderItemsGrid(sim) {
+    return '<div class="j-items">' + groupedItemCatalogue(sim.tuning).map(group => {
+      const cards = group.items.map(item => {
+        const v = itemVisual(sim, item, 'j-item-img');
+        const c = itemCounts(sim, item);
+        const count = v.disc.state === 'known' ? c.carried + c.stored : 0;
+        return '<button type="button" class="j-item-card ' + (v.disc.state === 'known' ? '' : 'is-unknown') + '" data-jitem="' + esc(item.id) + '" aria-label="' + esc(v.label) + '">'
+          + v.html
+          + '<span class="j-item-name">' + esc(v.label) + '</span>'
+          + (count > 0 ? '<span class="j-item-count">' + count + '</span>' : '')
+          + '</button>';
+      }).join('');
+      return '<section class="j-item-group" data-category="' + group.id + '"><h3 class="j-subhead">' + esc(group.label) + '</h3>'
+        + '<div class="j-item-grid">' + cards + '</div></section>';
+    }).join('') + '</div>';
+  }
+
+  function renderItemDetail(sim, item) {
+    const T = sim.tuning;
+    const v = itemVisual(sim, item, 'j-item-large');
+    const known = v.disc.state === 'known';
+    const category = ITEM_CATEGORIES.find(c => c.id === item.category)?.label || '';
+    const c = itemCounts(sim, item);
+    const catalogue = new Map(buildItemCatalogue(T).map(i => [i.id, i]));
+    const labelOf = id => catalogue.get(id)?.label || T.recipes?.[id]?.label || T.items?.[id]?.label || String(id).replace(/_/g, ' ');
+
+    let html = '<div class="j-item-detail">'
+      + '<button type="button" class="j-items-back" data-jact="all-items">← All items</button>';
+    const counts = [];
+    if (c.carried > 0) counts.push('Carrying ' + c.carried);
+    if (c.worn) counts.push('Wearing');
+    if (c.stored > 0) counts.push((item.id === 'fire' ? 'In world ' : 'At camp ') + c.stored);
+    html += '<div class="j-detail-hero"><div class="j-item-hero-art">' + v.html + '</div>'
+      + '<div class="j-detail-meta"><div class="j-detail-name">' + esc(v.label) + '</div>'
+      + '<span class="j-item-badge">' + esc(category) + '</span>'
+      + (known && counts.length ? '<div class="j-detail-sub">' + esc(counts.join(' · ')) + '</div>' : '')
+      + '</div></div>';
+
+    if (!known) {
+      html += '<div class="j-section j-item-note">Not yet discovered.</div>';
+      if (v.disc.state === 'locked' && v.disc.missingPrereq) {
+        const p = v.disc.missingPrereq;
+        html += '<div class="j-section j-item-note">Needs ' + esc(p === 'camp' ? 'Camp' : labelOf(p)) + '.</div>';
+      } else if (v.disc.state === 'seen') {
+        html += '<div class="j-section j-item-note">Seen, but not yet tasted.</div>';
+      }
+      return html + '</div>';
+    }
+
+    const recipes = itemRecipes(T, item.id);
+    const ingredientList = inputs => '<div class="j-item-ingredients">' + Object.entries(inputs || {})
+      .filter(([, qty]) => qty > 0)
+      .map(([id, qty]) => {
+        const ing = catalogue.get(id);
+        const icon = ing ? imgTag(art, catalogueArt(ing, art), 'j-inline-ico') : imgTag(art, itemArtKey(id), 'j-inline-ico');
+        return '<span class="j-item-ingredient">' + icon + '<span>' + esc(labelOf(id)) + ' ×' + qty + '</span></span>';
+      }).join('') + '</div>';
+
+    if (recipes.length) {
+      html += '<div class="j-section"><div class="j-subhead">Recipe &amp; Mastery</div>';
+      for (const { id, recipe: r } of recipes) {
+        const st = getRecipeState(id, sim.memory, sim.human.inventory, sim.world);
+        if (st.state !== 'known') {
+          html += '<div class="j-item-note">Recipe not yet discovered.</div>';
+          continue;
+        }
+        html += '<div class="j-item-box">' + ingredientList(r.inputs);
+        if (r.altInputs) html += '<div class="j-item-note">Or without a tool:</div>' + ingredientList(r.altInputs);
+        const req = [];
+        const tools = r.requiresTools || (r.requiresTool ? [r.requiresTool] : []);
+        if (tools.length) req.push('Tool: ' + tools.map(labelOf).join(', '));
+        if (r.requiresNearFire) req.push('Near fire');
+        if (r.requiresCamp) req.push('At camp');
+        if ((r.outputCount || 1) > 1) req.push('Makes ' + r.outputCount);
+        if (req.length) html += '<div class="j-item-note">' + esc(req.join(' · ')) + '</div>';
+
+        const b = item.id === 'meat_cooked' ? sim.memory.beliefs?.['meat_raw|cook|fire']
+          : item.id === 'fish_cooked' ? sim.memory.beliefs?.['fish_raw|cook|fire']
+          : sim.memory.beliefs?.[id + '|craft|-'];
+        html += '<div class="j-item-mastery"><span>Crafting</span>'
+          + (b ? renderConfidencePips(art, b.confidence, isBeliefFading(b, sim.tick, T), 'dot')
+              + '<span class="j-belief-lbl">' + esc(confidenceLabel(b.confidence)) + '</span>'
+            : '<span class="j-belief-lbl">No attempts yet</span>')
+          + '</div>';
+        const skillId = T.crafting?.skillByRecipe?.[id];
+        if (skillId) {
+          const sk = sim.human.skills?.[skillId] || { level: 0 };
+          const skillLabel = SKILL_META.find(x => x.id === skillId)?.label || skillId;
+          html += '<div class="j-item-mastery"><span>' + esc(skillLabel) + '</span>' + renderRankPips(art, sk.level) + '</div>';
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+    } else if (item.id === 'meat_dried') {
+      html += '<div class="j-section"><div class="j-subhead">Recipe</div><div class="j-item-box">'
+        + ingredientList({ meat_raw: 1 }) + '<div class="j-item-note">Dried on a Drying Rack.</div></div></div>';
+    }
+
+    const stats = itemStats(sim, item);
+    html += '<div class="j-section"><div class="j-subhead">Stats</div>'
+      + (stats.length ? '<dl class="j-item-stats">' + stats.map(([k, val]) =>
+          '<div><dt>' + esc(k) + '</dt><dd>' + esc(val) + '</dd></div>').join('') + '</dl>'
+        : '<div class="j-item-note">No special stats.</div>')
+      + '</div>';
+
+    const usedIn = Object.entries(T.recipes || {}).filter(([rid, r]) =>
+      r.inputs?.[item.id] && getRecipeState(rid, sim.memory, sim.human.inventory, sim.world).state === 'known'
+    ).map(([, r]) => r.label);
+    if (usedIn.length) {
+      html += '<div class="j-section"><div class="j-subhead">Used In</div><div class="j-item-note">' + esc(usedIn.join(', ')) + '</div></div>';
+    }
+
+    const beliefs = itemBeliefs(sim, item);
+    html += '<div class="j-section"><div class="j-subhead">His Opinions &amp; Beliefs</div>'
+      + (beliefs.length ? '<div class="j-list">' + beliefs.map(b => {
+          let text = formatBelief(b);
+          if (b.relation === 'suits') {
+            const fit = b.avgOutcome >= 0.2 ? 'suits him' : (b.avgOutcome <= -0.2 ? 'does not suit him' : 'uncertain fit');
+            text = labelOf(b.subject) + ': ' + fit + ' (seen ' + b.trials + (b.trials === 1 ? ' time)' : ' times)');
+          }
+          return '<div class="j-belief-row' + (b.mastered ? ' is-mastered' : '') + '"><div class="j-belief-text">' + esc(text) + '</div>'
+            + '<div class="j-belief-meta">' + renderConfidencePips(art, b.confidence, isBeliefFading(b, sim.tick, T))
+            + '<span class="j-belief-lbl">' + esc(confidenceLabel(b.confidence)) + '</span></div></div>';
+        }).join('') + '</div>'
+        : '<div class="j-muted">No opinion formed yet.</div>')
+      + '</div></div>';
+    return html;
   }
 
   function renderStatsTab(sim) {
