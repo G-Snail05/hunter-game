@@ -98,8 +98,8 @@ const ui = createUI(root, {
   tuning,
   art,
   audio,
-  onStart({ biome, climate, genes, seed }) {
-    startRun({ biome: normalizeBiome(biome || climate || 'meadow'), genes, seed });
+  onStart({ biome, climate, genes, seed, mode = 'normal', agentCount = null }) {
+    startRun({ biome: normalizeBiome(biome || climate || 'meadow'), genes, seed, mode, agentCount: agentCount ?? (mode === 'lab' ? urlAgents : null) });
   },
   onSpeed(newSpeed) {
     speed = newSpeed;
