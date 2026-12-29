@@ -2,7 +2,7 @@
 
 import { loadTuning } from './tuning.js';
 import { createArtLoader } from './art.js';
-import { createSim, stepSim, applyNudge, resolveEventChoice, triggerRandomEvent, suggestTask } from './sim.js';
+import { createSim, stepSim, applyNudge, resolveEventChoice, triggerRandomEvent, suggestTask, selectedAgent } from './sim.js';
 import { normalizeBiome } from './world.js';
 import { renderWorld } from './render.js';
 import { createUI } from './ui.js';

@@ -1,3 +1,4 @@
+import { selectedAgent } from './sim.js';
 // Canvas 2D renderer for the Hunter-Gatherer AI world.
 // Uses manifest-driven sprite sizes & anchors, Y-sorted overhanging sprites (trees, fire, actors),
 // dynamic water edges, weather particles, firelight glow, and code-driven day/night tint.

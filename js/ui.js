@@ -1,3 +1,4 @@
+import { selectedAgent } from './sim.js';
 // Mobile-first DOM UI for Gene Setup, Live HUD, Knowledge/Log/Nudges panels,
 // Multiple-Choice Event modal, and Death Summary modal.
 
@@ -226,6 +227,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
           </div>
         </div>
 
+        <div class="agent-picker hud-frame hidden" id="agent-picker" role="tablist" aria-label="Select hunter"></div>
         <div class="main-grid">
           <div class="world-col">
             <div class="canvas-box hud-frame hud-map">
@@ -233,7 +235,6 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
               <button class="follow-btn hidden" id="follow-btn" data-act="follow" title="Snap camera back to human"><span class="hud-legacy-icon">◎ </span><span class="hud-icon hud-icon-follow" aria-hidden="true"></span>Follow</button>
               <div class="thought-pill" id="thought-pill"></div>
             </div>
-            <div class="agent-picker hud-frame hidden" id="agent-picker" role="tablist" aria-label="Select hunter"></div>
             <div class="needs-grid hud-frame" id="needs-grid"></div>
             <div class="inv-strip hud-frame" id="inv-strip"></div>
             <div class="plan-col">
