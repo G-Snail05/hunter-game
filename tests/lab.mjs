@@ -53,7 +53,7 @@ export function registerLabTests(test, tuning) {
   });
 
   test('Lab: long multi-biome run completes without crashes', () => {
-    for (const biome of ['meadow', 'woodland', 'wetlands', 'uplands']) {
+    for (const biome of ['meadow', 'woodland', 'shore', 'uplands']) {
       const sim = createSim({ seed: 7, biome, tuning, enableEvents: false, mode: 'lab' });
       for (let t = 0; t < 2400 && sim.agents.some(a => a.alive); t++) {
         stepSim(sim);

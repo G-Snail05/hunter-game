@@ -13,7 +13,7 @@ import { reservationKey } from '../js/coop.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const tuning = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'tuning.json'), 'utf8'));
-const ALL_BIOMES = ['meadow', 'woodland', 'wetlands', 'uplands'];
+const ALL_BIOMES = ['meadow', 'woodland', 'shore', 'uplands'];
 
 function parseSeeds(val) {
   if (Array.isArray(val)) return val.map(Number).filter(Number.isFinite);
