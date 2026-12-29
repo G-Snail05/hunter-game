@@ -45,24 +45,131 @@ export function deriveStats(genes, tuning) {
   };
 }
 
-export function createSim({ seed = 42, biome = null, climate = null, genes = {}, tuning, enableEvents = true }) {
+const AGENT_PRESETS = [
+  { name: 'Aelric', tint: null, badgeColor: '#f4d35e' },
+  { name: 'Bram', tint: '#7dd3fc', badgeColor: '#38bdf8' },
+  { name: 'Cora', tint: '#d8b4fe', badgeColor: '#c084fc' },
+  { name: 'Dain', tint: '#86efac', badgeColor: '#4ade80' }
+];
+
+const SPAWN_OFFSETS = [
+  [0, 0], [1, 0], [-1, 0], [0, 1], [0, -1],
+  [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]
+];
+
+function agentSpawnPos(world, index, taken) {
+  if (index === 0) return { x: world.spawn.x, y: world.spawn.y };
+  const bx = Math.floor(world.spawn.x), by = Math.floor(world.spawn.y);
+  for (const [dx, dy] of SPAWN_OFFSETS) {
+    const tx = bx + dx, ty = by + dy;
+    if (tx < 1 || ty < 1 || tx >= world.width - 1 || ty >= world.height - 1) continue;
+    if (!isWalkable(world, tx, ty)) continue;
+    const key = tx + ',' + ty;
+    if (taken.has(key)) continue;
+    taken.add(key);
+    return { x: tx + 0.5, y: ty + 0.5 };
+  }
+  return { x: world.spawn.x, y: world.spawn.y };
+}
+
+export function createAgent({ id = 0, name = 'Hunter', tint = null, badgeColor = '#f4d35e', spawn, spawnBiome, genes = {}, tuning, ambientTempC }) {
+  const stats = deriveStats(genes, tuning);
+  const startNeeds = { ...tuning.needs.start, health: stats.maxHealth };
+  if (spawnBiome === BIOME.UPLANDS) startNeeds.temp = 60;
+  return {
+    id,
+    name,
+    tint,
+    badgeColor,
+    memory: createMemory(tuning),
+    decisionTraces: [],
+    delveAction: undefined,
+    deathSummary: null,
+    nudgeBias: {},
+    currentBiome: spawnBiome,
+    ambientTempC,
+    x: spawn.x,
+    y: spawn.y,
+    prevX: spawn.x,
+    prevY: spawn.y,
+    facing: 'right',
+    pose: 'idle',
+    poseTimer: 0,
+    genes: { ...tuning.genes.defaults, ...genes },
+    stats,
+    needs: startNeeds,
+    inventory: {},
+    wearingClothing: false,
+    action: null,
+    actionCooldown: 0,
+    thought: 'Waking up with only instincts...',
+    alive: true,
+    causeOfDeath: null,
+    cookedMealsEaten: 0,
+    huntsWon: 0,
+    animalAttempts: {},
+    animalKills: {},
+    animalHarm: {},
+    huntAttemptMemo: {},
+    wetness: 0,
+    inTent: false,
+    skills: {
+      spear_hunting: { uses: 0, level: 0 },
+      knapping: { uses: 0, level: 0 },
+      firemaking: { uses: 0, level: 0 },
+      cooking: { uses: 0, level: 0 },
+      sewing: { uses: 0, level: 0 },
+      archery: { uses: 0, level: 0 },
+      woodcutting: { uses: 0, level: 0 },
+      fishing: { uses: 0, level: 0 },
+      skinning: { uses: 0, level: 0 }
+    }
+  };
+}
+
+export function agentById(sim, id) {
+  if (!sim?.agents?.length) return sim?.human || null;
+  if (id == null) return sim.agents[0];
+  return sim.agents.find(a => a.id === id) || sim.agents[0];
+}
+
+export function selectedAgent(sim) {
+  if (!sim?.agents?.length) return sim?.human || null;
+  const idx = Math.max(0, Math.min(sim.agents.length - 1, sim.selectedAgentIndex || 0));
+  return sim.agents[idx] || sim.agents[0];
+}
+
+export function createSim({ seed = 42, biome = null, climate = null, genes = {}, tuning, enableEvents = true, mode = 'normal', agentCount = null, agentGenes = null }) {
   const rng = createRng(seed);
   const spawnBiome = normalizeBiome(biome || climate || 'meadow');
   const climateId = spawnBiome === BIOME.UPLANDS ? 'cold' : 'temperate';
   const biomeCfg = tuning.biomes?.[spawnBiome] || tuning.climates[climateId] || tuning.climates.temperate;
   const world = createWorld(tuning, spawnBiome, rng);
-  const stats = deriveStats(genes, tuning);
-  const mem = createMemory(tuning);
-
-  const startNeeds = { ...tuning.needs.start, health: stats.maxHealth };
-  if (spawnBiome === BIOME.UPLANDS) {
-    startNeeds.temp = 60;
-  }
-
   const initialWeather = rng.weightedPick(biomeCfg.weatherWeights);
+
+  const count = Math.max(1, agentCount ?? (mode === 'lab' ? 2 : 1));
+  const taken = new Set([Math.floor(world.spawn.x) + ',' + Math.floor(world.spawn.y)]);
+  const agents = [];
+  for (let i = 0; i < count; i++) {
+    const preset = AGENT_PRESETS[i % AGENT_PRESETS.length];
+    const g = (Array.isArray(agentGenes) && agentGenes[i]) ? { ...genes, ...agentGenes[i] } : genes;
+    const pos = agentSpawnPos(world, i, taken);
+    agents.push(createAgent({
+      id: i,
+      name: count === 1 ? 'Hunter' : (i < AGENT_PRESETS.length ? preset.name : 'Hunter ' + (i + 1)),
+      tint: count === 1 ? null : preset.tint,
+      badgeColor: preset.badgeColor,
+      spawn: pos,
+      spawnBiome,
+      genes: g,
+      tuning,
+      ambientTempC: biomeCfg.baseTempC
+    }));
+  }
 
   const sim = {
     seed: rng.seed,
+    mode,
     tuning,
     rng,
     spawnBiome,
@@ -78,62 +185,52 @@ export function createSim({ seed = 42, biome = null, climate = null, genes = {},
     weatherTimer: rng.int(tuning.weather.minDurationTicks, tuning.weather.maxDurationTicks),
     ambientTempC: biomeCfg.baseTempC,
     world,
-    memory: mem,
-    human: {
-      x: world.spawn.x,
-      y: world.spawn.y,
-      prevX: world.spawn.x,
-      prevY: world.spawn.y,
-      facing: 'right',
-      pose: 'idle',
-      poseTimer: 0,
-      genes: { ...tuning.genes.defaults, ...genes },
-      stats,
-      needs: startNeeds,
-      inventory: {},
-      wearingClothing: false,
-      action: null,
-      actionCooldown: 0,
-      thought: 'Waking up with only instincts...',
-      alive: true,
-      causeOfDeath: null,
-      cookedMealsEaten: 0,
-      huntsWon: 0,
-      // Journal hunt log per animal kind
-      animalAttempts: {},
-      animalKills: {},
-      animalHarm: {},
-      huntAttemptMemo: {},
-      wetness: 0,
-      inTent: false,
-      skills: {
-        spear_hunting: { uses: 0, level: 0 },
-        knapping: { uses: 0, level: 0 },
-        firemaking: { uses: 0, level: 0 },
-        cooking: { uses: 0, level: 0 },
-        sewing: { uses: 0, level: 0 },
-        archery: { uses: 0, level: 0 },
-        woodcutting: { uses: 0, level: 0 },
-        fishing: { uses: 0, level: 0 },
-        skinning: { uses: 0, level: 0 }
-      }
-    },
+    agents,
+    selectedAgentIndex: 0,
+    reservations: new Map(),
     nudgeCooldowns: {},
     activeEvent: null,
     lastEventTick: 0,
     seenEvents: [],
-    decisionTraces: [],
     log: [],
     popups: [],
-    soundQueue: [],
-    deathSummary: null
+    soundQueue: []
   };
 
+  Object.defineProperties(sim, {
+    human: {
+      enumerable: true, configurable: true,
+      get() { return sim.agents[0]; },
+      set(v) { sim.agents[0] = v; }
+    },
+    memory: {
+      enumerable: true, configurable: true,
+      get() { return sim.agents[0]?.memory; },
+      set(v) { if (sim.agents[0]) sim.agents[0].memory = v; }
+    },
+    decisionTraces: {
+      enumerable: true, configurable: true,
+      get() { return sim.agents[0]?.decisionTraces; },
+      set(v) { if (sim.agents[0]) sim.agents[0].decisionTraces = v; }
+    },
+    delveAction: {
+      enumerable: true, configurable: true,
+      get() { return sim.agents[0]?.delveAction; },
+      set(v) { if (sim.agents[0]) sim.agents[0].delveAction = v; }
+    },
+    deathSummary: {
+      enumerable: true, configurable: true,
+      get() { return sim.agents[0]?.deathSummary ?? null; },
+      set(v) { if (sim.agents[0]) sim.agents[0].deathSummary = v; }
+    }
+  });
+
   seedFibre(sim);
-  sim.human.nudgeBias = {};
   if (stagesEnabled(sim.tuning)) initStages(sim);
-  updatePlanner(sim);
-  pushLog(sim, `Day 1: Born in the ${biomeCfg.label.toLowerCase()} with instincts only.`, 'milestone');
+  for (const a of sim.agents) updatePlanner(sim, a);
+  pushLog(sim, count > 1
+    ? `Day 1: ${count} hunters arrived in the ${biomeCfg.label.toLowerCase()} (Lab mode).`
+    : `Day 1: Born in the ${biomeCfg.label.toLowerCase()} with instincts only.`, 'milestone');
   return sim;
 }
 
@@ -144,10 +241,10 @@ export function pushLog(sim, text, kind = 'info') {
   }
 }
 
-export function pushPopup(sim, text, color = '#ffe58f') {
+export function pushPopup(sim, text, color = '#ffe58f', agent = sim.human) {
   sim.popups.push({
-    x: sim.human.x,
-    y: sim.human.y - 0.8,
+    x: agent.x,
+    y: agent.y - 0.8,
     text,
     color,
     ttl: 28
@@ -164,14 +261,14 @@ function tuningGap(sim) {
   return Math.round((sim.tuning.sim.dayLengthTicks || 1200) * 0.08);
 }
 
-export function noteAnimalAttempt(sim, kind) {
+export function noteAnimalAttempt(sim, kind, agent = sim.human) {
   if (!kind) return;
-  bumpAnimal(sim.human.animalAttempts, kind);
-  markSeen(sim.memory, 'animals', kind, sim.tick);
+  bumpAnimal(agent.animalAttempts, kind);
+  markSeen(agent.memory, 'animals', kind, sim.tick);
 }
 
-export function addSkillUse(sim, skillId) {
-  const sk = sim.human.skills && sim.human.skills[skillId];
+export function addSkillUse(sim, skillId, agent = sim.human) {
+  const sk = agent.skills && agent.skills[skillId];
   if (!sk) return;
   const cfg = sim.tuning.skills && sim.tuning.skills[skillId];
   const maxLevel = cfg?.maxLevel ?? 3;
@@ -182,17 +279,17 @@ export function addSkillUse(sim, skillId) {
 }
 
 
-function craftTimeFactor(sim, recipeId) {
+function craftTimeFactor(sim, recipeId, agent = sim.human) {
   let f = 1;
-  if (recipeId === 'fence' || recipeId === 'palisade') f *= hammerSpeed(sim);
-  if (recipeId === 'clothing' || recipeId === 'string') f *= needleFactor(sim).duration;
+  if (recipeId === 'fence' || recipeId === 'palisade') f *= hammerSpeed(sim, agent);
+  if (recipeId === 'clothing' || recipeId === 'string') f *= needleFactor(sim, agent).duration;
   const tool = sim.tuning.recipes[recipeId]?.requiresTool;
-  if (tool) f *= 1 + wearPenalty(sim, tool);
+  if (tool) f *= 1 + wearPenalty(sim, tool, agent);
   return f;
 }
 
-function craftSuccessBonus(sim, recipeId) {
-  if (recipeId === 'clothing' || recipeId === 'string') return needleFactor(sim).success;
+function craftSuccessBonus(sim, recipeId, agent = sim.human) {
+  if (recipeId === 'clothing' || recipeId === 'string') return needleFactor(sim, agent).success;
   return 0;
 }
 
@@ -200,9 +297,9 @@ export function craftSkillId(tuning, recipeId) {
   return tuning.crafting?.skillByRecipe?.[recipeId] || 'knapping';
 }
 
-export function craftSkillLevel(sim, recipeId) {
+export function craftSkillLevel(sim, recipeId, agent = sim.human) {
   const id = craftSkillId(sim.tuning, recipeId);
-  return sim.human.skills?.[id]?.level || 0;
+  return agent.skills?.[id]?.level || 0;
 }
 
 export function craftDurationTicks(tuning, recipeId, skillLevel = 0) {
@@ -228,8 +325,8 @@ export function recipeIntelBlocked(tuning, recipeId, intelligence) {
   return min !== undefined && intelligence < min;
 }
 
-function addSkillXp(sim, skillId, amount) {
-  const sk = sim.human.skills && sim.human.skills[skillId];
+function addSkillXp(sim, skillId, amount, agent = sim.human) {
+  const sk = agent.skills && agent.skills[skillId];
   if (!sk) return;
   const cfg = sim.tuning.skills && sim.tuning.skills[skillId];
   const maxLevel = cfg?.maxLevel ?? 3;
@@ -239,14 +336,14 @@ function addSkillXp(sim, skillId, amount) {
   sk.lastUsedTick = sim.tick;
 }
 
-export function craftSafeguardBlocks(sim, recipeId) {
+export function craftSafeguardBlocks(sim, recipeId, agent = sim.human) {
   const T = sim.tuning;
   const C = T.crafting || {};
-  const h = sim.human;
+  const h = agent;
   const recipe = T.recipes[recipeId];
   if (!recipe) return false;
-  const known = hasDiscovery(sim.memory, recipeId);
-  const chance = craftSuccessChance(T, recipeId, craftSkillLevel(sim, recipeId), h.stats.intelligence, known);
+  const known = hasDiscovery(h.memory, recipeId);
+  const chance = craftSuccessChance(T, recipeId, craftSkillLevel(sim, recipeId, h), h.stats.intelligence, known);
   if (chance >= (C.safeguardSuccessThreshold ?? 0.78)) return false;
   const failLoss = C.consumedOnFail?.[recipeId] || {};
   const hideLoss = failLoss.hide || 0;
@@ -270,7 +367,7 @@ export function tempAtTile(sim, x, y) {
 }
 
 export function stepSim(sim) {
-  if (!sim.human.alive || sim.activeEvent) return;
+  if (!sim.agents.some(a => a.alive) || sim.activeEvent) return;
   const T = sim.tuning;
   const dt = 1 / T.sim.ticksPerSecond;
 
@@ -285,11 +382,14 @@ export function stepSim(sim) {
     if (sim.world.camp && sim.world.camp.wasAtCampThisNight) {
       sim.world.camp.wasAtCampThisNight = false;
       sim.world.camp.nightsSurvived = (sim.world.camp.nightsSurvived || 0) + 1;
-      recordObservation(sim.memory, {
-        subject: 'camp', relation: 'is', object: 'safe',
-        success: true, value: T.camp?.nightSafeOutcome ?? 0.85,
-        tick: sim.tick, intelligence: sim.human.stats.intelligence, tuning: T
-      });
+      for (const h of sim.agents) {
+        if (!h.alive) continue;
+        recordObservation(h.memory, {
+          subject: 'camp', relation: 'is', object: 'safe',
+          success: true, value: T.camp?.nightSafeOutcome ?? 0.85,
+          tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
+        });
+      }
     }
   }
   sim.dayProgress = totalDayFloat % 1;
@@ -326,16 +426,16 @@ export function stepSim(sim) {
   }
 
   updateSpoilage(sim);
-  ensureToolState(sim);
+  for (const h of sim.agents) if (h.alive) ensureToolState(sim, h);
   updateCarcasses(sim);
   updateTorches(sim);
   updateWallDamage(sim);
   noteCampPressure(sim);
   spawnCampResources(sim);
-  enforceCarryLimit(sim);
+  for (const h of sim.agents) if (h.alive) enforceCarryLimit(sim, h);
 
   updateFelledTrees(sim);
-  updateDelve(sim);
+  for (const h of sim.agents) if (h.alive) updateDelve(sim, h);
 
   // Update fires
   for (let i = sim.world.fires.length - 1; i >= 0; i--) {
@@ -349,18 +449,21 @@ export function stepSim(sim) {
   // Regrow plants & respawn resources/animals periodically
   updateRespawns(sim);
 
-  // Memory decay
-  decayMemory(sim.memory, sim.tick, sim.human.stats.intelligence, T);
+  // Memory decay & needs per agent
+  for (const h of sim.agents) {
+    if (!h.alive) continue;
+    decayMemory(h.memory, sim.tick, h.stats.intelligence, T);
+    updateNeeds(sim, dt, h);
+  }
+  if (!sim.agents.some(a => a.alive)) return;
 
-  // Update human needs
-  updateNeeds(sim, dt);
-  if (!sim.human.alive) return;
-
-  // Track whether human spent part of the night near home camp
-  if (sim.isNight && sim.world.camp && sim.human.caveIndex == null) {
+  // Track whether any agent spent part of the night near home camp
+  if (sim.isNight && sim.world.camp) {
     const campRad = (T.camp?.radius ?? 3.4) + 1.5;
-    if (dist(sim.human.x, sim.human.y, sim.world.camp.x, sim.world.camp.y) <= campRad) {
-      sim.world.camp.wasAtCampThisNight = true;
+    for (const h of sim.agents) {
+      if (h.alive && h.caveIndex == null && dist(h.x, h.y, sim.world.camp.x, sim.world.camp.y) <= campRad) {
+        sim.world.camp.wasAtCampThisNight = true;
+      }
     }
   }
 
@@ -368,19 +471,13 @@ export function stepSim(sim) {
   updateProjectiles(sim, dt);
 
   // Update animals
-  if (sim.human.caveIndex != null) {
-    // Surface animals cannot see or reach the hunter while he is underground.
-    const hx = sim.human.x, hy = sim.human.y;
-    sim.human.x = -1000; sim.human.y = -1000;
-    try { updateAnimals(sim, dt); }
-    finally { sim.human.x = hx; sim.human.y = hy; }
-  } else updateAnimals(sim, dt);
-  if (!sim.human.alive) return;
+  updateAnimals(sim, dt);
+  if (!sim.agents.some(a => a.alive)) return;
 
   // Check multiple-choice event trigger
   if (
     sim.enableEvents &&
-    sim.human.caveIndex == null &&
+    sim.agents.some(a => a.alive && a.caveIndex == null) &&
     sim.tick - sim.lastEventTick >= T.sim.eventMinIntervalTicks &&
     sim.tick % T.sim.eventCheckIntervalTicks === 0 &&
     sim.rng.chance(T.sim.eventChancePerCheck)
@@ -389,29 +486,37 @@ export function stepSim(sim) {
     if (sim.activeEvent) return;
   }
 
-  updatePlanner(sim);
+  for (const h of sim.agents) {
+    if (!h.alive) continue;
+    stepAgent(sim, h, dt);
+  }
+}
+
+function stepAgent(sim, h, dt) {
+  const T = sim.tuning;
+  updatePlanner(sim, h);
 
   // AI decision every decisionIntervalTicks or if idle
-  sim.human.prevX = sim.human.x;
-  sim.human.prevY = sim.human.y;
-  if (sim.human.poseTimer > 0) sim.human.poseTimer -= 1;
-  if (sim.human.actionCooldown > 0) sim.human.actionCooldown -= 1;
+  h.prevX = h.x;
+  h.prevY = h.y;
+  if (h.poseTimer > 0) h.poseTimer -= 1;
+  if (h.actionCooldown > 0) h.actionCooldown -= 1;
 
-  const underground = sim.human.caveIndex != null;
+  const underground = h.caveIndex != null;
   if (underground) {
-    controlDelve(sim);
-  } else if (!sim.human.action || sim.tick % T.sim.decisionIntervalTicks === 0) {
-    const fuel = prepareFuelRun(sim);
-    const inputs = gatherPerceptions(sim);
+    controlDelve(sim, h);
+  } else if (!h.action || sim.tick % T.sim.decisionIntervalTicks === 0) {
+    const fuel = prepareFuelRun(sim, h);
+    const inputs = gatherPerceptions(sim, h);
     if (fuel) inputs.fuel = fuel;
-    const decision = decideAction(inputs, sim.memory, T, sim.rng);
+    const decision = decideAction(inputs, h.memory, T, sim.rng);
     const { trace, candidates } = decision;
-    const chosen = applyPlannerDecision(sim, decision, inputs);
-    let decided = applyCommitment(sim, chosen, trace, inputs, candidates);
+    const chosen = applyPlannerDecision(sim, decision, inputs, h);
+    let decided = applyCommitment(sim, chosen, trace, inputs, candidates, h);
     // The legacy post-flee commitment must not override the daily plan or an urgent need.
-    if (plannerEnabled(T) && sim.human.plan && decided !== chosen && decided.type !== 'flee') {
+    if (plannerEnabled(T) && h.plan && decided !== chosen && decided.type !== 'flee') {
       if (trace.plan?.interruptedBy || trace.plan?.task) {
-        if (!(chosen.type === 'flee') && !goalOnCooldown(sim, goalKeyOf(chosen))) decided = chosen;
+        if (!(chosen.type === 'flee') && !goalOnCooldown(sim, goalKeyOf(chosen), h)) decided = chosen;
         if (trace.plan?.task && !trace.plan.interruptedBy && decided === chosen) {
           trace.commitment = { ...(trace.commitment || {}), resumed: trace.plan.task.label, reason: 'resume daily plan' };
         }
@@ -419,91 +524,91 @@ export function stepSim(sim) {
     }
     // Legacy commitment must not restore an action locked by the current stage.
     if (stagesEnabled(T) && decided && !actionUnlocked(T, stageLevel(sim), decided)) decided = chosen;
-    decided = applyFuelRun(sim, decision, decided, trace);
-    sim.decisionTraces.push(trace);
-    if (sim.decisionTraces.length > T.sim.traceHistoryLimit) {
-      sim.decisionTraces.shift();
+    decided = applyFuelRun(sim, decision, decided, trace, h);
+    h.decisionTraces.push(trace);
+    if (h.decisionTraces.length > T.sim.traceHistoryLimit) {
+      h.decisionTraces.shift();
     }
     // Keep explore target if continuing to explore
-    if (decided.type === 'explore' && sim.human.action && sim.human.action.type === 'explore' && sim.human.action.targetPos) {
-      if (dist(sim.human.x, sim.human.y, sim.human.action.targetPos.x, sim.human.action.targetPos.y) > 0.7) {
-        decided.targetPos = sim.human.action.targetPos;
+    if (decided.type === 'explore' && h.action && h.action.type === 'explore' && h.action.targetPos) {
+      if (dist(h.x, h.y, h.action.targetPos.x, h.action.targetPos.y) > 0.7) {
+        decided.targetPos = h.action.targetPos;
       } else {
         decided.targetPos = randomPassablePos(sim.world, sim.rng, 0);
       }
     } else if (decided.type === 'explore' && !decided.targetPos) {
       decided.targetPos = randomPassablePos(sim.world, sim.rng, 0);
     }
-    const prevCraft = sim.human.action;
-    const craftingNow = sim.human.crafting && prevCraft && (prevCraft.type === 'craft' || prevCraft.type === 'experiment');
+    const prevCraft = h.action;
+    const craftingNow = h.crafting && prevCraft && (prevCraft.type === 'craft' || prevCraft.type === 'experiment');
     const continuingCombat = Combat.combatOn(T) && prevCraft && (
       ((prevCraft.type === 'fight' || prevCraft.type === 'flee') && (decided.type === 'fight' || decided.type === 'flee'))
       || (prevCraft.recover && decided.type !== 'flee' && decided.type !== 'fight'
-          && sim.human.needs.thirst >= 20 && sim.human.needs.hunger >= 15 && sim.human.needs.temp >= 25)
+          && h.needs.thirst >= 20 && h.needs.hunger >= 15 && h.needs.temp >= 25)
     );
     if (continuingCombat) {
       // The combat controller reassesses this action immediately below.
-      sim.human.action = prevCraft;
+      h.action = prevCraft;
     } else if (craftingNow && decided.type !== 'flee' && decided.type !== 'fight') {
-      sim.human.action = prevCraft;
+      h.action = prevCraft;
     } else {
-      if (sim.human.crafting && decided.type === 'flee') sim.human.crafting = null;
+      if (h.crafting && decided.type === 'flee') h.crafting = null;
       if (Combat.combatOn(T) && prevCraft?.type === 'hunt' && decided.type === 'hunt' && prevCraft.targetId === decided.targetId) {
         decided.combatWeapon = prevCraft.combatWeapon;
         decided.throwRoll = prevCraft.throwRoll;
       }
-      sim.human.action = decided;
-      sim.human.thought = plannerEnabled(T) ? planThought(sim) : decided.label;
+      h.action = decided;
+      h.thought = plannerEnabled(T) ? planThought(sim, h) : decided.label;
     }
   }
 
   if (!underground && stageLevel(sim) >= 4) {
     // Preserve an ongoing expedition unless the latest decision is an emergency.
-    const decidedNow = sim.human.action;
-    if (sim.delveAction && sim.delveAction.type === 'delve' && decidedNow !== sim.delveAction) {
+    const decidedNow = h.action;
+    if (h.delveAction && h.delveAction.type === 'delve' && decidedNow !== h.delveAction) {
       const emergency = decidedNow && (decidedNow.type === 'flee' || decidedNow.type === 'fight');
-      if (!emergency) sim.human.action = sim.delveAction;
-      else sim.delveAction = null;
+      if (!emergency) h.action = h.delveAction;
+      else h.delveAction = null;
     }
-    controlDelve(sim);
-    sim.delveAction = sim.human.action?.type === 'delve' ? sim.human.action : null;
+    controlDelve(sim, h);
+    h.delveAction = h.action?.type === 'delve' ? h.action : null;
   }
-  if (Combat.combatOn(T) && sim.human.caveIndex == null) {
-    const before = sim.human.action;
-    Combat.controlCombat(sim, combatHooks);
-    const after = sim.human.action;
+  if (Combat.combatOn(T) && h.caveIndex == null) {
+    const before = h.action;
+    Combat.controlCombat(sim, combatHooks, h);
+    const after = h.action;
     if (after !== before && after && (after.type === 'fight' || after.type === 'flee' || after.recover)) {
-      const tr = sim.decisionTraces[sim.decisionTraces.length - 1];
+      const tr = h.decisionTraces[h.decisionTraces.length - 1];
       if (tr && tr.tick === sim.tick) tr.chosen = { type: after.type, label: after.label, total: 1 };
     }
   }
-  executeHumanAction(sim, dt);
-  if (sim.delveAction !== undefined) sim.delveAction = sim.human.action?.type === 'delve' ? sim.human.action : null;
-  recordPlanWork(sim, dt);
-  const plannedRoute = plannerEnabled(T) && sim.human.action && (sim.human.action.planTaskId || (sim.human.plan && sim.human.action.type !== 'flee'));
-  if (sim.human.noRoute && sim.human.noRoute.tick === sim.tick && sim.human.action && (GOAL_TYPES.has(sim.human.action.type) || plannedRoute) && !isCampRouteGoal(sim, sim.human.action)) {
-    const act = sim.human.action;
+  executeHumanAction(sim, dt, h);
+  if (h.delveAction !== undefined) h.delveAction = h.action?.type === 'delve' ? h.action : null;
+  recordPlanWork(sim, dt, h);
+  const plannedRoute = plannerEnabled(T) && h.action && (h.action.planTaskId || (h.plan && h.action.type !== 'flee'));
+  if (h.noRoute && h.noRoute.tick === sim.tick && h.action && (GOAL_TYPES.has(h.action.type) || plannedRoute) && !isCampRouteGoal(sim, h.action)) {
+    const act = h.action;
     if (act.type === 'delve') {
-      sim.human.delveCooldownUntil = sim.tick + 100;
-      sim.human.delveCheckUntil = sim.tick + 100;
-      sim.delveAction = null;
+      h.delveCooldownUntil = sim.tick + 100;
+      h.delveCheckUntil = sim.tick + 100;
+      h.delveAction = null;
       if (act.mode === 'travel') {
-        sim.human.caveAvoid ||= {};
-        sim.human.caveAvoid[act.caveIndex] = sim.tick + 300;
+        h.caveAvoid ||= {};
+        h.caveAvoid[act.caveIndex] = sim.tick + 300;
       }
     }
-    if (plannedRoute) recordPlanRouteFailure(sim, act);
-    abandonGoal(sim, act, 'no safe route around a dangerous animal');
-    const tr = sim.decisionTraces[sim.decisionTraces.length - 1];
+    if (plannedRoute) recordPlanRouteFailure(sim, act, h);
+    abandonGoal(sim, act, 'no safe route around a dangerous animal', h);
+    const tr = h.decisionTraces[h.decisionTraces.length - 1];
     if (tr) tr.commitment = { abandoned: act.label, goalKey: goalKeyOf(act), reason: 'no safe route; goal on cooldown' };
   }
-  sim.human.noRoute = null;
+  h.noRoute = null;
 }
 
 const survivalScratch = new WeakMap();
-function updateNeeds(sim, dt) {
+function updateNeeds(sim, dt, agent = sim.human) {
   const T = sim.tuning;
-  const h = sim.human;
+  const h = agent;
   const n = h.needs;
   const s = h.stats;
   const wState = T.weather.states[sim.weather];
@@ -629,45 +734,48 @@ function updateNeeds(sim, dt) {
 
   n.health = clamp(n.health, 0, s.maxHealth);
   if (n.health <= 0) {
-    killHuman(sim, killer || 'Exhaustion');
+    killHuman(sim, killer || 'Exhaustion', h);
   }
 }
 
-function killHuman(sim, cause) {
-  if (!sim.human.alive) return;
-  sim.human.alive = false;
-  sim.human.causeOfDeath = cause;
-  sim.human.pose = 'sleep';
-  const beliefs = listLearnedBeliefs(sim.memory);
-  sim.deathSummary = {
+function killHuman(sim, cause, agent = sim.human) {
+  const h = agent;
+  if (!h.alive) return;
+  h.alive = false;
+  h.causeOfDeath = cause;
+  h.survivedTicks = sim.tick;
+  h.pose = 'sleep';
+  const beliefs = listLearnedBeliefs(h.memory);
+  h.deathSummary = {
     daysSurvived: Number((sim.tick / sim.tuning.sim.dayLengthTicks).toFixed(2)),
     dayReached: sim.day,
     causeOfDeath: cause,
     climate: sim.tuning.biomes?.[sim.spawnBiome]?.label || sim.tuning.climates[sim.climateId].label,
     biome: sim.tuning.biomes?.[sim.spawnBiome]?.label || sim.spawnBiome,
-    discoveries: sim.memory.discoveryOrder.map(d => ({ ...d })),
+    discoveries: h.memory.discoveryOrder.map(d => ({ ...d })),
     topBeliefs: beliefs.slice(0, 12).map(b => ({
       text: formatBelief(b),
       confidence: b.confidence,
       trials: b.trials,
       avgOutcome: b.avgOutcome
     })),
-    huntsWon: sim.human.huntsWon,
-    cookedMealsEaten: sim.human.cookedMealsEaten,
-    finalIntelligence: Number(sim.human.stats.intelligence.toFixed(2))
+    huntsWon: h.huntsWon,
+    cookedMealsEaten: h.cookedMealsEaten,
+    finalIntelligence: Number(h.stats.intelligence.toFixed(2))
   };
-  pushLog(sim, `Died on Day ${sim.day}: ${cause}.`, 'death');
+  const prefix = sim.agents.length > 1 ? h.name + ' died' : 'Died';
+  pushLog(sim, `${prefix} on Day ${sim.day}: ${cause}.`, 'death');
 }
 
-export function gatherPerceptions(sim) {
+export function gatherPerceptions(sim, agent = sim.human) {
   const T = sim.tuning;
-  const h = sim.human;
+  const h = agent;
   const rad = T.ai.perceptionRadius;
 
   // Record experienced weather
-  markSeen(sim.memory, 'weather', sim.weather, sim.tick);
+  markSeen(h.memory, 'weather', sim.weather, sim.tick);
   if (sim.isNight && sim.ambientTempC <= 5) {
-    markSeen(sim.memory, 'weather', 'cold_night', sim.tick);
+    markSeen(h.memory, 'weather', 'cold_night', sim.tick);
   }
 
   // Record seen terrain places & find nearest tree within perception radius
@@ -681,7 +789,7 @@ export function gatherPerceptions(sim) {
       const d = dist(h.x, h.y, tx + 0.5, ty + 0.5);
       if (d > rad) continue;
       const tile = sim.world.tiles[ty * sim.world.width + tx];
-      markSeen(sim.memory, 'places', tile, sim.tick);
+      markSeen(h.memory, 'places', tile, sim.tick);
       if (tile === TILE.TREE && (!nearestTree || d < nearestTree.dist)) {
         nearestTree = { tx, ty, x: tx + 0.5, y: ty + 0.5, dist: d };
       }
@@ -694,10 +802,10 @@ export function gatherPerceptions(sim) {
   let nearFire = false;
   let campFireLit = false;
   const camp = sim.world.camp;
-  if (camp) markSeen(sim.memory, 'places', 'camp', sim.tick);
+  if (camp) markSeen(h.memory, 'places', 'camp', sim.tick);
   for (const f of sim.world.fires) {
     const d = dist(h.x, h.y, f.x, f.y);
-    if (d <= rad) markSeen(sim.memory, 'places', 'fire', sim.tick);
+    if (d <= rad) markSeen(h.memory, 'places', 'fire', sim.tick);
     if (d <= T.sim.fireWarmthRadius) nearFire = true;
     if (camp && dist(f.x, f.y, camp.x, camp.y) <= (T.camp?.relightRadius ?? 1.6)) campFireLit = true;
     if (!nearestFire || d < nearestFire.dist) nearestFire = { ...f, dist: d };
@@ -708,7 +816,7 @@ export function gatherPerceptions(sim) {
     if (!p.available) continue;
     const d = dist(h.x, h.y, p.x, p.y);
     if (d <= rad) {
-      markSeen(sim.memory, 'plants', p.kind, sim.tick);
+      markSeen(h.memory, 'plants', p.kind, sim.tick);
       nearbyPlants.push({ ...p, dist: d });
     }
   }
@@ -717,7 +825,7 @@ export function gatherPerceptions(sim) {
   for (const it of sim.world.items) {
     const d = dist(h.x, h.y, it.x, it.y);
     if (d <= rad) {
-      markSeen(sim.memory, 'items', it.kind, sim.tick);
+      markSeen(h.memory, 'items', it.kind, sim.tick);
       nearbyItems.push({ ...it, dist: d });
     }
   }
@@ -727,16 +835,16 @@ export function gatherPerceptions(sim) {
     if (!a.alive) continue;
     const d = dist(h.x, h.y, a.x, a.y);
     if (d <= rad) {
-      markSeen(sim.memory, 'animals', a.kind, sim.tick);
+      markSeen(h.memory, 'animals', a.kind, sim.tick);
       nearbyAnimals.push({ ...a, dist: d });
     }
   }
 
   return {
     tick: sim.tick,
-    ...(stageLevel(sim) >= 4 && h.caveIndex == null && !sim.isNight && delveReady(sim) ? { delveAction: chooseDelveAction(sim) } : {}),
-    goalCooldowns: sim.human.goalCooldowns || null,
-    blockedCrafts: Object.keys(T.recipes).filter(id => craftSafeguardBlocks(sim, id)),
+    ...(stageLevel(sim) >= 4 && h.caveIndex == null && !sim.isNight && delveReady(sim, h) ? { delveAction: chooseDelveAction(sim, h) } : {}),
+    goalCooldowns: h.goalCooldowns || null,
+    blockedCrafts: Object.keys(T.recipes).filter(id => craftSafeguardBlocks(sim, id, h)),
     isNight: sim.isNight,
     dayProgress: sim.dayProgress,
     climateId: sim.climateId,
@@ -774,12 +882,12 @@ export function gatherPerceptions(sim) {
     fishNearShore: nearestWaterShore ? fishNearby(sim, nearestWaterShore.x, nearestWaterShore.y) : 0,
     storageHas: sim.world.camp?.basket?.items || {},
     stage: stagesEnabled(T) ? stageLevel(sim) : null,
-    stock: plannerEnabled(T) && plannerTier(h.stats.intelligence, T) !== 'low' ? computeStock(sim) : null
+    stock: plannerEnabled(T) && plannerTier(h.stats.intelligence, T) !== 'low' ? computeStock(sim, h) : null
   };
 }
 
-function stepDirect(sim, tx, ty, step) {
-  const h = sim.human;
+function stepDirect(sim, tx, ty, step, agent = sim.human) {
+  const h = agent;
   const dx = tx - h.x;
   const dy = ty - h.y;
   const d = Math.hypot(dx, dy);
@@ -799,9 +907,9 @@ function stepDirect(sim, tx, ty, step) {
 const GOAL_TYPES = new Set(['drink', 'eat_item', 'forage', 'gather', 'hunt', 'warm', 'sleep', 'craft', 'experiment', 'explore', 'return_camp', 'chop']);
 
 // How dangerous the human currently believes an animal to be, 0..1.
-function believedDanger(sim, a, weapon) {
+function believedDanger(sim, a, weapon, agent = sim.human) {
   const P = sim.tuning.ai.path;
-  const b = getBelief(sim.memory, weapon, 'vs', a.kind);
+  const b = getBelief(agent.memory, weapon, 'vs', a.kind);
   let danger;
   if (b && b.trials > 0) {
     const learned = clamp((0.35 - b.avgOutcome) / 1.0, 0, 1) * P.beliefDangerWeight;
@@ -817,18 +925,18 @@ function believedDanger(sim, a, weapon) {
 //  - around the human's own cell, so it can always walk out of a block it is standing in;
 //  - around the destination cell, so a goal that happens to lie near a dangerous animal can still be reached.
 // The animal being hunted never blocks or costs anything.
-function makeAnimalCost(sim, act, gx, gy, softenHard = false) {
+function makeAnimalCost(sim, act, gx, gy, softenHard = false, agent = sim.human) {
   const P = sim.tuning.ai.path;
-  const weapon = bestHeldWeapon(sim.human.inventory);
+  const h = agent;
+  const weapon = bestHeldWeapon(h.inventory);
   if (act && act.type === 'flee') return null; // fleeing is about getting away; handled by chooseFleeSpot
   const huntId = act && (act.type === 'hunt' || act.type === 'fight') ? act.targetId : undefined;
-  const h = sim.human;
   const list = [];
   for (const a of sim.world.animals) {
     if (!a.alive) continue;
     if (sim.tuning.animals[a.kind].inWater) continue;
     if (a.id === huntId) continue; // closing in on prey it means to hunt is fine
-    const danger = believedDanger(sim, a, weapon);
+    const danger = believedDanger(sim, a, weapon, h);
     if (danger <= 0.02) continue;
     list.push({ a, danger });
   }
@@ -886,14 +994,14 @@ function makeAnimalCost(sim, act, gx, gy, softenHard = false) {
   };
 }
 
-function goalOnCooldown(sim, key) {
-  const h = sim.human;
+function goalOnCooldown(sim, key, agent = sim.human) {
+  const h = agent;
   return Boolean(key && h.goalCooldowns && h.goalCooldowns[key] > sim.tick);
 }
 
-function abandonGoal(sim, act, reason) {
+function abandonGoal(sim, act, reason, agent = sim.human) {
   const T = sim.tuning;
-  const h = sim.human;
+  const h = agent;
   const key = goalKeyOf(act);
   h.goalCooldowns ||= {};
   if (key) h.goalCooldowns[key] = sim.tick + T.ai.path.noRouteCooldownTicks;
@@ -920,10 +1028,10 @@ function isCampRouteGoal(sim, act) {
 
 // Walk toward a destination along a grid A* route that avoids animals it believes are dangerous.
 // Falls back to the straight line only for very short moves. Returns true on arrival.
-function moveToward(sim, tx, ty, dt, speedMult = 1) {
+function moveToward(sim, tx, ty, dt, speedMult = 1, agent = sim.human) {
   const T = sim.tuning;
   const P = T.ai.path;
-  const h = sim.human;
+  const h = agent;
   const dx = tx - h.x;
   const dy = ty - h.y;
   const d = Math.hypot(dx, dy);
@@ -1004,20 +1112,20 @@ function moveToward(sim, tx, ty, dt, speedMult = 1) {
     if (Math.hypot(wx - h.x, wy - h.y) < 0.18) { p.i++; continue; }
     if (Math.abs(wx - h.x) >= Math.abs(wy - h.y)) Combat.setHumanFacing(h, wx < h.x ? 'left' : 'right');
     else Combat.setHumanFacing(h, wy < h.y ? 'up' : 'down');
-    stepDirect(sim, wx, wy, step);
+    stepDirect(sim, wx, wy, step, h);
     break;
   }
   if (p.i >= p.nodes.length) {
-    if (d > 0.1) stepDirect(sim, tx, ty, step);
+    if (d > 0.1) stepDirect(sim, tx, ty, step, h);
   }
   return Math.hypot(tx - h.x, ty - h.y) <= 0.25;
 }
 
 // Commitment + flee hysteresis. Keeps a destination across a flee, and stops approach/flee flicker.
-function applyCommitment(sim, chosen, trace, inputs, candidates = []) {
+function applyCommitment(sim, chosen, trace, inputs, candidates = [], agent = sim.human) {
   const T = sim.tuning;
   const H = T.ai.fleeHysteresis;
-  const h = sim.human;
+  const h = agent;
   const prev = h.action;
   trace.commitment = null;
 
@@ -1040,8 +1148,8 @@ function applyCommitment(sim, chosen, trace, inputs, candidates = []) {
   const resumeWindow = h.lastFleeEndTick !== undefined && sim.tick - h.lastFleeEndTick <= (H.afterFleeCommitTicks ?? 60);
   if (resumeWindow && h.committed && h.committed.act.type !== 'explore' && GOAL_TYPES.has(h.committed.act.type) && sim.tick - h.committed.tick <= commitTicks
       && chosen.type !== 'flee' && goalKeyOf(chosen) !== goalKeyOf(h.committed.act)
-      && !['sleep', 'drink'].includes(chosen.type) && goalStillValid(sim, h.committed.act)
-      && !goalOnCooldown(sim, goalKeyOf(h.committed.act))) {
+      && !['sleep', 'drink'].includes(chosen.type) && goalStillValid(sim, h.committed.act, h)
+      && !goalOnCooldown(sim, goalKeyOf(h.committed.act, h))) {
     const urgent = chosen.type === 'flee';
     if (!urgent) {
       pick = { ...h.committed.act };
@@ -1052,16 +1160,16 @@ function applyCommitment(sim, chosen, trace, inputs, candidates = []) {
   if (pick.type === 'flee') {
     // Flee hysteresis: only start fleeing once the threat is inside the trigger distance.
     if (!h.fleeing && nearestThreat >= trigger) {
-      const resume = h.committed && goalStillValid(sim, h.committed.act) && !goalOnCooldown(sim, goalKeyOf(h.committed.act))
+      const resume = h.committed && goalStillValid(sim, h.committed.act, h) && !goalOnCooldown(sim, goalKeyOf(h.committed.act, h))
         ? { ...h.committed.act }
         : (pick !== chosen ? pick : null);
-      const alt = resume || (prev && GOAL_TYPES.has(prev.type) && !goalOnCooldown(sim, goalKeyOf(prev)) ? { ...prev } : null);
+      const alt = resume || (prev && GOAL_TYPES.has(prev.type) && !goalOnCooldown(sim, goalKeyOf(prev, h)) ? { ...prev } : null);
       if (alt) {
         trace.commitment = { kept: alt.label, reason: 'threat outside flee trigger distance' };
         return alt;
       }
-      const best = candidates.find(c => c.type !== 'flee' && c.type !== 'explore' && !goalOnCooldown(sim, goalKeyOf(c)))
-        || candidates.find(c => c.type === 'explore' && !goalOnCooldown(sim, goalKeyOf(c)));
+      const best = candidates.find(c => c.type !== 'flee' && c.type !== 'explore' && !goalOnCooldown(sim, goalKeyOf(c, h)))
+        || candidates.find(c => c.type === 'explore' && !goalOnCooldown(sim, goalKeyOf(c, h)));
       if (best) {
         trace.commitment = { kept: best.label, reason: 'threat outside flee trigger distance' };
         return { ...best };
@@ -1087,7 +1195,7 @@ function applyCommitment(sim, chosen, trace, inputs, candidates = []) {
     h.fleeing = false;
     h.lastFleeEndTick = sim.tick;
     // After fleeing, go back to the committed destination; routing will go around the animal.
-    if (h.committed && goalStillValid(sim, h.committed.act) && !goalOnCooldown(sim, goalKeyOf(h.committed.act))) {
+    if (h.committed && goalStillValid(sim, h.committed.act, h) && !goalOnCooldown(sim, goalKeyOf(h.committed.act, h))) {
       trace.commitment = { resumed: h.committed.act.label, reason: 'resume destination after fleeing, route around the animal' };
       h.path = null;
       return { ...h.committed.act };
@@ -1097,18 +1205,18 @@ function applyCommitment(sim, chosen, trace, inputs, candidates = []) {
   return pick;
 }
 
-function goalStillValid(sim, act) {
+function goalStillValid(sim, act, agent = sim.human) {
   if (!act) return false;
   if (act.type === 'forage') return sim.world.plants.some(p => p.id === act.targetId && p.available);
   if (act.type === 'gather') return sim.world.items.some(i => i.id === act.targetId);
   if (act.type === 'hunt') return sim.world.animals.some(a => a.id === act.targetId && a.alive);
-  if (act.type === 'eat_item') return (sim.human.inventory[act.itemKind] || 0) > 0;
+  if (act.type === 'eat_item') return (agent.inventory[act.itemKind] || 0) > 0;
   return true;
 }
 
-function executeHumanAction(sim, dt) {
+function executeHumanAction(sim, dt, agent = sim.human) {
   const T = sim.tuning;
-  const h = sim.human;
+  const h = agent;
   const act = h.action;
   if (!act) {
     if (h.poseTimer <= 0) h.pose = 'idle';
@@ -1116,26 +1224,26 @@ function executeHumanAction(sim, dt) {
   }
 
   if (act.type === 'delve') {
-    executeDelve(sim, dt, moveToward);
+    executeDelve(sim, dt, moveToward, h);
     return;
   }
 
   if (act.type === 'deposit' || act.type === 'withdraw' || act.type === 'tend_torch' || act.type === 'repair_wall') {
-    executeCamp2Action(sim, act, dt, moveToward);
+    executeCamp2Action(sim, act, dt, moveToward, h);
     return;
   }
 
   if (act.type === 'skin' || act.type === 'fish_rod' || act.type === 'fill_waterskin' || act.type === 'drink_waterskin' || act.type === 'repair_tool') {
-    executeToolsAction(sim, act, dt, moveToward);
+    executeToolsAction(sim, act, dt, moveToward, h);
     return;
   }
 
   if (act.type === 'return_camp' && act.refuelFire) {
     if (act.targetPos && dist(h.x, h.y, act.targetPos.x, act.targetPos.y) > 1.6) {
-      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0);
+      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0, h);
     } else {
-      if (refuelCampFire(sim)) {
-        pushPopup(sim, 'Fire refuelled', '#f4d35e');
+      if (refuelCampFire(sim, h)) {
+        pushPopup(sim, 'Fire refuelled', '#f4d35e', h);
         pushLog(sim, 'Added sticks to the camp fire.', 'info');
       }
       h.action = null;
@@ -1146,7 +1254,7 @@ function executeHumanAction(sim, dt) {
 
   if (act.type === 'return_camp') {
     if (act.targetPos && dist(h.x, h.y, act.targetPos.x, act.targetPos.y) > 1.3) {
-      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0);
+      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0, h);
     } else {
       h.action = null;
       if (h.poseTimer <= 0) h.pose = 'idle';
@@ -1156,7 +1264,7 @@ function executeHumanAction(sim, dt) {
 
   if (act.type === 'sleep') {
     if (act.targetPos && dist(h.x, h.y, act.targetPos.x, act.targetPos.y) > 1.8) {
-      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 0.85);
+      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 0.85, h);
     } else {
       h.pose = 'sleep';
     }
@@ -1165,7 +1273,7 @@ function executeHumanAction(sim, dt) {
 
   if (act.type === 'rest') {
     if (act.targetPos && dist(h.x, h.y, act.targetPos.x, act.targetPos.y) > 1.5) {
-      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 0.9);
+      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 0.9, h);
     } else if (h.poseTimer <= 0) {
       h.pose = 'idle';
     }
@@ -1174,11 +1282,11 @@ function executeHumanAction(sim, dt) {
 
   if (act.type === 'warm') {
     if (act.targetPos && dist(h.x, h.y, act.targetPos.x, act.targetPos.y) > 1.5) {
-      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0);
+      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0, h);
     } else {
       h.pose = 'idle';
       if (sim.tick % 40 === 0) {
-        recordObservation(sim.memory, {
+        recordObservation(h.memory, {
           subject: 'fire', relation: 'warm', object: '-',
           success: true, value: 0.9, tick: sim.tick,
           intelligence: h.stats.intelligence, tuning: T
@@ -1189,7 +1297,7 @@ function executeHumanAction(sim, dt) {
   }
 
   if (act.type === 'fight') {
-    Combat.executeFight(sim, dt, combatHooks);
+    Combat.executeFight(sim, dt, combatHooks, h);
     return;
   }
 
@@ -1208,7 +1316,7 @@ function executeHumanAction(sim, dt) {
     if (!spot || dist(h.x, h.y, spot.x, spot.y) < 0.4) {
       if (Combat.combatOn(T) && threat && threatD <= T.combat.decision.disengageRadius) {
         Combat.startFight(sim, threat, 'cornered');
-        Combat.executeFight(sim, dt, combatHooks);
+        Combat.executeFight(sim, dt, combatHooks, h);
         return;
       }
       h.pose = 'idle';
@@ -1216,14 +1324,14 @@ function executeHumanAction(sim, dt) {
     } else {
       h.fleeStuck = false;
       const ox = h.x, oy = h.y;
-      moveToward(sim, spot.x, spot.y, dt, 1.25);
+      moveToward(sim, spot.x, spot.y, dt, 1.25, h);
       if (Combat.combatOn(T) && threat && threatD <= T.combat.decision.engageRadius && h.x === ox && h.y === oy) {
         h.fleeBlockedTicks = (h.fleeBlockedTicks || 0) + 1;
         if (h.fleeBlockedTicks >= 3) {
           h.fleeBlockedTicks = 0;
           h.fleeCache = null;
           Combat.startFight(sim, threat, 'cornered');
-          Combat.executeFight(sim, dt, combatHooks);
+          Combat.executeFight(sim, dt, combatHooks, h);
         }
       } else h.fleeBlockedTicks = 0;
     }
@@ -1233,17 +1341,17 @@ function executeHumanAction(sim, dt) {
   if (act.type === 'drink') {
     if (!act.targetPos) return;
     if (dist(h.x, h.y, act.targetPos.x, act.targetPos.y) > 1.0) {
-      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0);
+      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0, h);
     } else {
       h.pose = 'eat';
       h.needs.thirst = clamp(h.needs.thirst + 34, 0, 100);
       emitSound(sim, 'sfx_drink');
-      recordObservation(sim.memory, {
+      recordObservation(h.memory, {
         subject: 'water', relation: 'drink', object: '-',
         success: true, value: 0.9, tick: sim.tick,
         intelligence: h.stats.intelligence, tuning: T
       });
-      pushPopup(sim, '+Thirst', '#6ec6ff');
+      pushPopup(sim, '+Thirst', '#6ec6ff', h);
       h.action = null;
     }
     return;
@@ -1265,13 +1373,13 @@ function executeHumanAction(sim, dt) {
       const cap = T.genes.effects.intelligenceCap;
       if (h.stats.intelligence < cap) {
         h.stats.intelligence = Math.min(cap, Number((h.stats.intelligence + def.intelligenceBoost).toFixed(2)));
-        pushPopup(sim, '+Intel!', '#d8a8ff');
+        pushPopup(sim, '+Intel!', '#d8a8ff', h);
         pushLog(sim, `Cooked meat sharpened its mind (Intelligence ${h.stats.intelligence.toFixed(1)}).`, 'discovery');
       }
     } else {
-      pushPopup(sim, `+${def.food} Food`, '#a5e887');
+      pushPopup(sim, `+${def.food} Food`, '#a5e887', h);
     }
-    recordObservation(sim.memory, {
+    recordObservation(h.memory, {
       subject: kind, relation: 'eat', object: '-',
       success: true, value: kind === 'meat_cooked' ? 0.95 : 0.6,
       tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
@@ -1284,16 +1392,16 @@ function executeHumanAction(sim, dt) {
     const plant = sim.world.plants.find(p => p.id === act.targetId && p.available);
     if (!plant) { h.action = null; return; }
     if (dist(h.x, h.y, plant.x, plant.y) > 0.9) {
-      moveToward(sim, plant.x, plant.y, dt, 1.0);
+      moveToward(sim, plant.x, plant.y, dt, 1.0, h);
     } else {
       plant.available = false;
       const def = T.plants[plant.kind];
       plant.regrowAt = sim.tick + def.regrowTicks;
       h.pose = 'eat';
       h.poseTimer = 8;
-      const dug = rootBonus(sim, plant.kind);
+      const dug = rootBonus(sim, plant.kind, h);
       if (dug > 0) {
-        wearTool(sim, 'digging_stick', T.tools?.wearDig ?? 2);
+        wearTool(sim, 'digging_stick', T.tools?.wearDig ?? 2, h);
         h.pose = 'dig';
         emitSound(sim, 'sfx_dig');
       } else {
@@ -1303,19 +1411,19 @@ function executeHumanAction(sim, dt) {
       h.needs.thirst = clamp(h.needs.thirst + def.thirst, 0, 100);
       h.needs.health = clamp(h.needs.health + def.healthDelta, 0, h.stats.maxHealth);
       h.needs.stamina = clamp(h.needs.stamina + def.staminaDelta, 0, 100);
-      markBerryTasted(sim.memory, plant.kind);
+      markBerryTasted(h.memory, plant.kind);
       const val = def.poisonous ? -0.85 : 0.72;
-      const res = recordObservation(sim.memory, {
+      const res = recordObservation(h.memory, {
         subject: plant.kind, relation: 'eat', object: '-',
         success: !def.poisonous, value: val,
         tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
       });
       if (def.poisonous) {
-        pushPopup(sim, 'Poison!', '#ff6b6b');
+        pushPopup(sim, 'Poison!', '#ff6b6b', h);
         pushLog(sim, `Ate bitter berries and fell sick! (${formatBelief(res.belief)})`, 'belief');
         if (h.needs.health <= 0) killHuman(sim, 'Poisoned by Bitter Berries');
       } else {
-        pushPopup(sim, `+${def.food} Food`, '#a5e887');
+        pushPopup(sim, `+${def.food} Food`, '#a5e887', h);
         if (res.isNew || res.belief.trials === 3) {
           pushLog(sim, `Learned: ${formatBelief(res.belief)}`, 'belief');
         }
@@ -1329,13 +1437,13 @@ function executeHumanAction(sim, dt) {
     const idx = sim.world.items.findIndex(i => i.id === act.targetId);
     if (idx < 0) { h.action = null; return; }
     const it = sim.world.items[idx];
-    if (Combat.duplicateTool(sim, it)) {
+    if (Combat.duplicateTool(sim, it, h)) {
       h.action = null;
       h.path = null;
       return;
     }
     if (dist(h.x, h.y, it.x, it.y) > 0.9) {
-      moveToward(sim, it.x, it.y, dt, 1.0);
+      moveToward(sim, it.x, it.y, dt, 1.0, h);
     } else {
       if (!canCarry(T, h.inventory, it.kind, 1)) {
         h.thought = 'Too much to carry';
@@ -1347,11 +1455,11 @@ function executeHumanAction(sim, dt) {
       const hadItem = h.inventory[it.kind] || 0;
       h.inventory[it.kind] = hadItem + 1;
       if (Combat.combatOn(T)) {
-        Combat.restoreDurability(sim, it, hadItem);
+        Combat.restoreDurability(sim, it, hadItem, h);
         if (h.recoverables) h.recoverables = h.recoverables.filter(id => id !== it.id);
       }
-      markSeen(sim.memory, 'items', it.kind, sim.tick);
-      pushPopup(sim, `+${T.items[it.kind].label}`, '#f4d35e');
+      markSeen(h.memory, 'items', it.kind, sim.tick);
+      pushPopup(sim, `+${T.items[it.kind].label}`, '#f4d35e', h);
       h.action = null;
     }
     return;
@@ -1360,7 +1468,7 @@ function executeHumanAction(sim, dt) {
   if (act.type === 'chop') {
     const axeId = bestTool(h.inventory, 'axe');
     if (!axeId || !act.targetPos) { h.action = null; return; }
-    if (!approachTree(sim, act, dt, moveToward, abandonGoal)) return;
+    if (!approachTree(sim, act, dt, moveToward, abandonGoal, h)) return;
     if (h.actionCooldown > 0) return;
     const wc = T.skills?.woodcutting || { baseSticks: 2, bonusStickChancePerLevel: 0.28, campFireFuelTicks: 600, staminaCost: 7, chopCooldownTicks: 10 };
     h.actionCooldown = axeId === 'axe_iron' ? Math.max(1, Math.round(wc.chopCooldownTicks * .7)) : wc.chopCooldownTicks;
@@ -1368,16 +1476,16 @@ function executeHumanAction(sim, dt) {
     h.poseTimer = 8;
     Combat.faceToward(h, act.targetPos);
     h.needs.stamina = clamp(h.needs.stamina - wc.staminaCost, 0, 100);
-    addSkillUse(sim, 'woodcutting');
-    wearTool(sim, axeId, T.tools?.wearChop ?? 3);
+    addSkillUse(sim, 'woodcutting', h);
+    wearTool(sim, axeId, T.tools?.wearChop ?? 3, h);
     const level = h.skills.woodcutting.level;
     const sticks = wc.baseSticks + (sim.rng.chance(level * wc.bonusStickChancePerLevel) ? 1 : 0) + (axeId === 'axe_iron' ? 1 : 0);
     h.inventory.stick = (h.inventory.stick || 0) + sticks;
-    const logs = grantLogFromChop(sim);
-    chopTree(sim, act, logs);
+    const logs = grantLogFromChop(sim, h);
+    chopTree(sim, act, logs, h);
     emitSound(sim, 'sfx_chop_wood');
-    if (logs) pushPopup(sim, '+Log', '#d2a36a');
-    markSeen(sim.memory, 'items', 'stick', sim.tick);
+    if (logs) pushPopup(sim, '+Log', '#d2a36a', h);
+    markSeen(h.memory, 'items', 'stick', sim.tick);
     if (sim.world.camp) {
       const campFire = sim.world.fires.find(f => dist(f.x, f.y, sim.world.camp.x, sim.world.camp.y) <= (T.camp?.relightRadius ?? 1.6));
       if (campFire) {
@@ -1385,12 +1493,12 @@ function executeHumanAction(sim, dt) {
         else campFire.ttl = Math.min(T.sim.fireDurationTicks * 1.5, campFire.ttl + wc.campFireFuelTicks);
       }
     }
-    recordObservation(sim.memory, {
+    recordObservation(h.memory, {
       subject: axeId, relation: 'chop', object: 'tree',
       success: true, value: 0.85,
       tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
     });
-    pushPopup(sim, `+${sticks} Sticks`, '#f4d35e');
+    pushPopup(sim, `+${sticks} Sticks`, '#f4d35e', h);
     h.action = null;
     return;
   }
@@ -1404,28 +1512,28 @@ function executeHumanAction(sim, dt) {
     const last = h.huntAttemptMemo[animal.id];
     const gap = tuningGap(sim);
     if (last === undefined || (sim.tick - last) > gap) {
-      noteAnimalAttempt(sim, animal.kind);
+      noteAnimalAttempt(sim, animal.kind, h);
     }
     h.huntAttemptMemo[animal.id] = sim.tick;
     const def = T.animals[animal.kind];
     let weapon = (def.requiresSpear && (h.inventory.spear || 0) > 0) ? 'spear' : bestHeldWeapon(h.inventory);
     if (Combat.combatOn(T)) {
       if (def.requiresSpear) {
-        weapon = Object.keys(T.combat.weapons).find(id => T.combat.weapons[id].type === 'spear' && (h.inventory[id] || 0) > 0) || Combat.chooseWeapon(h, sim.memory, T);
+        weapon = Object.keys(T.combat.weapons).find(id => T.combat.weapons[id].type === 'spear' && (h.inventory[id] || 0) > 0) || Combat.chooseWeapon(h, h.memory, T);
       } else {
         // Choose once per hunt so the weapon stays consistent while approaching.
         if (!act.combatWeapon || (act.combatWeapon !== 'barehanded' && !((h.inventory[act.combatWeapon] || 0) > 0))
             || (act.combatWeapon === 'bow' && !((h.inventory.arrow || 0) > 0 || (h.inventory.arrow_obsidian || 0) > 0))) {
           h.weaponTrials = (h.weaponTrials || 0) + 1;
-          act.combatWeapon = Combat.chooseWeapon(h, sim.memory, T, { explore: def.behavior === 'prey' });
+          act.combatWeapon = Combat.chooseWeapon(h, h.memory, T, { explore: def.behavior === 'prey' });
         }
         weapon = act.combatWeapon;
       }
-      if (!def.inWater && Combat.canThrow(sim, animal, weapon)) {
+      if (!def.inWater && Combat.canThrow(sim, animal, weapon, h)) {
         if (act.throwRoll === undefined) act.throwRoll = sim.rng.chance(T.combat.throwing.huntChance);
         if (act.throwRoll) {
           act.throwRoll = false;
-          Combat.throwSpear(sim, animal, weapon);
+          Combat.throwSpear(sim, animal, weapon, h);
           act.combatWeapon = null;
           return;
         }
@@ -1438,7 +1546,7 @@ function executeHumanAction(sim, dt) {
       const bowDef = T.items.bow;
       const dTo = dist(h.x, h.y, animal.x, animal.y);
       if (dTo > bowDef.range) {
-        moveToward(sim, animal.x, animal.y, dt, 1.08);
+        moveToward(sim, animal.x, animal.y, dt, 1.08, h);
         return;
       }
       if (h.actionCooldown > 0) return;
@@ -1475,7 +1583,7 @@ function executeHumanAction(sim, dt) {
         dmg,
         ttl: 30,
         ammo,
-        obsidian: h.shotObsidian
+        obsidian: h.shotObsidian, ownerId: h.id
       });
       emitSound(sim, 'sfx_bow_release');
       return;
@@ -1490,11 +1598,11 @@ function executeHumanAction(sim, dt) {
       if (def.inWater) {
         const shore = findNearestWaterShore(sim.world, animal.x, animal.y);
         if (shore && dist(h.x, h.y, shore.x, shore.y) > 0.7) {
-          moveToward(sim, shore.x, shore.y, dt, 1.05);
+          moveToward(sim, shore.x, shore.y, dt, 1.05, h);
           return;
         }
       } else {
-        moveToward(sim, animal.x, animal.y, dt, 1.12);
+        moveToward(sim, animal.x, animal.y, dt, 1.12, h);
         return;
       }
     }
@@ -1502,7 +1610,7 @@ function executeHumanAction(sim, dt) {
     if (h.actionCooldown > 0) return;
     let exhaustedSwing = false;
     if (Combat.combatOn(T)) {
-      exhaustedSwing = Combat.beginSwing(sim, weapon, animal).exhausted;
+      exhaustedSwing = Combat.beginSwing(sim, weapon, animal, h).exhausted;
     } else {
       h.actionCooldown = 6;
       h.pose = 'hunt';
@@ -1516,12 +1624,12 @@ function executeHumanAction(sim, dt) {
     // Fish requires a spear
     const wType = Combat.combatOn(T) ? Combat.weaponType(T, weapon) : weapon;
     if (def.requiresSpear && wType !== 'spear') {
-      const res = recordObservation(sim.memory, {
+      const res = recordObservation(h.memory, {
         subject: weapon, relation: 'vs', object: animal.kind,
         success: false, value: -0.65,
         tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
       });
-      pushPopup(sim, 'Too slippery!', '#ff9f68');
+      pushPopup(sim, 'Too slippery!', '#ff9f68', h);
       if (res.isNew) pushLog(sim, `Learned: ${formatBelief(res.belief)}`, 'belief');
       h.action = null;
       return;
@@ -1551,25 +1659,25 @@ function executeHumanAction(sim, dt) {
     if (huntHit) {
       const dmg = huntDmg;
       animal.hp -= dmg;
-      provokeAnimal(sim, animal);
-      if (wType === 'spear') addSkillUse(sim, 'spear_hunting');
+      provokeAnimal(sim, animal, h);
+      if (wType === 'spear') addSkillUse(sim, 'spear_hunting', h);
       if (!Combat.combatOn(T)) Combat.emitHitSound(sim, weapon, dmg);
       if (Combat.combatOn(T)) {
         Combat.addHitFx(sim, animal, weapon, dmg);
         Combat.learnWeaponFit(sim, weapon, animal, true, dmg);
-        Combat.holdAtBay(sim, animal, weapon);
+        Combat.holdAtBay(sim, animal, weapon, h);
       }
     } else {
-      if (Combat.combatOn(T)) Combat.learnWeaponFit(sim, weapon, animal, false, 0);
+      if (Combat.combatOn(T)) Combat.learnWeaponFit(sim, weapon, animal, false, 0, h);
       // Missed strike: remember the failed attempt so the journal can fill speed/catch.
-      recordObservation(sim.memory, {
+      recordObservation(h.memory, {
         subject: weapon, relation: 'vs', object: animal.kind,
         success: false, value: -0.18,
         tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
       });
     }
 
-    const retreated = Combat.combatOn(T) && Combat.checkWolfRetreat(sim, animal, weapon);
+    const retreated = Combat.combatOn(T) && Combat.checkWolfRetreat(sim, animal, weapon, h);
     // Animal retaliates if still alive and has attack
     const individual = Combat.combatOn(T) ? animal.combat : null;
     const canRetaliate = individual ? Boolean(def.combat?.retaliates && individual.damage > 0) : def.attack > 0;
@@ -1588,19 +1696,19 @@ function executeHumanAction(sim, dt) {
     }
 
     if (animal.hp <= 0) {
-      grantAnimalKill(sim, animal, weapon, damageTaken);
+      grantAnimalKill(sim, animal, weapon, damageTaken, false, h);
       h.action = null;
     } else if (h.needs.health <= 0) {
-      killHuman(sim, `Killed by ${def.label}`);
+      killHuman(sim, `Killed by ${def.label}`, h);
     } else if (retreated) {
       h.action = null;
     } else if (damageTaken > 0) {
-      const res = recordObservation(sim.memory, {
+      const res = recordObservation(h.memory, {
         subject: weapon, relation: 'vs', object: animal.kind,
         success: false, value: clamp(-0.25 - damageTaken * 0.025, -0.95, -0.15),
         tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
       });
-      pushPopup(sim, `-${damageTaken} HP`, '#ff6b6b');
+      pushPopup(sim, `-${damageTaken} HP`, '#ff6b6b', h);
       if (res.isNew) pushLog(sim, `Learned: ${formatBelief(res.belief)}`, 'belief');
       if (h.needs.health < 45) h.action = null;
       bumpAnimal(h.animalHarm, animal.kind);
@@ -1612,34 +1720,34 @@ function executeHumanAction(sim, dt) {
     const recipe = T.recipes[act.recipeId];
     if (!recipe) { h.action = null; return; }
     if (recipe.requiresCamp && !sim.world.camp) { h.action = null; return; }
-    if ((recipe.requiresDiscovery || recipe.requiresStructure || recipe.category === 'delve') && delveRecipeLock(sim, recipe.id)) {
+    if ((recipe.requiresDiscovery || recipe.requiresStructure || recipe.category === 'delve') && delveRecipeLock(sim, recipe.id, h)) {
       h.action = null; h.crafting = null; h.craftProgress = null; return;
     }
     const placing = isPlacementRecipe(recipe);
     if (placing) {
-      if (!approachPlacement(sim, act, recipe, dt, moveToward, abandonGoal)) return;
+      if (!approachPlacement(sim, act, recipe, dt, moveToward, abandonGoal, h)) return;
     } else {
     if (recipe.requiresNearFire && act.targetPos && dist(h.x, h.y, act.targetPos.x, act.targetPos.y) > 1.8) {
-      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0);
+      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0, h);
       return;
     }
     if (recipe.output === 'fire_tile' && sim.world.camp) {
       const litAtCamp = sim.world.fires.some(f => dist(f.x, f.y, sim.world.camp.x, sim.world.camp.y) <= (T.camp?.relightRadius ?? 1.6));
       if (!litAtCamp && dist(h.x, h.y, sim.world.camp.x, sim.world.camp.y) > (T.camp?.relightRadius ?? 1.6)) {
-        moveToward(sim, sim.world.camp.x, sim.world.camp.y, dt, 1.0);
+        moveToward(sim, sim.world.camp.x, sim.world.camp.y, dt, 1.0, h);
         return;
       }
     }
     if (recipe.requiresCamp && sim.world.camp) {
       if (dist(h.x, h.y, sim.world.camp.x, sim.world.camp.y) > (T.camp?.radius ?? 3.4)) {
-        moveToward(sim, sim.world.camp.x, sim.world.camp.y, dt, 1.0);
+        moveToward(sim, sim.world.camp.x, sim.world.camp.y, dt, 1.0, h);
         return;
       }
     }
 
     // Walk to a preferred crafting spot (camp or nearby fire) before starting.
     if (!h.crafting && act.craftSpot && dist(h.x, h.y, act.craftSpot.x, act.craftSpot.y) > 1.2) {
-      moveToward(sim, act.craftSpot.x, act.craftSpot.y, dt, 1.0);
+      moveToward(sim, act.craftSpot.x, act.craftSpot.y, dt, 1.0, h);
       return;
     }
     }
@@ -1663,7 +1771,7 @@ function executeHumanAction(sim, dt) {
         h.action = null;
         return;
       }
-      if (craftSafeguardBlocks(sim, recipe.id)) {
+      if (craftSafeguardBlocks(sim, recipe.id, h)) {
         h.action = null;
         return;
       }
@@ -1695,7 +1803,7 @@ function executeHumanAction(sim, dt) {
         recipeId: recipe.id,
         inputs: inputsToUse,
         ticks: 0,
-        duration: Math.max(1, Math.round(craftDurationTicks(T, recipe.id, craftSkillLevel(sim, recipe.id)) * craftTimeFactor(sim, recipe.id)))
+        duration: Math.max(1, Math.round(craftDurationTicks(T, recipe.id, craftSkillLevel(sim, recipe.id, h)) * craftTimeFactor(sim, recipe.id, h)))
       };
     }
 
@@ -1708,9 +1816,9 @@ function executeHumanAction(sim, dt) {
     if (h.crafting.ticks < h.crafting.duration) return;
 
     const skillId = craftSkillId(T, recipe.id);
-    const known = hasDiscovery(sim.memory, recipe.id);
-    let successChance = craftSuccessChance(T, recipe.id, craftSkillLevel(sim, recipe.id), h.stats.intelligence, known);
-    successChance = Math.min(0.97, successChance + craftSuccessBonus(sim, recipe.id));
+    const known = hasDiscovery(h.memory, recipe.id);
+    let successChance = craftSuccessChance(T, recipe.id, craftSkillLevel(sim, recipe.id, h), h.stats.intelligence, known);
+    successChance = Math.min(0.97, successChance + craftSuccessBonus(sim, recipe.id, h));
     const inputsToUse = h.crafting.inputs || recipe.inputs;
 
     if (sim.rng.chance(successChance)) {
@@ -1736,7 +1844,7 @@ function executeHumanAction(sim, dt) {
           ttl: T.sim.fireDurationTicks,
           isCampFire: Boolean(!camp || !litAtCamp)
         });
-        markSeen(sim.memory, 'places', 'fire', sim.tick);
+        markSeen(h.memory, 'places', 'fire', sim.tick);
         if (!sim.world.camp) {
           const markerPos = findCampSpot(sim.world, fx, fy, 1.2, 2.2, [{ x: fx, y: fy }]);
           sim.world.camp = {
@@ -1750,8 +1858,8 @@ function executeHumanAction(sim, dt) {
             nightsSurvived: 0,
             wasAtCampThisNight: false
           };
-          markSeen(sim.memory, 'places', 'camp', sim.tick);
-          recordObservation(sim.memory, {
+          markSeen(h.memory, 'places', 'camp', sim.tick);
+          recordObservation(h.memory, {
             subject: 'camp', relation: 'is', object: 'safe',
             success: true, value: 0.72,
             tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
@@ -1763,69 +1871,69 @@ function executeHumanAction(sim, dt) {
         const avoid = [{ x: c.x, y: c.y }, c.markerPos, c.bed].filter(Boolean);
         const planned = h.buildPlan?.recipeId === recipe.id ? h.buildPlan.target : null;
         c.tent = planned ? { x: planned.x, y: planned.y } : findCampSpot(sim.world, c.x, c.y, 1.4, (T.camp?.radius ?? 3.4) - 0.3, avoid);
-        markSeen(sim.memory, 'items', 'tent', sim.tick);
+        markSeen(h.memory, 'items', 'tent', sim.tick);
       } else if (recipe.output === 'bed_placeable') {
         const c = sim.world.camp;
         const avoid = [{ x: c.x, y: c.y }, c.markerPos, c.tent].filter(Boolean);
         const planned = h.buildPlan?.recipeId === recipe.id ? h.buildPlan.target : null;
         c.bed = planned ? { x: planned.x, y: planned.y } : findCampSpot(sim.world, c.x, c.y, 1.2, (T.camp?.radius ?? 3.4) - 0.3, avoid);
-        markSeen(sim.memory, 'items', 'bed', sim.tick);
+        markSeen(h.memory, 'items', 'bed', sim.tick);
       } else if (recipe.output === 'clothing') {
         h.wearingClothing = true;
-        markSeen(sim.memory, 'items', 'clothing', sim.tick);
+        markSeen(h.memory, 'items', 'clothing', sim.tick);
       } else if (['fire_pit_coal_placeable', 'furnace_placeable', 'anvil_placeable'].includes(recipe.output)) {
-        placeWorkshop(sim, recipe.id);
+        placeWorkshop(sim, recipe.id, h);
       } else if (['basket_placeable', 'rack_placeable', 'torch_placeable', 'fence_section', 'palisade_section'].includes(recipe.output)) {
         placeCampOutput(sim, recipe.id);
         if (sim.world.camp) ensureCampStructures(sim.world.camp);
-        markSeen(sim.memory, 'items', recipe.id, sim.tick);
+        markSeen(h.memory, 'items', recipe.id, sim.tick);
       } else {
         const qty = recipe.outputCount || 1;
         const out = (recipe.id === 'cooking' && inputsToUse.fish_raw) ? 'fish_cooked' : recipe.output;
         h.inventory[out] = (h.inventory[out] || 0) + qty;
-        markSeen(sim.memory, 'items', out, sim.tick);
-        noteToolMade(sim, out);
+        markSeen(h.memory, 'items', out, sim.tick);
+        noteToolMade(sim, out, h);
       }
 
-      if (recipe.requiresTool) wearTool(sim, recipe.requiresTool, T.tools?.wearSew ?? 3);
-      if (recipe.id === 'clothing' || recipe.id === 'string') wearTool(sim, 'bone_needle', T.tools?.wearSew ?? 3);
+      if (recipe.requiresTool) wearTool(sim, recipe.requiresTool, T.tools?.wearSew ?? 3, h);
+      if (recipe.id === 'clothing' || recipe.id === 'string') wearTool(sim, 'bone_needle', T.tools?.wearSew ?? 3, h);
       if (recipe.id === 'fence' || recipe.id === 'palisade' || recipe.id === 'basket') {
-        if (bestTool(h.inventory, 'hammer')) wearTool(sim, bestTool(h.inventory, 'hammer'), T.tools?.wearBuild ?? 4);
+        if (bestTool(h.inventory, 'hammer')) wearTool(sim, bestTool(h.inventory, 'hammer', h), T.tools?.wearBuild ?? 4);
       }
       if (recipe.requiresTools) {
-        for (const tool of recipe.requiresTools) wearTool(sim, tool, T.tools?.wearBuild ?? 4);
+        for (const tool of recipe.requiresTools) wearTool(sim, tool, T.tools?.wearBuild ?? 4, h);
       }
-      addSkillXp(sim, skillId, T.crafting?.successXp ?? 1);
-      const newlyDiscovered = recordDiscovery(sim.memory, recipe.id, recipe.label, sim.tick, sim.day);
+      addSkillXp(sim, skillId, T.crafting?.successXp ?? 1, h);
+      const newlyDiscovered = recordDiscovery(h.memory, recipe.id, recipe.label, sim.tick, sim.day);
       emitSound(sim, craftSound(recipe));
       if (newlyDiscovered) emitSound(sim, 'sfx_discovery');
       const obsRel = recipe.id === 'cooking' ? 'cook' : 'craft';
       const obsSub = recipe.id === 'cooking' ? 'meat_raw' : recipe.id;
       const obsObj = recipe.id === 'cooking' ? 'fire' : '-';
-      recordObservation(sim.memory, {
+      recordObservation(h.memory, {
         subject: obsSub, relation: obsRel, object: obsObj,
         success: true, value: 0.92,
         tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
       });
 
       if (newlyDiscovered) {
-        pushPopup(sim, `Discovered ${recipe.label}!`, '#ffd166');
+        pushPopup(sim, `Discovered ${recipe.label}!`, '#ffd166', h);
         pushLog(sim, `Discovery on Day ${sim.day}: ${recipe.label}!`, 'discovery');
       } else {
-        pushPopup(sim, `Made ${recipe.label}`, '#f4d35e');
+        pushPopup(sim, `Made ${recipe.label}`, '#f4d35e', h);
       }
     } else {
       const loss = T.crafting?.consumedOnFail?.[recipe.id] || {};
       for (const [k, qty] of Object.entries(loss)) {
         h.inventory[k] = Math.max(0, (h.inventory[k] || 0) - qty);
       }
-      addSkillXp(sim, skillId, T.crafting?.failXp ?? 0.4);
+      addSkillXp(sim, skillId, T.crafting?.failXp ?? 0.4, h);
       h.craftFailures = (h.craftFailures || 0) + 1;
       emitSound(sim, recipe.requiresStructure === 'anvil' ? 'sfx_anvil_forge' : 'sfx_craft_knap');
       const msg = T.crafting?.failLog?.[recipe.id] || `Fumbled the ${recipe.label}.`;
-      pushPopup(sim, 'Fumbled...', '#cccccc');
+      pushPopup(sim, 'Fumbled...', '#cccccc', h);
       pushLog(sim, msg, 'craft');
-      recordObservation(sim.memory, {
+      recordObservation(h.memory, {
         subject: recipe.id === 'cooking' ? 'meat_raw' : recipe.id,
         relation: recipe.id === 'cooking' ? 'cook' : 'craft',
         object: recipe.id === 'cooking' ? 'fire' : '-',
@@ -1844,46 +1952,46 @@ function executeHumanAction(sim, dt) {
 
   if (act.type === 'explore') {
     if (!act.targetPos) act.targetPos = randomPassablePos(sim.world, sim.rng, 0);
-    const arrived = moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 0.85);
+    const arrived = moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 0.85, h);
     if (arrived) h.action = null;
   }
 }
 
 
-function grantAnimalKill(sim, animal, weapon, damageTaken = 0, skipWear = false) {
+function grantAnimalKill(sim, animal, weapon, damageTaken = 0, skipWear = false, agent = sim.human) {
   const T = sim.tuning;
-  const h = sim.human;
+  const h = agent;
   const def = T.animals[animal.kind];
   animal.alive = false;
   animal.deadAtTick = sim.tick;
   h.huntsWon += 1;
   bumpAnimal(h.animalKills, animal.kind);
   if (damageTaken > 0) bumpAnimal(h.animalHarm, animal.kind);
-  markSeen(sim.memory, 'animals', animal.kind, sim.tick);
+  markSeen(h.memory, 'animals', animal.kind, sim.tick);
   if (animal.kind === 'fish') {
     h.inventory.meat_raw = (h.inventory.meat_raw || 0) + def.meatCount;
-    grantKillExtras(sim, animal);
-    enforceCarryLimit(sim);
-    markSeen(sim.memory, 'items', 'meat_raw', sim.tick);
+    grantKillExtras(sim, animal, h);
+    enforceCarryLimit(sim, h);
+    markSeen(h.memory, 'items', 'meat_raw', sim.tick);
   } else {
     markCarcass(sim, animal);
     pushLog(sim, 'A ' + def.label + ' carcass is left to skin.', 'hunt');
     h.action = { type: 'skin', targetId: animal.id, targetPos: { x: animal.x, y: animal.y }, label: 'Skin carcass' };
     h.decisionTimer = 0;
   }
-  if (!skipWear && (weapon === 'spear' || weapon === 'bow' || weapon === 'knife' || (Combat.combatOn(T) && T.combat.weapons[weapon] && weapon !== 'barehanded'))) wearTool(sim, weapon, T.tools?.wearHunt ?? 3);
+  if (!skipWear && (weapon === 'spear' || weapon === 'bow' || weapon === 'knife' || (Combat.combatOn(T) && T.combat.weapons[weapon] && weapon !== 'barehanded'))) wearTool(sim, weapon, T.tools?.wearHunt ?? 3, h);
   if (def.featherMin > 0) {
     const feathers = sim.rng.int(def.featherMin, def.featherMax || def.featherMin);
     h.inventory.feather = (h.inventory.feather || 0) + feathers;
-    markSeen(sim.memory, 'items', 'feather', sim.tick);
+    markSeen(h.memory, 'items', 'feather', sim.tick);
   }
   const outcomeVal = clamp(0.88 - damageTaken * 0.015, 0.15, 0.95);
-  const res = recordObservation(sim.memory, {
+  const res = recordObservation(h.memory, {
     subject: weapon, relation: 'vs', object: animal.kind,
     success: true, value: outcomeVal,
     tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
   });
-  pushPopup(sim, `Caught ${def.label}!`, '#90ee90');
+  pushPopup(sim, `Caught ${def.label}!`, '#90ee90', h);
   if (res.isNew || res.belief.trials === 3 || res.belief.trials === 5) {
     pushLog(sim, `Learned: ${formatBelief(res.belief)}`, 'belief');
   }
@@ -1922,21 +2030,22 @@ function updateProjectiles(sim, dt) {
       list.splice(i, 1);
       continue;
     }
+    const owner = agentById(sim, p.ownerId);
     const arrowDamage = p.hit && target && target.alive ? animalReceiveDamage(sim, target, p.dmg) : null;
     if (p.hit && target && target.alive && arrowDamage !== null) {
       p.dmg = arrowDamage;
       target.hp -= p.dmg;
-      provokeAnimal(sim, target);
+      provokeAnimal(sim, target, owner);
       addSkillUse(sim, 'archery');
       if (!Combat.combatOn(T)) Combat.emitHitSound(sim, 'bow', p.dmg);
       if (Combat.combatOn(T)) {
         Combat.addHitFx(sim, target, 'bow', p.dmg);
-        Combat.learnWeaponFit(sim, 'bow', target, true, p.dmg);
+        Combat.learnWeaponFit(sim, 'bow', target, true, p.dmg, owner);
       }
       if (target.hp <= 0) {
-        grantAnimalKill(sim, target, 'bow', 0);
-        if (sim.human.action && sim.human.action.targetId === target.id) sim.human.action = null;
-        if (Combat.combatOn(T)) Combat.dropArrow(sim, p, 'kill');
+        grantAnimalKill(sim, target, 'bow', 0, false, owner);
+        for (const a of sim.agents) if (a.action && a.action.targetId === target.id) a.action = null;
+        if (Combat.combatOn(T)) Combat.dropArrow(sim, p, 'kill', owner);
         else if (sim.rng.chance(arch.recoverChanceOnKill)) {
           spawnGroundItem(sim.world, 'arrow', sim.rng, { x: target.x, y: target.y });
         }
@@ -1944,27 +2053,27 @@ function updateProjectiles(sim, dt) {
         const def = T.animals[target.kind];
         if (def.behavior === 'prey') target.state = 'flee';
         else if (def.attack > 0) target.state = 'hunt';
-        recordObservation(sim.memory, {
+        recordObservation(owner.memory, {
           subject: 'bow', relation: 'vs', object: target.kind,
           success: true, value: 0.45,
-          tick: sim.tick, intelligence: sim.human.stats.intelligence, tuning: T
+          tick: sim.tick, intelligence: owner.stats.intelligence, tuning: T
         });
         if (Combat.combatOn(T)) {
-          Combat.checkWolfRetreat(sim, target, 'bow');
-          Combat.dropArrow(sim, p, 'hit');
+          Combat.checkWolfRetreat(sim, target, 'bow', owner);
+          Combat.dropArrow(sim, p, 'hit', owner);
         } else if (sim.rng.chance(arch.recoverChanceOnMiss)) {
           spawnGroundItem(sim.world, 'arrow', sim.rng, { x: p.x, y: p.y });
         }
       }
     } else {
       if (target) {
-        recordObservation(sim.memory, {
+        recordObservation(owner.memory, {
           subject: 'bow', relation: 'vs', object: target.kind,
           success: false, value: -0.15,
-          tick: sim.tick, intelligence: sim.human.stats.intelligence, tuning: T
+          tick: sim.tick, intelligence: owner.stats.intelligence, tuning: T
         });
       }
-      if (Combat.combatOn(T)) Combat.dropArrow(sim, p, 'miss');
+      if (Combat.combatOn(T)) Combat.dropArrow(sim, p, 'miss', owner);
       else if (sim.rng.chance(arch.recoverChanceOnMiss)) {
         spawnGroundItem(sim.world, 'arrow', sim.rng, { x: p.x, y: p.y });
       }
@@ -1974,16 +2083,16 @@ function updateProjectiles(sim, dt) {
 }
 
 const combatHooks = {
-  chooseFleeSpot: (sim, act) => chooseFleeSpot(sim, act),
+  chooseFleeSpot: (sim, act, agent) => chooseFleeSpot(sim, act, agent),
   moveToward: (...args) => moveToward(...args),
   grantAnimalKill: (...args) => grantAnimalKill(...args)
 };
 
 // Pick a reachable tile that gets away from the threat without being pinned in a corner or on the map edge.
-export function chooseFleeSpot(sim, act) {
+export function chooseFleeSpot(sim, act, agent = sim.human) {
   const T = sim.tuning;
-  if (Combat.combatOn(T)) return Combat.smartFleeSpot(sim, act);
-  const h = sim.human;
+  if (Combat.combatOn(T)) return Combat.smartFleeSpot(sim, act, agent);
+  const h = agent;
   const threat = sim.world.animals.find(a => a.id === act.targetId && a.alive);
   const tx = threat ? threat.x : act.targetPos.x;
   const ty = threat ? threat.y : act.targetPos.y;
@@ -2064,21 +2173,33 @@ function updateExtraBears(sim) {
   if (predatorCount(sim, 'bear') < want) spawnAnimal(sim.world, 'bear', T.animals.bear, sim.rng);
 }
 
+function nearestSurfaceAgent(sim, x, y) {
+  let best = null, bd = Infinity;
+  for (const a of sim.agents) {
+    if (!a.alive || a.caveIndex != null) continue;
+    const d = dist(x, y, a.x, a.y);
+    if (d < bd) { bd = d; best = a; }
+  }
+  return best;
+}
+
+const OFFMAP_AGENT = { x: -1000, y: -1000, alive: false, needs: { health: 0 }, stats: { maxHealth: 100, intelligence: 5 }, inventory: {}, animalHarm: {} };
+
 function updateAnimals(sim, dt) {
   const T = sim.tuning;
-  const h = sim.human;
   const combat = Combat.combatOn(T);
   const sources = combat ? Combat.deterrentSources(sim) : [];
   if (combat) updateExtraBears(sim);
   for (const a of sim.world.animals) {
     if (!a.alive) continue;
+    const h = nearestSurfaceAgent(sim, a.x, a.y) || OFFMAP_AGENT;
     const def = T.animals[a.kind];
     if (a.attackCooldown > 0) a.attackCooldown -= 1;
     const dToHuman = dist(a.x, a.y, h.x, h.y);
     const deterredWolf = combat && T.combat.fire.deterKinds.includes(a.kind) && sources.length > 0
       && Boolean(Combat.deterrentAt(sim, h.x, h.y, sources));
 
-    if (combat && (a.kind === 'wolf' || a.retreatingUntil || a.heldUntil > sim.tick || (sources.length && T.combat.fire.deterKinds.includes(a.kind))) && Combat.wolfSpecialResponse(sim, a, sources)) {
+    if (combat && (a.kind === 'wolf' || a.retreatingUntil || a.heldUntil > sim.tick || (sources.length && T.combat.fire.deterKinds.includes(a.kind))) && Combat.wolfSpecialResponse(sim, a, sources, h)) {
       // wounded wolves retreat; fire and torches keep wolves back; spears hold them at bay
     } else if (predatorLightResponse(sim, a)) {
       // lit torches drive predators off; movement below carries them away
@@ -2103,22 +2224,22 @@ function updateAnimals(sim, dt) {
         const pressure = !combat ? 1 : a.kind === 'wolf' ? (T.combat.pressure?.attackByBiome?.[sim.spawnBiome] ?? 1) : a.kind === 'bear' ? (T.combat.pressure?.bearAttackByBiome?.[sim.spawnBiome] ?? 1) : 1;
         const charge = ac && a.chargeUntil > sim.tick && a.chargeReady ? def.combat.charge : null;
         if (charge) a.chargeReady = false;
-        if (!(combat && Combat.tryDodge(sim, a))) {
+        if (!(combat && Combat.tryDodge(sim, a, h))) {
           const dmg = Math.round((ac ? ac.damage : def.attack) * rampMult(sim, def, 'attack') * pressure * (charge ? charge.damageMult : 1) * sim.rng.range(0.75, 1.1));
           h.needs.health = clamp(h.needs.health - dmg, 0, h.stats.maxHealth);
           if (dmg > 0) emitSound(sim, 'sfx_human_hurt');
           bumpAnimal(h.animalHarm, a.kind);
-          markSeen(sim.memory, 'animals', a.kind, sim.tick);
-          pushPopup(sim, `${ac ? animalName(a, def) : def.label} -${dmg} HP`, '#ff6b6b');
-          const weapon = combat ? Combat.chooseWeapon(h, sim.memory, T, { melee: true }) : bestHeldWeapon(h.inventory);
+          markSeen(h.memory, 'animals', a.kind, sim.tick);
+          pushPopup(sim, `${ac ? animalName(a, def) : def.label} -${dmg} HP`, '#ff6b6b', h);
+          const weapon = combat ? Combat.chooseWeapon(h, h.memory, T, { melee: true }) : bestHeldWeapon(h.inventory);
           const fightingBack = combat && (h.action?.type === 'fight' || h.packStrikeTick === sim.tick || (h.combatAnim && sim.tick - h.combatAnim.tick <= 20));
-          recordObservation(sim.memory, {
+          recordObservation(h.memory, {
             subject: weapon, relation: 'vs', object: a.kind,
             success: false, value: fightingBack ? T.combat.learning.hurtValue : -0.7,
             tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
           });
           if (sim.world.camp && dist(h.x, h.y, sim.world.camp.x, sim.world.camp.y) <= (T.camp?.radius ?? 3.4) + 1) {
-            const cb = recordObservation(sim.memory, {
+            const cb = recordObservation(h.memory, {
               subject: 'camp', relation: 'is', object: 'safe',
               success: false, value: T.camp?.campAttackOutcome ?? -0.65,
               tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
@@ -2129,7 +2250,7 @@ function updateAnimals(sim, dt) {
             }
           }
           if (h.needs.health <= 0) {
-            killHuman(sim, `Killed by ${def.label}`);
+            killHuman(sim, `Killed by ${def.label}`, h);
             return;
           }
         }
@@ -2231,10 +2352,10 @@ function updateRespawns(sim) {
   if (sim.tick % 50 === 0) updatePredatorArrivals(sim);
 }
 
-export function applyNudge(sim, nudgeId) {
+export function applyNudge(sim, nudgeId, agent = selectedAgent(sim)) {
   const T = sim.tuning;
   const def = T.nudges[nudgeId];
-  if (!def || !sim.human.alive) return { ok: false, reason: 'invalid' };
+  if (!def || !agent || !agent.alive) return { ok: false, reason: 'invalid' };
   if ((sim.nudgeCooldowns[nudgeId] || 0) > 0) {
     return { ok: false, reason: 'cooldown', remaining: sim.nudgeCooldowns[nudgeId] };
   }
@@ -2250,14 +2371,14 @@ export function applyNudge(sim, nudgeId) {
     const aDef = T.animals[def.value];
     const near = aDef.inWater
       ? randomWaterPos(sim.world, sim.rng)
-      : findPosNearHuman(sim, 3.0, 5.5);
+      : findPosNearHuman(sim, 3.0, 5.5, agent);
     spawnAnimal(sim.world, def.value, aDef, sim.rng, near);
     pushLog(sim, `Player nudge: a ${aDef.label} wandered into the clearing.`, 'nudge');
     return { ok: true };
   }
   if (def.kind === 'suggest_camp') {
-    sim.human.nudgeBias ||= {};
-    sim.human.nudgeBias[def.value] = (sim.human.nudgeBias[def.value] || 0) + 0.55;
+    agent.nudgeBias ||= {};
+    agent.nudgeBias[def.value] = (agent.nudgeBias[def.value] || 0) + 0.55;
     pushLog(sim, 'Player nudge: suggested building a ' + (T.recipes[def.value]?.label || def.value) + '.', 'nudge');
     return { ok: true };
   }
@@ -2274,12 +2395,12 @@ export function applyNudge(sim, nudgeId) {
   return { ok: false, reason: 'unknown' };
 }
 
-function findPosNearHuman(sim, minD, maxD) {
+function findPosNearHuman(sim, minD, maxD, agent = selectedAgent(sim)) {
   for (let i = 0; i < 30; i++) {
     const ang = sim.rng.next() * Math.PI * 2;
     const r = sim.rng.range(minD, maxD);
-    const tx = Math.floor(clamp(sim.human.x + Math.cos(ang) * r, 1, sim.world.width - 2));
-    const ty = Math.floor(clamp(sim.human.y + Math.sin(ang) * r, 1, sim.world.height - 2));
+    const tx = Math.floor(clamp(agent.x + Math.cos(ang) * r, 1, sim.world.width - 2));
+    const ty = Math.floor(clamp(agent.y + Math.sin(ang) * r, 1, sim.world.height - 2));
     if (isWalkable(sim.world, tx, ty)) return { x: tx + 0.5, y: ty + 0.5 };
   }
   return randomPassablePos(sim.world, sim.rng, 2.0);
@@ -2297,11 +2418,11 @@ export function triggerRandomEvent(sim) {
   return ev;
 }
 
-export function resolveEventChoice(sim, choiceIndex) {
+export function resolveEventChoice(sim, choiceIndex, agent = selectedAgent(sim)) {
   const ev = sim.activeEvent;
   if (!ev) return null;
   const choice = ev.choices[choiceIndex] || ev.choices[0];
-  const h = sim.human;
+  const h = agent;
   const eff = choice.effects || {};
 
   if (eff.addItem) h.inventory[eff.addItem] = (h.inventory[eff.addItem] || 0) + 1;
@@ -2316,7 +2437,7 @@ export function resolveEventChoice(sim, choiceIndex) {
     h.stats.intelligence = Math.min(sim.tuning.genes.effects.intelligenceCap, Number((h.stats.intelligence + eff.intelligenceDelta).toFixed(2)));
   }
   if (eff.belief) {
-    recordObservation(sim.memory, {
+    recordObservation(h.memory, {
       ...eff.belief,
       tick: sim.tick,
       intelligence: h.stats.intelligence,
@@ -2324,18 +2445,18 @@ export function resolveEventChoice(sim, choiceIndex) {
     });
     const animals = sim.tuning.animals || {};
     if (eff.belief.relation === 'hunt' && animals[eff.belief.object]) {
-      noteAnimalAttempt(sim, eff.belief.object);
+      noteAnimalAttempt(sim, eff.belief.object, h);
       if (eff.belief.success) {
         bumpAnimal(h.animalKills, eff.belief.object);
         h.huntsWon += 1;
       }
     } else if (eff.belief.relation === 'vs' && animals[eff.belief.object]) {
-      noteAnimalAttempt(sim, eff.belief.object);
+      noteAnimalAttempt(sim, eff.belief.object, h);
     }
     const tasted = /taste|bitter|ate /i.test(String(choice.outcome || '') + ' ' + String(choice.label || ''));
     if (tasted && (eff.belief.subject === 'berry_bad' || eff.belief.subject === 'berry_good')) {
-      markBerryTasted(sim.memory, eff.belief.subject);
-      markSeen(sim.memory, 'plants', eff.belief.subject, sim.tick);
+      markBerryTasted(h.memory, eff.belief.subject);
+      markSeen(h.memory, 'plants', eff.belief.subject, sim.tick);
     }
   }
 

@@ -121,9 +121,13 @@ export function chooseWeapon(h, mem, T, { melee = false, explore = false } = {})
   return best;
 }
 
-function observe(sim, subject, relation, object, success, value) {
-  const h = sim.human;
-  const res = recordObservation(sim.memory, {
+function agentFor(sim, id) {
+  return (sim.agents && id != null) ? (sim.agents.find(a => a.id === id) || sim.human) : sim.human;
+}
+
+function observe(sim, subject, relation, object, success, value, agent = sim.human) {
+  const h = agent;
+  const res = recordObservation(h.memory, {
     subject, relation, object, success, value: clamp(value, -1, 1),
     tick: sim.tick, intelligence: h.stats.intelligence, tuning: sim.tuning
   });
@@ -131,11 +135,11 @@ function observe(sim, subject, relation, object, success, value) {
   return res;
 }
 
-export function learnWeaponFit(sim, id, animal, hit, damage) {
-  const T = sim.tuning, h = sim.human;
+export function learnWeaponFit(sim, id, animal, hit, damage, agent = sim.human) {
+  const T = sim.tuning, h = agent;
   if (!combatOn(T)) return;
   if (id === 'bow') {
-    observe(sim, 'bow', 'suits', 'me', hit, hit ? 0.45 : -0.1);
+    observe(sim, 'bow', 'suits', 'me', hit, hit ? 0.45 : -0.1, h);
     return;
   }
   const sw = swingStats(h.stats, T, id);
@@ -144,7 +148,7 @@ export function learnWeaponFit(sim, id, animal, hit, damage) {
   const efficiency = hit
     ? (damage / Math.max(1, sw.interval)) / 3 - sw.stamina / 30 + (w.reach >= 1.8 ? 0.1 : 0)
     : -0.15;
-  observe(sim, id, 'suits', 'me', hit, clamp(efficiency - 0.15, -0.8, 0.95));
+  observe(sim, id, 'suits', 'me', hit, clamp(efficiency - 0.15, -0.8, 0.95), h);
 }
 
 export function isThreat(sim, a) {
@@ -159,9 +163,11 @@ export function deterrentSources(sim) {
   const F = sim.tuning.combat.fire;
   const out = [];
   for (const f of sim.world.fires || []) if (f.ttl > 0) out.push({ x: f.x, y: f.y, r: F.fireRadius });
-  const h = sim.human;
-  if (h.alive && ((h.heldTorchUntil || 0) > sim.tick || (h.inventory.torch || 0) > 0)) {
-    out.push({ x: h.x, y: h.y, r: F.torchRadius });
+  const agents = (sim.agents && sim.agents.length) ? sim.agents : [sim.human];
+  for (const h of agents) {
+    if (h.alive && h.caveIndex == null && ((h.heldTorchUntil || 0) > sim.tick || (h.inventory.torch || 0) > 0)) {
+      out.push({ x: h.x, y: h.y, r: F.torchRadius });
+    }
   }
   for (const t of litTorches(sim)) out.push({ x: t.x, y: t.y, r: F.campTorchRadius });
   return out;
@@ -196,8 +202,8 @@ function awayTarget(sim, a, x, y, distance) {
 }
 
 // Returns true when the animal's behaviour this tick was decided here.
-export function wolfSpecialResponse(sim, a, sources) {
-  const T = sim.tuning, C = T.combat, h = sim.human;
+export function wolfSpecialResponse(sim, a, sources, agent = sim.human) {
+  const T = sim.tuning, C = T.combat, h = agent;
   if (!C) return false;
   if (a.kind === 'wolf' && !a.combatScaled) {
     a.combatScaled = true;
@@ -263,7 +269,7 @@ export function wolfStepBlocked(sim, a, nx, ny, sources) {
   return false;
 }
 
-export function checkWolfRetreat(sim, a, weapon) {
+export function checkWolfRetreat(sim, a, weapon, agent = sim.human) {
   const T = sim.tuning, C = T.combat;
   if (!C || a.kind !== 'wolf' || !a.alive || a.hp <= 0) return false;
   if (a.retreatingUntil > sim.tick) return false;
@@ -272,10 +278,10 @@ export function checkWolfRetreat(sim, a, weapon) {
   a.retreatingUntil = sim.tick + C.wolf.retreatTicks;
   a.retreatTargetTick = 0;
   a.state = 'retreat';
-  const t = awayTarget(sim, a, sim.human.x, sim.human.y, 3);
+  const t = awayTarget(sim, a, agent.x, agent.y, 3);
   a.targetX = t.x; a.targetY = t.y;
   log(sim, 'The wounded wolf broke off and retreated.', 'hunt');
-  if (weapon) observe(sim, weapon, 'vs', a.kind, true, C.learning.retreatValue);
+  if (weapon) observe(sim, weapon, 'vs', a.kind, true, C.learning.retreatValue, agent);
   return true;
 }
 
@@ -294,8 +300,8 @@ export function emitHitSound(sim, weapon, damage) {
   emitSound(sim, heavy ? 'sfx_hit_heavy' : 'sfx_hit_flesh');
 }
 
-export function beginSwing(sim, id, animal) {
-  const T = sim.tuning, h = sim.human, S = T.combat.swing;
+export function beginSwing(sim, id, animal, agent = sim.human) {
+  const T = sim.tuning, h = agent, S = T.combat.swing;
   const sw = swingStats(h.stats, T, id);
   const max = combatReserveMax(h.stats, T);
   if (h.combatStamina == null) h.combatStamina = max;
@@ -319,8 +325,8 @@ export function beginSwing(sim, id, animal) {
   return { ...sw, exhausted };
 }
 
-export function holdAtBay(sim, a, id) {
-  const T = sim.tuning, h = sim.human, S = T.combat.swing;
+export function holdAtBay(sim, a, id, agent = sim.human) {
+  const T = sim.tuning, h = agent, S = T.combat.swing;
   if (weaponType(T, id) !== 'spear' || !a.alive) return;
   a.heldUntil = sim.tick + S.spearHoldTicks;
   const dx = a.x - h.x, dy = a.y - h.y, d = Math.hypot(dx, dy) || 1;
@@ -330,8 +336,8 @@ export function holdAtBay(sim, a, id) {
   }
 }
 
-export function nearbyThreats(sim, radius) {
-  const h = sim.human;
+export function nearbyThreats(sim, radius, agent = sim.human) {
+  const h = agent;
   let out = null;
   for (const a of sim.world.animals) {
     if (!isThreat(sim, a)) continue;
@@ -373,8 +379,8 @@ export function assessFight(h, mem, T, threats) {
   return { fight, weapon, score, pack };
 }
 
-function setAction(sim, act) {
-  const h = sim.human;
+function setAction(sim, act, agent = sim.human) {
+  const h = agent;
   const prev = h.action;
   if (prev && prev.type === act.type && prev.targetId === act.targetId) {
     prev.targetPos = act.targetPos;
@@ -388,9 +394,9 @@ function setAction(sim, act) {
 
 function wReach(T, id) { return weaponDef(T, id).reach; }
 
-export function startFight(sim, target, reason = 'fight') {
-  const h = sim.human, T = sim.tuning;
-  const weapon = chooseWeapon(h, sim.memory, T, { melee: true });
+export function startFight(sim, target, reason = 'fight', agent = sim.human) {
+  const h = agent, T = sim.tuning;
+  const weapon = chooseWeapon(h, h.memory, T, { melee: true });
   if (h.action?.type !== 'fight') {
     if (h.action && h.action.type !== 'flee' && !h.action.recover) h.committed = { act: { ...h.action }, tick: sim.tick };
     h.fightStartedTick = sim.tick;
@@ -398,30 +404,30 @@ export function startFight(sim, target, reason = 'fight') {
   }
   h.fleeing = false;
   h.fightReason = reason;
-  setAction(sim, { type: 'fight', targetId: target.id, targetPos: { x: target.x, y: target.y }, label: 'Fight ' + T.animals[target.kind].label });
+  setAction(sim, { type: 'fight', targetId: target.id, targetPos: { x: target.x, y: target.y }, label: 'Fight ' + T.animals[target.kind].label }, h);
 }
 
-function startFlee(sim, target) {
-  const h = sim.human, T = sim.tuning;
+function startFlee(sim, target, agent = sim.human) {
+  const h = agent, T = sim.tuning;
   if (h.action?.type === 'flee') {
     const current = sim.world.animals.find(a => a.id === h.action.targetId && isThreat(sim, a));
     if (current && dist(h.x, h.y, current.x, current.y) <= T.combat.decision.disengageRadius) target = current;
   }
   if (h.action && !['fight', 'flee'].includes(h.action.type) && !h.action.recover) h.committed = { act: { ...h.action }, tick: sim.tick };
   if (!h.fleeing) { h.fleeing = true; h.fleeStartTick = sim.tick; }
-  setAction(sim, { type: 'flee', targetId: target.id, targetPos: { x: target.x, y: target.y }, label: 'Flee ' + T.animals[target.kind].label });
+  setAction(sim, { type: 'flee', targetId: target.id, targetPos: { x: target.x, y: target.y }, label: 'Flee ' + T.animals[target.kind].label }, h);
 }
 
-function duplicateCraft(sim, a) {
-  const T = sim.tuning, h = sim.human;
+function duplicateCraft(sim, a, agent = sim.human) {
+  const T = sim.tuning, h = agent;
   const id = a.recipeId || a.recipe;
   const recipe = id && T.recipes?.[id];
   const out = recipe?.output || id;
   return Boolean(out && (WEAR_TOOLS.includes(out) || T.combat.weapons[out]) && (h.inventory[out] || 0) > 0);
 }
 
-function endCombat(sim) {
-  const h = sim.human;
+function endCombat(sim, agent = sim.human) {
+  const h = agent;
   const prev = h.action;
   h.fightReason = null;
   if (prev && (prev.type === 'fight' || prev.type === 'flee')) {
@@ -439,15 +445,15 @@ function endCombat(sim) {
       : a.type === 'forage' ? sim.world.plants.some(x => x.id === a.targetId && x.available)
       : a.type === 'skin' ? sim.world.animals.some(x => x.id === a.targetId && x.carcass && !x.skinned)
       : (a.type === 'craft' || a.type === 'experiment')
-        ? !duplicateCraft(sim, a)
+        ? !duplicateCraft(sim, a, h)
       : a.type !== 'fight' && a.type !== 'flee';
     if (valid) h.action = { ...a };
   }
 }
 
 // Called every tick before executing the human action.
-export function controlCombat(sim, hooks) {
-  const T = sim.tuning, C = T.combat, h = sim.human, D = C.decision;
+export function controlCombat(sim, hooks, agent = sim.human) {
+  const T = sim.tuning, C = T.combat, h = agent, D = C.decision;
   if (!h.alive) return;
 
   const max = combatReserveMax(h.stats, T);
@@ -461,14 +467,14 @@ export function controlCombat(sim, hooks) {
   // Light a stick from a nearby fire when danger approaches.
   if (sim.tick % 5 === 0 && !((h.heldTorchUntil || 0) > sim.tick) && (h.inventory.stick || 0) > 0) {
     const fire = sim.world.fires.find(f => f.ttl > 0 && dist(h.x, h.y, f.x, f.y) <= C.fire.lightFromFireRadius);
-    if (fire && nearbyThreats(sim, C.fire.lightWhenThreatRadius).some(a => C.fire.deterKinds.includes(a.kind))) {
+    if (fire && nearbyThreats(sim, C.fire.lightWhenThreatRadius, h).some(a => C.fire.deterKinds.includes(a.kind))) {
       h.inventory.stick -= 1;
       h.heldTorchUntil = sim.tick + C.fire.heldTorchTicks;
       log(sim, 'Lit a stick from the fire and held it up as a torch.', 'info');
     }
   }
 
-  const threats = nearbyThreats(sim, Math.max(D.packRadius, D.disengageRadius));
+  const threats = nearbyThreats(sim, Math.max(D.packRadius, D.disengageRadius), h);
   const target = threats[0];
   const d = target ? dist(h.x, h.y, target.x, target.y) : Infinity;
   const inCombat = h.action?.type === 'fight';
@@ -477,7 +483,7 @@ export function controlCombat(sim, hooks) {
     const def = T.animals[target.kind];
     const packThreats = threats.filter(a => dist(h.x, h.y, a.x, a.y) <= D.packRadius
       && (a === target || T.animals[a.kind].behavior === 'predator' || a.state === 'hunt' || a.state === 'attack'));
-    const assessment = assessFight(h, sim.memory, T, packThreats.length ? packThreats : [target]);
+    const assessment = assessFight(h, h.memory, T, packThreats.length ? packThreats : [target]);
     if (assessment.pack) h.packUntil = sim.tick + D.packMemoryTicks;
     else if ((h.packUntil || 0) > sim.tick && h.action?.type === 'flee') {
       assessment.pack = true;
@@ -499,15 +505,15 @@ export function controlCombat(sim, hooks) {
         if (assessment.pack) {
           // Pack: strike the wolf in contact, then keep trying to escape between swings.
           const fleeAct = h.action?.type === 'flee' ? h.action : { type: 'flee', targetId: target.id, targetPos: { x: target.x, y: target.y } };
-          const spot = hooks.chooseFleeSpot(sim, fleeAct);
+          const spot = hooks.chooseFleeSpot(sim, fleeAct, h);
           if (!spot) {
-            if (h.action?.type !== 'fight') startFight(sim, target, 'cornered');
+            if (h.action?.type !== 'fight') startFight(sim, target, 'cornered', h);
             return;
           }
-          if (h.action?.type !== 'flee') startFlee(sim, target);
+          if (h.action?.type !== 'flee') startFlee(sim, target, h);
           if (h.actionCooldown <= 0) {
             if (d <= wReach(T, weapon)) {
-              defensiveStrike(sim, target, hooks);
+              defensiveStrike(sim, target, hooks, h);
               h.packStrikeTick = sim.tick;
             }
           }
@@ -516,7 +522,7 @@ export function controlCombat(sim, hooks) {
         if (!inCombat || h.action.targetId !== target.id) {
           // Keep fighting the current target if it is still alive and close.
           const cur = inCombat ? sim.world.animals.find(a => a.id === h.action.targetId && isThreat(sim, a)) : null;
-          if (!cur || dist(h.x, h.y, cur.x, cur.y) > contact) startFight(sim, target, assessment.fight ? 'fight' : 'cornered');
+          if (!cur || dist(h.x, h.y, cur.x, cur.y) > contact) startFight(sim, target, assessment.fight ? 'fight' : 'cornered', h);
         }
         return;
       }
@@ -526,17 +532,17 @@ export function controlCombat(sim, hooks) {
         const curD = cur ? dist(h.x, h.y, cur.x, cur.y) : Infinity;
         if (assessment.pack) {
           const spot = hooks.chooseFleeSpot(sim, { type: 'flee', targetId: target.id, targetPos: { x: target.x, y: target.y } });
-          if (spot) { startFlee(sim, target); return; }
+          if (spot) { startFlee(sim, target, h); return; }
           if (cur) return;
         }
         if (cur && curD <= D.disengageRadius) {
           // Commit to a single-predator fight unless health becomes critical.
           if (h.needs.health >= D.breakOffHealth) return;
           const spot = hooks.chooseFleeSpot(sim, { type: 'flee', targetId: cur.id, targetPos: { x: cur.x, y: cur.y } });
-          if (spot) { startFlee(sim, cur); return; }
+          if (spot) { startFlee(sim, cur, h); return; }
           return;
         }
-        endCombat(sim);
+        endCombat(sim, h);
       }
 
       if (d <= D.engageRadius && active && !huntingTarget) {
@@ -546,24 +552,24 @@ export function controlCombat(sim, hooks) {
           if (assessment.fight) {
             // While already escaping from a bad fight, keep escaping unless the predator closes in.
             if (h.action?.type === 'flee' && h.needs.health < D.minHealth + 15) return;
-            startFight(sim, target, 'fight');
+            startFight(sim, target, 'fight', h);
             return;
           }
           if (h.action?.type === 'flee' || d <= T.ai.dangerFleeRadius) {
-            if (h.action?.type !== 'flee') startFlee(sim, target);
+            if (h.action?.type !== 'flee') startFlee(sim, target, h);
             return;
           }
         }
       }
     } else if (inCombat || h.action?.type === 'flee') {
       const unprotected = threats.some(a => !C.fire.deterKinds.includes(a.kind) && dist(h.x, h.y, a.x, a.y) <= D.engageRadius);
-      if (!unprotected) endCombat(sim);
+      if (!unprotected) endCombat(sim, h);
     }
   }
 
   if (h.action?.type === 'fight') {
     const cur = sim.world.animals.find(a => a.id === h.action.targetId && isThreat(sim, a));
-    if (!cur || dist(h.x, h.y, cur.x, cur.y) > D.disengageRadius) endCombat(sim);
+    if (!cur || dist(h.x, h.y, cur.x, cur.y) > D.disengageRadius) endCombat(sim, h);
     else return;
   }
 
@@ -580,14 +586,14 @@ export function controlCombat(sim, hooks) {
       && sim.tick % T.sim.decisionIntervalTicks === 0;
     const radius = threatGone ? D.disengageRadius : endRadius;
     const allSafe = !nearbyThreats(sim, radius).some(t => !(C.fire.deterKinds.includes(t.kind) && deterrentAt(sim, h.x, h.y, sources)));
-    if (allSafe && (threatGone || minDone)) endCombat(sim);
+    if (allSafe && (threatGone || minDone)) endCombat(sim, h);
   }
 
-  controlRecovery(sim);
+  controlRecovery(sim, h);
 }
 
-function controlRecovery(sim) {
-  const T = sim.tuning, R = T.combat.recovery, h = sim.human;
+function controlRecovery(sim, agent = sim.human) {
+  const T = sim.tuning, R = T.combat.recovery, h = agent;
   if (!R.enabled) return;
   const pending = h.recoverables;
   if (!pending || !pending.length) {
@@ -596,7 +602,7 @@ function controlRecovery(sim) {
   }
 
   if (h.action?.type === 'flee' || h.action?.type === 'fight') return;
-  const danger = nearbyThreats(sim, R.safeDistance).length > 0;
+  const danger = nearbyThreats(sim, R.safeDistance, h).length > 0;
 
   // Pick up anything he is already standing next to.
   for (let i = pending.length - 1; i >= 0; i--) {
@@ -609,7 +615,7 @@ function controlRecovery(sim) {
       continue;
     }
     if (!danger && dist(h.x, h.y, it.x, it.y) <= R.pickupDistance) {
-      if (collectRecoverable(sim, it)) pending.splice(i, 1);
+      if (collectRecoverable(sim, it, h)) pending.splice(i, 1);
     }
   }
   if (!pending.length) {
@@ -674,15 +680,15 @@ function controlRecovery(sim) {
 }
 
 // Tools are unique: if he already carries one, leave the spare on the ground.
-export function duplicateTool(sim, it) {
-  const T = sim.tuning, h = sim.human;
+export function duplicateTool(sim, it, agent = sim.human) {
+  const T = sim.tuning, h = agent;
   if (!it || !combatOn(T)) return false;
   const unique = WEAR_TOOLS.includes(it.kind) || Boolean(T.combat.weapons[it.kind]) || it.kind === 'waterskin';
   return unique && (h.inventory[it.kind] || 0) > 0;
 }
 
-export function collectRecoverable(sim, it) {
-  const T = sim.tuning, h = sim.human;
+export function collectRecoverable(sim, it, agent = sim.human) {
+  const T = sim.tuning, h = agent;
   const idx = sim.world.items.indexOf(it);
   if (idx < 0) return false;
   if (duplicateTool(sim, it)) {
@@ -710,25 +716,25 @@ export function collectRecoverable(sim, it) {
   emitSound(sim, 'sfx_pickup');
   const had = h.inventory[it.kind] || 0;
   h.inventory[it.kind] = had + 1;
-  restoreDurability(sim, it, had);
-  markSeen(sim.memory, 'items', it.kind, sim.tick);
+  restoreDurability(sim, it, had, h);
+  markSeen(h.memory, 'items', it.kind, sim.tick);
   sim.popups.push({ x: h.x, y: h.y - 0.8, text: '+' + (T.items[it.kind]?.label || it.kind), color: '#f4d35e', ttl: 28 });
   if (h.recoverables) h.recoverables = h.recoverables.filter(id => id !== it.id);
   if (h.action?.recover && h.action.targetId === it.id) { h.action = null; h.path = null; }
   return true;
 }
 
-export function restoreDurability(sim, it, had) {
+export function restoreDurability(sim, it, had, agent = sim.human) {
   if (it.durability == null) return;
-  const h = sim.human;
+  const h = agent;
   h.durability ||= {};
   if (!had || h.durability[it.kind] == null || h.durability[it.kind] <= 0) h.durability[it.kind] = it.durability;
   else h.durability[it.kind] = Math.min(h.durability[it.kind], it.durability);
 }
 
-function landingSpot(sim, x, y) {
+function landingSpot(sim, x, y, agent = sim.human) {
   if (isWalkable(sim.world, Math.floor(x), Math.floor(y))) return { x, y };
-  const h = sim.human;
+  const h = agent;
   // Walk back along the flight line toward the thrower until land is found.
   const d = dist(x, y, h.x, h.y);
   for (let s = 0.25; s <= d; s += 0.25) {
@@ -739,25 +745,26 @@ function landingSpot(sim, x, y) {
   return { x: h.x, y: h.y };
 }
 
-export function dropRecoverable(sim, kind, x, y, extra = {}) {
-  const pos = landingSpot(sim, x, y);
+export function dropRecoverable(sim, kind, x, y, extra = {}, agent = sim.human) {
+  const h = agent;
+  const pos = landingSpot(sim, x, y, h);
   const it = spawnGroundItem(sim.world, kind, sim.rng, pos);
   Object.assign(it, { recoverable: true, recoveredTick: sim.tick }, extra);
-  sim.human.recoverables ||= [];
-  sim.human.recoverables.push(it.id);
+  h.recoverables ||= [];
+  h.recoverables.push(it.id);
   return it;
 }
 
-export function dropArrow(sim, p, outcome) {
+export function dropArrow(sim, p, outcome, agent = agentFor(sim, p?.ownerId)) {
   const A = sim.tuning.combat.arrows;
   const chance = outcome === 'kill' ? A.intactChanceOnKill : outcome === 'hit' ? A.intactChanceOnHit : A.intactChanceOnMiss;
   const intact = sim.rng.chance(chance);
   const kind = intact ? (p.ammo || 'arrow') : A.brokenItem;
-  return dropRecoverable(sim, kind, p.x, p.y, { fromArrow: true });
+  return dropRecoverable(sim, kind, p.x, p.y, { fromArrow: true }, agent);
 }
 
-export function canThrow(sim, animal, id) {
-  const T = sim.tuning, C = T.combat, h = sim.human;
+export function canThrow(sim, animal, id, agent = sim.human) {
+  const T = sim.tuning, C = T.combat, h = agent;
   if (!C?.throwing.enabled || !id) return false;
   const w = C.weapons[id];
   if (!w?.throwable || (h.inventory[id] || 0) <= 0) return false;
@@ -768,10 +775,10 @@ export function canThrow(sim, animal, id) {
   return d >= C.throwing.minRange && d <= C.throwing.maxRange;
 }
 
-export function throwSpear(sim, animal, id) {
-  const T = sim.tuning, C = T.combat, h = sim.human, W = C.throwing;
+export function throwSpear(sim, animal, id, agent = sim.human) {
+  const T = sim.tuning, C = T.combat, h = agent, W = C.throwing;
   const w = weaponDef(T, id);
-  ensureToolState(sim);
+  ensureToolState(sim, h);
   h.durability ||= {};
   const before = h.durability[id] ?? maxDurability(T, id);
   const after = Math.max(0, before - W.durabilityLoss * (T.tools?.wearMultiplierByItem?.[id] ?? 1));
@@ -806,7 +813,7 @@ export function throwSpear(sim, animal, id) {
     vx: dx / len * W.speedTilesPerSec, vy: dy / len * W.speedTilesPerSec,
     targetId: animal.id, targetX: tx, targetY: ty,
     hit, dmg, ttl: 40, durability: after, material: equippedMaterial(h, id),
-    pending: releaseTicks > 0, releaseTick: sim.tick + releaseTicks
+    ownerId: h.id, pending: releaseTicks > 0, releaseTick: sim.tick + releaseTicks
   });
   if (releaseTicks <= 0) emitSound(sim, 'sfx_spear_throw');
   h.combatStats ||= {};
@@ -818,7 +825,7 @@ export function throwSpear(sim, animal, id) {
 export function releasePendingSpear(sim, p) {
   if (!p.pending) return false;
   if (sim.tick < p.releaseTick) return true;
-  const h = sim.human;
+  const h = agentFor(sim, p.ownerId);
   p.pending = false;
   if (h.alive) {
     emitSound(sim, 'sfx_spear_throw');
@@ -833,13 +840,13 @@ export function releasePendingSpear(sim, p) {
 }
 
 export function landSpear(sim, p, hooks) {
-  const T = sim.tuning, h = sim.human;
+  const T = sim.tuning, h = agentFor(sim, p.ownerId);
   const target = sim.world.animals.find(a => a.id === p.targetId && a.alive);
   const spearDamage = p.hit && target ? animalReceiveDamage(sim, target, p.dmg) : null;
   if (p.hit && target && spearDamage !== null) {
     p.dmg = spearDamage;
     target.hp -= p.dmg;
-    provokeAnimal(sim, target);
+    provokeAnimal(sim, target, h);
     addHitFx(sim, target, p.weapon, p.dmg);
     if (target.hp <= 0) {
       hooks.grantAnimalKill(sim, target, p.weapon, 0, true);
@@ -854,21 +861,21 @@ export function landSpear(sim, p, hooks) {
   } else if (target) {
     observe(sim, p.weapon, 'vs', target.kind, false, -0.1);
   }
-  if (p.durability > 0) dropRecoverable(sim, p.weapon, p.x, p.y, { durability: p.durability, thrown: true, material: p.material || equippedMaterial(h, p.weapon) });
+  if (p.durability > 0) dropRecoverable(sim, p.weapon, p.x, p.y, { durability: p.durability, thrown: true, material: p.material || equippedMaterial(h, p.weapon, h) });
   else {
     log(sim, 'The thrown spear broke on impact.', 'craft');
     h.toolBroke = p.weapon;
   }
 }
 
-export function defensiveStrike(sim, target, hooks) {
-  const T = sim.tuning, C = T.combat, h = sim.human;
+export function defensiveStrike(sim, target, hooks, agent = sim.human) {
+  const T = sim.tuning, C = T.combat, h = agent;
   if (h.actionCooldown > 0 || !target?.alive) return false;
-  const id = chooseWeapon(h, sim.memory, T, { melee: true });
+  const id = chooseWeapon(h, h.memory, T, { melee: true });
   const w = weaponDef(T, id);
   const d = dist(h.x, h.y, target.x, target.y);
   if (d > w.reach) return false;
-  const sw = beginSwing(sim, id, target);
+  const sw = beginSwing(sim, id, target, h);
   const def = T.animals[target.kind];
   const hitChance = clamp(0.58 + (w.hitBonus || 0) + ((h.stats.speed ?? 5) - 5) * 0.012, 0.3, 0.96);
   h.combatStats ||= {};
@@ -883,55 +890,55 @@ export function defensiveStrike(sim, target, hooks) {
   if (received !== null) {
     const dmg = received;
     target.hp -= dmg;
-    provokeAnimal(sim, target);
+    provokeAnimal(sim, target, h);
     addHitFx(sim, target, id, dmg);
-    learnWeaponFit(sim, id, target, true, dmg);
-    if (id !== 'barehanded' && WEAR_TOOLS.includes(id)) wearTool(sim, id, C.swing.meleeWear);
+    learnWeaponFit(sim, id, target, true, dmg, h);
+    if (id !== 'barehanded' && WEAR_TOOLS.includes(id)) wearTool(sim, id, C.swing.meleeWear, h);
     if (target.hp <= 0) {
-      hooks.grantAnimalKill(sim, target, id, 0, true);
+      hooks.grantAnimalKill(sim, target, id, 0, true, h);
       // Don't start skinning while other predators are close.
       if (nearbyThreats(sim, C.decision.engageRadius).length && h.action?.type === 'skin') h.action = null;
       return true;
     }
     observe(sim, id, 'vs', target.kind, true, C.learning.hitValue);
-    holdAtBay(sim, target, id);
-    if (!checkWolfRetreat(sim, target, id)) {
+    holdAtBay(sim, target, id, h);
+    if (!checkWolfRetreat(sim, target, id, h)) {
       if (def.attack > 0) target.state = 'hunt';
     }
   } else {
     observe(sim, id, 'vs', target.kind, false, C.learning.missValue);
-    learnWeaponFit(sim, id, target, false, 0);
+    learnWeaponFit(sim, id, target, false, 0, h);
   }
   return true;
 }
 
-export function executeFight(sim, dt, hooks) {
-  const T = sim.tuning, C = T.combat, h = sim.human, act = h.action;
+export function executeFight(sim, dt, hooks, agent = sim.human) {
+  const T = sim.tuning, C = T.combat, h = agent, act = h.action;
   const target = sim.world.animals.find(a => a.id === act.targetId && a.alive);
   if (!target || !isThreat(sim, target)) {
-    endCombat(sim);
+    endCombat(sim, h);
     if (h.poseTimer <= 0) h.pose = 'idle';
     return;
   }
-  const id = chooseWeapon(h, sim.memory, T, { melee: true });
+  const id = chooseWeapon(h, h.memory, T, { melee: true });
   const w = weaponDef(T, id);
   const d = dist(h.x, h.y, target.x, target.y);
   act.targetPos = { x: target.x, y: target.y };
 
   if (d > w.reach) {
-    if (C.throwing.defend && canThrow(sim, target, id)) {
-      throwSpear(sim, target, id);
+    if (C.throwing.defend && canThrow(sim, target, id, h)) {
+      throwSpear(sim, target, id, h);
       return;
     }
     // After throwing, wait briefly for the spear to land.
-    if (sim.world.projectiles.some(p => p.kind === 'spear')) {
+    if (sim.world.projectiles.some(p => p.kind === 'spear' && (p.ownerId == null || p.ownerId === h.id))) {
       if (h.poseTimer <= 0) h.pose = 'idle';
       return;
     }
     if (id === 'barehanded' && h.recoverables?.length) {
       const spear = sim.world.items.find(it => h.recoverables.includes(it.id) && T.combat.weapons[it.kind]?.throwable);
       if (spear && dist(h.x, h.y, spear.x, spear.y) < 3 && d > 1.3) {
-        hooks.moveToward(sim, spear.x, spear.y, dt, 1.15);
+        hooks.moveToward(sim, spear.x, spear.y, dt, 1.15, h);
         return;
       }
     }
@@ -941,7 +948,7 @@ export function executeFight(sim, dt, hooks) {
       if (h.poseTimer <= 0) h.pose = 'idle';
       return;
     }
-    hooks.moveToward(sim, target.x, target.y, dt, 1.1);
+    hooks.moveToward(sim, target.x, target.y, dt, 1.1, h);
     return;
   }
   faceToward(h, target);
@@ -949,12 +956,12 @@ export function executeFight(sim, dt, hooks) {
     if (h.poseTimer <= 0) h.pose = 'idle';
     return;
   }
-  defensiveStrike(sim, target, hooks);
+  defensiveStrike(sim, target, hooks, h);
 }
 
 // Breadth-first search over reachable tiles, with a further lookahead to reject dead ends.
-export function smartFleeSpot(sim, act) {
-  const T = sim.tuning, F = T.combat.flee, h = sim.human, world = sim.world;
+export function smartFleeSpot(sim, act, agent = sim.human) {
+  const T = sim.tuning, F = T.combat.flee, h = agent, world = sim.world;
   const threat = world.animals.find(a => a.id === act.targetId && a.alive);
   const tx = threat ? threat.x : act.targetPos.x;
   const ty = threat ? threat.y : act.targetPos.y;
@@ -1153,8 +1160,8 @@ export function dodgeChance(h, T) {
 }
 
 // Called when an animal attack would otherwise land.
-export function tryDodge(sim, animal) {
-  const T = sim.tuning, h = sim.human;
+export function tryDodge(sim, animal, agent = sim.human) {
+  const T = sim.tuning, h = agent;
   const D = T.combat?.dodge;
   if (!D || !D.enabled) return false;
   h.combatStats ||= {};

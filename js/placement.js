@@ -54,8 +54,8 @@ function occupied(sim) {
 
 const at = (x, y, extra = {}) => ({ x, y, tx: Math.floor(x), ty: Math.floor(y), ...extra });
 
-export function placementTarget(sim, recipe) {
-  const w = sim.world, c = w.camp, h = sim.human, T = sim.tuning;
+export function placementTarget(sim, recipe, agent = sim.human) {
+  const w = sim.world, c = w.camp, h = agent, T = sim.tuning;
   if (!isPlacementRecipe(recipe)) return null;
   if (recipe.output === 'fire_tile') {
     if (c && !w.fires.some(f => Math.hypot(f.x - c.x, f.y - c.y) <= (T.camp?.relightRadius ?? 1.6))) return at(c.x, c.y);
@@ -113,8 +113,8 @@ function trapsBuilder(sim, x, y, target) {
   return true;
 }
 
-export function chooseBuildSpot(sim, target, rejected = []) {
-  const w = sim.world, h = sim.human, W = w.width;
+export function chooseBuildSpot(sim, target, rejected = [], agent = sim.human) {
+  const w = sim.world, h = agent, W = w.width;
   const reach = flood(sim, Math.floor(h.x), Math.floor(h.y));
   const occ = occupied(sim);
   const c = w.camp;
@@ -143,14 +143,14 @@ export function chooseBuildSpot(sim, target, rejected = []) {
 }
 
 // Returns true when the human is in position, false while walking or if the action ended.
-export function approachPlacement(sim, act, recipe, dt, moveToward, abandon) {
-  const h = sim.human, w = sim.world;
+export function approachPlacement(sim, act, recipe, dt, moveToward, abandon, agent = sim.human) {
+  const h = agent, w = sim.world;
   let p = h.buildPlan;
   if (!p || p.recipeId !== recipe.id || p.camp !== w.camp || sim.tick - p.lastTick > 1) {
-    const target = placementTarget(sim, recipe);
+    const target = placementTarget(sim, recipe, h);
     if (!target) { h.buildPlan = null; return true; }
     p = h.buildPlan = { recipeId: recipe.id, camp: w.camp, target, stand: null, rejected: [], startTick: sim.tick, lastTick: sim.tick };
-    p.stand = chooseBuildSpot(sim, target);
+    p.stand = chooseBuildSpot(sim, target, [], h);
     h.path = null;
   }
   p.lastTick = sim.tick;
@@ -159,7 +159,7 @@ export function approachPlacement(sim, act, recipe, dt, moveToward, abandon) {
     if (p.stand) p.rejected.push(p.stand.i);
     h.path = null;
     h.noRoute = null;
-    p.stand = chooseBuildSpot(sim, p.target, p.rejected);
+    p.stand = chooseBuildSpot(sim, p.target, p.rejected, h);
     p.startTick = sim.tick;
   };
 
@@ -169,7 +169,7 @@ export function approachPlacement(sim, act, recipe, dt, moveToward, abandon) {
   }
   if (!p.stand) {
     h.buildPlan = null;
-    abandon(sim, act, 'no reachable place to build');
+    abandon(sim, act, 'no reachable place to build', h);
     return false;
   }
 
@@ -182,14 +182,14 @@ export function approachPlacement(sim, act, recipe, dt, moveToward, abandon) {
     return true;
   }
 
-  moveToward(sim, s.x, s.y, dt, 1.0);
+  moveToward(sim, s.x, s.y, dt, 1.0, h);
   if (h.noRoute && h.noRoute.tick === sim.tick) retry();
   else if (sim.tick - p.startTick > 200) retry();
   return false;
 }
 
-export function chooseChopSpot(sim, tx, ty, rejected = []) {
-  const w = sim.world, h = sim.human, W = w.width;
+export function chooseChopSpot(sim, tx, ty, rejected = [], agent = sim.human) {
+  const w = sim.world, h = agent, W = w.width;
   const reach = flood(sim, Math.floor(h.x), Math.floor(h.y));
   const list = [];
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]) {
@@ -208,8 +208,8 @@ export function chooseChopSpot(sim, tx, ty, rejected = []) {
   return list[0] || null;
 }
 
-export function approachTree(sim, act, dt, moveToward, abandon) {
-  const h = sim.human, w = sim.world;
+export function approachTree(sim, act, dt, moveToward, abandon, agent = sim.human) {
+  const h = agent, w = sim.world;
   const tx = act.treeTx ?? Math.floor(act.targetPos.x);
   const ty = act.treeTy ?? Math.floor(act.targetPos.y);
   if (w.tiles[ty * w.width + tx] !== TILE.TREE) {
@@ -217,20 +217,20 @@ export function approachTree(sim, act, dt, moveToward, abandon) {
     // Preserve the old behaviour for a chop aimed at something other than a tree tile.
     if (act.treeTx !== undefined) { h.action = null; return false; }
     if (Math.hypot(h.x - act.targetPos.x, h.y - act.targetPos.y) > 1.55) {
-      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1);
+      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1, h);
       return false;
     }
     return true;
   }
   let p = h.chopPlan;
   if (!p || p.tx !== tx || p.ty !== ty || sim.tick - p.lastTick > 1) {
-    p = h.chopPlan = { tx, ty, rejected: [], stand: chooseChopSpot(sim, tx, ty), startTick: sim.tick, lastTick: sim.tick };
+    p = h.chopPlan = { tx, ty, rejected: [], stand: chooseChopSpot(sim, tx, ty, [], h), startTick: sim.tick, lastTick: sim.tick };
     h.path = null;
   }
   p.lastTick = sim.tick;
   if (!p.stand) {
     h.chopPlan = null;
-    abandon(sim, act, 'no reachable side of the tree');
+    abandon(sim, act, 'no reachable side of the tree', h);
     return false;
   }
   const s = p.stand;
@@ -241,7 +241,7 @@ export function approachTree(sim, act, dt, moveToward, abandon) {
     faceToward(h, tx + 0.5, ty + 0.5);
     return true;
   }
-  moveToward(sim, s.x, s.y, dt, 1);
+  moveToward(sim, s.x, s.y, dt, 1, h);
   if (Math.hypot(h.x - s.x, h.y - s.y) <= 0.1) {
     h.x = s.x; h.y = s.y;
     h.path = null;
@@ -252,7 +252,7 @@ export function approachTree(sim, act, dt, moveToward, abandon) {
     p.rejected.push(s.i);
     h.noRoute = null;
     h.path = null;
-    p.stand = chooseChopSpot(sim, tx, ty, p.rejected);
+    p.stand = chooseChopSpot(sim, tx, ty, p.rejected, h);
     p.startTick = sim.tick;
   }
   return false;
@@ -263,8 +263,8 @@ function treeKind(w, idx) {
   return w.biomes?.[idx] === BIOME.UPLANDS ? 'pine' : 'tree';
 }
 
-export function chopTree(sim, act, logs) {
-  const w = sim.world, h = sim.human;
+export function chopTree(sim, act, logs, agent = sim.human) {
+  const w = sim.world, h = agent;
   const tx = act.treeTx ?? Math.floor(act.targetPos.x);
   const ty = act.treeTy ?? Math.floor(act.targetPos.y);
   const idx = ty * w.width + tx;
@@ -315,7 +315,8 @@ export function updateFelledTrees(sim) {
     if (sim.tick < f.regrowAt) return true;
     occ ||= occupied(sim);
     const on = e => e && Math.floor(e.x) === f.tx && Math.floor(e.y) === f.ty;
-    const blocked = occ.has(f.idx) || on(sim.human) || w.animals.some(a => a.alive && on(a))
+    const agents = sim.agents || [sim.human];
+    const blocked = occ.has(f.idx) || agents.some(a => a && a.alive && on(a)) || w.animals.some(a => a.alive && on(a))
       || (w.camp && on(w.camp)) || w.items.some(on)
       || (w.tiles[f.idx] !== TILE.GRASS && w.tiles[f.idx] !== TILE.SNOW);
     if (blocked) return true;

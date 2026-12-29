@@ -400,13 +400,13 @@ export function initCaves(sim) {
   return w.caves;
 }
 
-export function currentCave(sim) {
-  const i = sim.human?.caveIndex;
+export function currentCave(sim, agent = sim.human) {
+  const i = agent?.caveIndex;
   return i == null ? null : (sim.world.caves?.[i] || null);
 }
 
-export function hasLitTorch(sim) {
-  const h = sim.human;
+export function hasLitTorch(sim, agent = sim.human) {
+  const h = agent;
   return (h.caveTorchTicks || 0) > 0 || (h.heldTorchUntil || 0) > sim.tick;
 }
 

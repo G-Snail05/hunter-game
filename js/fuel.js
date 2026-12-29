@@ -89,8 +89,8 @@ function predatorNear(sim, pos, radius) {
   });
 }
 
-function cooled(sim, a) {
-  const c = sim.human.goalCooldowns;
+function cooled(sim, a, h) {
+  const c = h.goalCooldowns;
   return Boolean(c && c[keyOf(a)] > sim.tick);
 }
 
@@ -106,8 +106,8 @@ function dangerous(sim, pos) {
   });
 }
 
-function action(sim, c) {
-  const needWeight = fuelWeight(sim.tuning, sim.human.needs);
+function action(sim, c, h) {
+  const needWeight = fuelWeight(sim.tuning, h.needs);
   return {
     expectedValue: 0.85, confidence: 0.6, curiosity: 0, noise: 0,
     beliefKey: 'instinct|fuel|-', ...c,
@@ -115,8 +115,8 @@ function action(sim, c) {
   };
 }
 
-function targets(sim, kind) {
-  const T = sim.tuning, F = fuelConfig(T), h = sim.human, w = sim.world, c = w.camp;
+function targets(sim, kind, h) {
+  const T = sim.tuning, F = fuelConfig(T), w = sim.world, c = w.camp;
   const out = [];
   const perception = T.ai.perceptionRadius ?? 9.5;
   const visible = p => dist(h, p) <= perception;
@@ -129,8 +129,8 @@ function targets(sim, kind) {
         type: 'gather', targetId: it.id, itemKind: kind, targetPos: { x: it.x, y: it.y },
         label: 'Pick up ' + (T.items[kind]?.label || kind) + ' for camp fire',
         beliefKey: kind + '|gather|-'
-      });
-      if (!cooled(sim, a)) out.push(a);
+      }, h);
+      if (!cooled(sim, a, h)) out.push(a);
     }
   }
   if (kind === 'stick' && !out.length && bestTool(h.inventory, 'axe') && h.needs.stamina > 20) {
@@ -144,8 +144,8 @@ function targets(sim, kind) {
         const a = action(sim, {
           type: 'chop', treeTx: x, treeTy: y, targetPos: p,
           label: 'Chop wood for camp fire', beliefKey: 'axe|chop|tree'
-        });
-        if (!cooled(sim, a) && actionUnlocked(T, stageLevel(sim), a)) out.push(a);
+        }, h);
+        if (!cooled(sim, a, h) && actionUnlocked(T, stageLevel(sim), a)) out.push(a);
       }
     }
   }
@@ -158,8 +158,8 @@ function sameTarget(a, b) {
 }
 
 // Next gathering action for the current fire state, or null when gathering is finished.
-function nextGather(sim, run) {
-  const T = sim.tuning, F = fuelConfig(T), h = sim.human, c = sim.world.camp;
+function nextGather(sim, run, h) {
+  const T = sim.tuning, F = fuelConfig(T), c = sim.world.camp;
   const inv = h.inventory;
   const fire = findCampFire(sim);
   const lit = Boolean(fire);
@@ -175,11 +175,11 @@ function nextGather(sim, run) {
 
   // Flint first only if sticks are already sufficient; otherwise get fuel first.
   if (sticks < goal) {
-    const s = pick(targets(sim, 'stick'));
+    const s = pick(targets(sim, 'stick', h));
     if (s) return s;
   }
   if (!lit && (inv.flint || 0) < need.flint) {
-    const f = pick(targets(sim, 'flint'));
+    const f = pick(targets(sim, 'flint', h));
     if (f) return f;
   }
   return null;
@@ -192,8 +192,8 @@ function warmOptions(sim) {
   return out;
 }
 
-function criticalWarmth(sim, target) {
-  const T = sim.tuning, F = fuelConfig(T), h = sim.human;
+function criticalWarmth(sim, target, h) {
+  const T = sim.tuning, F = fuelConfig(T);
   if (h.needs.temp >= F.criticalTemp) return null;
   const options = warmOptions(sim).sort((a, b) => dist(h, a) - dist(h, b));
   if (!options.length) return null;
@@ -202,13 +202,12 @@ function criticalWarmth(sim, target) {
   return dist(h, best) < targetDist ? best : null;
 }
 
-function lowHealth(sim) {
-  const h = sim.human;
+function lowHealth(sim, h) {
   return h.needs.health < (h.stats.maxHealth || 100) * fuelConfig(sim.tuning).lowHealthFraction;
 }
 
-function abandon(sim, reason, warm = null) {
-  const h = sim.human, c = sim.world.camp, F = fuelConfig(sim.tuning);
+function abandon(sim, reason, warm = null, h = sim.human) {
+  const c = sim.world.camp, F = fuelConfig(sim.tuning);
   h.fuelRun = null;
   h.fuelCooldownUntil = sim.tick + F.abandonCooldownTicks;
   h.lastFuelExit = { reason, tick: sim.tick };
@@ -233,18 +232,18 @@ function abandon(sim, reason, warm = null) {
   };
 }
 
-function alternativeFuel(sim) {
-  const c = sim.world.camp, inv = sim.human.inventory;
+function alternativeFuel(sim, h) {
+  const c = sim.world.camp, inv = h.inventory;
   return Boolean(c?.firePit && ((inv.coal || 0) > 0 || (inv.log || 0) > 0));
 }
 
-function canStart(sim) {
-  const T = sim.tuning, F = fuelConfig(T), h = sim.human, c = sim.world.camp, inv = h.inventory;
+function canStart(sim, h) {
+  const T = sim.tuning, F = fuelConfig(T), c = sim.world.camp, inv = h.inventory;
   if (!F.enabled || !c || h.caveIndex != null) return false;
   if (!isDuskOrNight(T, sim.isNight, sim.dayProgress)) return false;
   if (h.fuelCooldownUntil > sim.tick) return false;
-  if (h.crafting || sim.delveAction || h.action?.type === 'delve') return false;
-  if (dist(h, c) > F.leashRadius || lowHealth(sim)) return false;
+  if (h.crafting || h.delveAction || h.action?.type === 'delve') return false;
+  if (dist(h, c) > F.leashRadius || lowHealth(sim, h)) return false;
   if (h.needs.thirst < 30 || h.needs.hunger < 30) return false;
   if (h.fleeing || h.action?.type === 'flee' || h.action?.type === 'fight') return false;
   if (predatorNear(sim, h, 7) || predatorNear(sim, c, 5)) return false;
@@ -252,39 +251,38 @@ function canStart(sim) {
 
   const fire = findCampFire(sim);
   if (fire && !isLowFire(T, fire)) return false;
-  if (alternativeFuel(sim)) return false;
+  if (alternativeFuel(sim, h)) return false;
   const lit = Boolean(fire);
   if (canFuelCamp(T, inv, lit)) return false;
 
   const need = fuelRequirements(T, lit);
   const sticks = inv.stick || 0;
   // Only suppress the night return when there is a safe way to get the missing materials.
-  if (sticks < need.stick && !targets(sim, 'stick').length) return false;
-  if (!lit && (inv.flint || 0) < need.flint && !targets(sim, 'flint').length) return false;
-  const first = nextGather(sim, null);
+  if (sticks < need.stick && !targets(sim, 'stick', h).length) return false;
+  if (!lit && (inv.flint || 0) < need.flint && !targets(sim, 'flint', h).length) return false;
+  const first = nextGather(sim, null, h);
   if (!first) return false;
-  if (criticalWarmth(sim, first.targetPos)) return false;
+  if (criticalWarmth(sim, first.targetPos, h)) return false;
   return true;
 }
 
 // Called once per decision, before scoring, so the AI and planner see the same fuel state.
-export function prepareFuelRun(sim) {
-  const h = sim.human;
-  if (!h.fuelRun && canStart(sim)) {
+export function prepareFuelRun(sim, agent = sim.human) {
+  const h = agent;
+  if (!h.fuelRun && canStart(sim, h)) {
     h.fuelRun = { phase: 'gather', startTick: sim.tick, target: null, campX: sim.world.camp.x, campY: sim.world.camp.y };
   }
-  return fuelContext(sim);
+  return fuelContext(sim, h);
 }
 
-export function fuelContext(sim) {
-  const h = sim.human;
+export function fuelContext(sim, agent = sim.human) {
+  const h = agent;
   const run = h.fuelRun;
   if (!run) return null;
   return { active: true, phase: run.phase, suppressReturn: run.phase === 'gather' };
 }
 
-function finish(sim, settled = false) {
-  const h = sim.human;
+function finish(sim, settled = false, h = sim.human) {
   h.fuelRun = null;
   h.committed = null;
   if (settled && isDuskOrNight(sim.tuning, sim.isNight, sim.dayProgress)) {
@@ -293,8 +291,8 @@ function finish(sim, settled = false) {
   }
 }
 
-function threatResponse(sim, decision, decided) {
-  const T = sim.tuning, h = sim.human;
+function threatResponse(sim, decision, decided, h) {
+  const T = sim.tuning;
   const combat = a => a && (a.type === 'flee' || a.type === 'fight');
   if (combat(decided)) return decided;
   if (combat(decision.chosen)) return decision.chosen;
@@ -315,8 +313,8 @@ function threatResponse(sim, decision, decided) {
 // Final override after planning and legacy commitment.
 // After bringing fuel home, stay at camp for a while instead of
 // alternating between optional gathering and returning to camp.
-function settle(sim, decision, decided, trace) {
-  const T = sim.tuning, h = sim.human, c = sim.world.camp;
+function settle(sim, decision, decided, trace, h) {
+  const T = sim.tuning, c = sim.world.camp;
   if (!h.fuelSettled) return decided;
   if (!c || h.caveIndex != null || !fuelConfig(T).enabled || !isDuskOrNight(T, sim.isNight, sim.dayProgress) || sim.tick > (h.fuelSettledUntil || 0)) {
     h.fuelSettled = false;
@@ -353,17 +351,17 @@ function settle(sim, decision, decided, trace) {
   return a;
 }
 
-export function applyFuelRun(sim, decision, decided, trace) {
-  if (!sim.human.fuelRun) return settle(sim, decision, decided, trace);
-  return applyActiveFuelRun(sim, decision, decided, trace);
+export function applyFuelRun(sim, decision, decided, trace, agent = sim.human) {
+  if (!agent.fuelRun) return settle(sim, decision, decided, trace, agent);
+  return applyActiveFuelRun(sim, decision, decided, trace, agent);
 }
 
-function applyActiveFuelRun(sim, decision, decided, trace) {
-  const T = sim.tuning, F = fuelConfig(T), h = sim.human, c = sim.world.camp;
+function applyActiveFuelRun(sim, decision, decided, trace, h) {
+  const T = sim.tuning, F = fuelConfig(T), c = sim.world.camp;
   const run = h.fuelRun;
   if (!run) return decided;
 
-  let threat = threatResponse(sim, decision, decided);
+  let threat = threatResponse(sim, decision, decided, h);
   // After a threat interrupts the run, wait until predators are well clear before resuming.
   if (threat) run.threatened = true;
   if (run.threatened) {
@@ -380,7 +378,7 @@ function applyActiveFuelRun(sim, decision, decided, trace) {
   };
 
   if (!F.enabled || !c || h.caveIndex != null || c.x !== run.campX || c.y !== run.campY) {
-    finish(sim);
+    finish(sim, false, h);
     return decided;
   }
 
@@ -391,35 +389,35 @@ function applyActiveFuelRun(sim, decision, decided, trace) {
   // The fire is now well supplied: finish the run once he is back at camp.
   if (lit && !isLowFire(T, fire) && run.phase !== 'return') {
     if (dist(h, c) <= (T.camp?.radius ?? 3.4)) {
-      finish(sim, true);
-      return settle(sim, decision, decided, trace);
+      finish(sim, true, h);
+      return settle(sim, decision, decided, trace, h);
     }
     run.phase = 'return';
     run.done = true;
   }
 
   let exit = null;
-  if (dist(h, c) > F.leashRadius) exit = abandon(sim, 'beyond leash');
-  else if (lowHealth(sim)) exit = abandon(sim, 'low health');
+  if (dist(h, c) > F.leashRadius) exit = abandon(sim, 'beyond leash', null, h);
+  else if (lowHealth(sim, h)) exit = abandon(sim, 'low health', null, h);
   else if (h.needs.thirst < 25 || h.needs.hunger < 25) {
     h.fuelRun = null;
     h.fuelCooldownUntil = sim.tick + F.abandonCooldownTicks;
     h.lastFuelExit = { reason: 'critical food or water', tick: sim.tick };
     return decided;
-  } else if (sim.tick - run.startTick > F.maxTicks) exit = abandon(sim, 'timed out');
+  } else if (sim.tick - run.startTick > F.maxTicks) exit = abandon(sim, 'timed out', null, h);
 
   if (exit) return threat ? threat : set(exit, 'abandoned: ' + h.lastFuelExit.reason);
 
   if (run.phase === 'gather') {
     if (!isDuskOrNight(T, sim.isNight, sim.dayProgress)) {
-      finish(sim);
+      finish(sim, false, h);
       return decided;
     }
-    const next = nextGather(sim, run);
+    const next = nextGather(sim, run, h);
     if (next) {
-      const warm = criticalWarmth(sim, next.targetPos);
+      const warm = criticalWarmth(sim, next.targetPos, h);
       if (warm) {
-        const a = abandon(sim, 'critical temperature', warm);
+        const a = abandon(sim, 'critical temperature', warm, h);
         return threat ? threat : set(a, 'abandoned: critical temperature');
       }
       run.target = { type: next.type, targetId: next.targetId, treeTx: next.treeTx, treeTy: next.treeTy };
@@ -430,7 +428,7 @@ function applyActiveFuelRun(sim, decision, decided, trace) {
     // No more safe fuel, or enough has been collected.
     const enough = lit ? (inv.stick || 0) >= 1 : canFuelCamp(T, inv, false);
     if (!enough) {
-      const a = abandon(sim, 'no safe fuel left');
+      const a = abandon(sim, 'no safe fuel left', null, h);
       return threat ? threat : set(a, 'abandoned: no safe fuel left');
     }
     run.phase = 'return';
@@ -443,29 +441,29 @@ function applyActiveFuelRun(sim, decision, decided, trace) {
   // Return phase: never turn back for more fuel unless a failed lighting attempt used it up.
   if (run.done) {
     if (dist(h, c) <= (T.camp?.radius ?? 3.4)) {
-      finish(sim, true);
-      return settle(sim, decision, decided, trace);
+      finish(sim, true, h);
+      return settle(sim, decision, decided, trace, h);
     }
-    return set(action(sim, { type: 'return_camp', targetPos: { x: c.x, y: c.y }, label: 'Return to camp', beliefKey: 'camp|is|safe' }), 'return to camp');
+    return set(action(sim, { type: 'return_camp', targetPos: { x: c.x, y: c.y }, label: 'Return to camp', beliefKey: 'camp|is|safe' }, h), 'return to camp');
   }
 
   if (lit && !isLowFire(T, fire)) {
     if (dist(h, c) <= (T.camp?.radius ?? 3.4)) {
-      finish(sim, true);
-      return settle(sim, decision, decided, trace);
+      finish(sim, true, h);
+      return settle(sim, decision, decided, trace, h);
     }
-    return set(action(sim, { type: 'return_camp', targetPos: { x: c.x, y: c.y }, label: 'Return to camp', beliefKey: 'camp|is|safe' }), 'return to camp');
+    return set(action(sim, { type: 'return_camp', targetPos: { x: c.x, y: c.y }, label: 'Return to camp', beliefKey: 'camp|is|safe' }, h), 'return to camp');
   }
 
   const enough = lit ? (inv.stick || 0) >= 1 : canFuelCamp(T, inv, false);
   if (!enough) {
-    if (isDuskOrNight(T, sim.isNight, sim.dayProgress) && nextGather(sim, null)) {
+    if (isDuskOrNight(T, sim.isNight, sim.dayProgress) && nextGather(sim, null, h)) {
       run.phase = 'gather';
-      const next = nextGather(sim, run);
+      const next = nextGather(sim, run, h);
       run.target = { type: next.type, targetId: next.targetId, treeTx: next.treeTx, treeTy: next.treeTy };
       return set(next, 'gather more fuel after failed attempt');
     }
-    const a = abandon(sim, 'not enough fuel');
+    const a = abandon(sim, 'not enough fuel', null, h);
     return set(a, 'abandoned: not enough fuel');
   }
 
@@ -475,33 +473,33 @@ function applyActiveFuelRun(sim, decision, decided, trace) {
       type: 'return_camp', targetPos: { x: spot.x, y: spot.y },
       label: lit ? 'Bring fuel back to camp fire' : 'Bring fuel back to camp',
       beliefKey: 'camp|is|safe'
-    }), 'return with fuel');
+    }, h), 'return with fuel');
   }
 
   if (lit) {
     return set(action(sim, {
       type: 'return_camp', refuelFire: true, targetPos: { x: fire.x, y: fire.y },
       label: 'Refuel camp fire', beliefKey: 'stick|fuel|fire'
-    }), 'refuel camp fire');
+    }, h), 'refuel camp fire');
   }
 
-  const known = hasDiscovery(sim.memory, 'fire');
+  const known = hasDiscovery(h.memory, 'fire');
   const craft = action(sim, {
     type: known ? 'craft' : 'experiment', recipeId: 'fire',
     targetPos: { x: c.x, y: c.y }, craftSpot: null,
     label: known ? 'Relight camp fire' : 'Relight fire at camp?',
     beliefKey: 'fire|craft|-'
-  });
-  if (cooled(sim, craft)) {
-    const a = abandon(sim, 'cannot light fire');
+  }, h);
+  if (cooled(sim, craft, h)) {
+    const a = abandon(sim, 'cannot light fire', null, h);
     return set(a, 'abandoned: cannot light fire');
   }
   return set(craft, 'light camp fire');
 }
 
 // Add carried sticks to a burning camp fire.
-export function refuelCampFire(sim) {
-  const T = sim.tuning, F = fuelConfig(T), h = sim.human;
+export function refuelCampFire(sim, agent = sim.human) {
+  const T = sim.tuning, F = fuelConfig(T), h = agent;
   const fire = findCampFire(sim);
   if (!fire || !((h.inventory.stick || 0) > 0)) return false;
   const count = Math.min(h.inventory.stick, F.refuelSticks);

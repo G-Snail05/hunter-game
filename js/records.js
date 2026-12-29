@@ -170,16 +170,20 @@ export function applyRun(records, run) {
 }
 
 export function runSummary(sim, runId) {
-  const mastered = Object.values(sim.memory?.beliefs || {}).filter(b => b.mastered).length;
+  const agents = (sim.agents && sim.agents.length) ? sim.agents : [sim.human];
+  const keys = new Set();
+  for (const h of agents) for (const [k, b] of Object.entries(h.memory?.beliefs || {})) if (b.mastered) keys.add(k);
+  const alive = agents.some(h => h.alive);
+  const lastDead = agents.find(h => !h.alive);
   return {
     runId,
     seed: sim.seed,
     biome: sim.spawnBiome || sim.biomeId || null,
     daysSurvived: Number((sim.tick / sim.tuning.sim.dayLengthTicks).toFixed(2)),
     dayReached: sim.day,
-    ended: !sim.human.alive,
-    cause: sim.human.alive ? null : (sim.human.causeOfDeath || null),
-    mastered
+    ended: !alive,
+    cause: alive ? null : (lastDead?.causeOfDeath || null),
+    mastered: keys.size
   };
 }
 
@@ -195,7 +199,8 @@ export function createRecordsTracker({ storage = defaultStorage(), now = () => D
   }
 
   function sync(sim) {
-    if (!sim || !sim.memory) return { events: [], changed: false };
+    const agents = sim?.agents?.length ? sim.agents : (sim?.human ? [sim.human] : []);
+    if (!sim || !agents.length || !agents[0].memory) return { events: [], changed: false };
     if (sim !== lastSim) {
       lastSim = sim;
       runId = newRunId(sim);
@@ -207,24 +212,29 @@ export function createRecordsTracker({ storage = defaultStorage(), now = () => D
     const ensure = () => { if (!records) records = loadRecords(storage); return records; };
     const meta = { seed: sim.seed, biome: sim.spawnBiome || sim.biomeId || null };
 
-    for (const ev of (sim.memory.masteryEvents || [])) {
-      events.push(ev);
-      const b = sim.memory.beliefs[ev.key];
-      if (ev.type === 'mastered' && b) {
-        const res = applyMasteredBelief(ensure(), b, { ...meta, day: ev.day ?? dayForTick(ev.tick, sim.tuning) });
-        records = res.records;
-        changed = changed || res.changed;
-      } else if (ev.type === 'revoked') {
-        const res = removeBeliefFromRecords(ensure(), ev.key);
-        records = res.records;
-        changed = changed || res.changed;
+    for (const h of agents) {
+      const mem = h.memory;
+      if (!mem) continue;
+      const list = mem.masteryEvents || [];
+      for (const ev of list) {
+        events.push(ev);
+        const b = mem.beliefs[ev.key];
+        if (ev.type === 'mastered' && b) {
+          const res = applyMasteredBelief(ensure(), b, { ...meta, day: ev.day ?? dayForTick(ev.tick, sim.tuning) });
+          records = res.records;
+          changed = changed || res.changed;
+        } else if (ev.type === 'revoked') {
+          const res = removeBeliefFromRecords(ensure(), ev.key);
+          records = res.records;
+          changed = changed || res.changed;
+        }
       }
+      if (list.length) mem.masteryEvents = [];
     }
-    if (events.length) sim.memory.masteryEvents = [];
 
     // Best runs: refresh about once per game day, and when the life ends.
     const dayLen = sim.tuning.sim.dayLengthTicks;
-    const ended = !sim.human.alive;
+    const ended = !agents.some(h => h.alive);
     if (sim.tick - lastRunWriteTick >= dayLen || (ended && lastRunWriteTick !== -2)) {
       const run = runSummary(sim, runId);
       if (run.daysSurvived >= 1 || ended) {

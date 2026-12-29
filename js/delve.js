@@ -15,24 +15,34 @@ const FORGES = ['pickaxe_iron', 'axe_iron', 'spear_tip_iron', 'knife_iron', 'ham
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const count = (o, k) => Number(o?.[k] || 0);
 
+
+let activeAgent = null;
+function ag(sim) { return activeAgent || sim.human; }
+function withAgent(sim, agent, fn) {
+  const prev = activeAgent;
+  activeAgent = agent || ag(sim);
+  try { return fn(activeAgent); }
+  finally { activeAgent = prev; }
+}
+
 function log(sim, text, kind = 'info') {
   sim.log.unshift({ tick: sim.tick, day: sim.day, text, kind });
   const limit = sim.tuning.sim.logHistoryLimit || 80;
   if (sim.log.length > limit) sim.log.length = limit;
 }
 function popup(sim, text, color = '#ffe58f') {
-  sim.popups.push({ x: sim.human.x, y: sim.human.y - .8, text, color, ttl: 28 });
+  sim.popups.push({ x: ag(sim).x, y: ag(sim).y - .8, text, color, ttl: 28 });
 }
 function label(sim, id) {
   return sim.tuning.items[id]?.label || sim.tuning.recipes[id]?.label || id;
 }
 function observe(sim, subject, relation, object) {
-  recordObservation(sim.memory, {
+  recordObservation(ag(sim).memory, {
     subject, relation, object, success: true, value: .9,
-    tick: sim.tick, intelligence: sim.human.stats.intelligence, tuning: sim.tuning
+    tick: sim.tick, intelligence: ag(sim).stats.intelligence, tuning: sim.tuning
   });
 }
-function fx(sim, base, x, y, fps, frames, cave = sim.human.caveIndex ?? null) {
+function fx(sim, base, x, y, fps, frames, cave = ag(sim).caveIndex ?? null) {
   sim.world.caveFx ||= [];
   sim.world.caveFx.push({ base, x, y, fps, frames, start: sim.tick, cave });
 }
@@ -60,9 +70,10 @@ export function caveFront(sim, index) {
 }
 
 // One axe strike against the boards. Returns true if the strike landed.
-export function chopCaveMouth(sim, index) {
+export function chopCaveMouth(sim, index, agent = null) {
+  return withAgent(sim, agent, () => {
   ensureCaves(sim);
-  const h = sim.human, m = sim.world.caveMouths[index];
+  const h = ag(sim), m = sim.world.caveMouths[index];
   if (!m || m.state === 'open') return false;
   const axe = bestTool(h.inventory, 'axe');
   if (!axe) return false;
@@ -75,19 +86,19 @@ export function chopCaveMouth(sim, index) {
   h.facing = 'up';
   fx(sim, 'fx_plank_break', m.tx + 1, m.ty + .35, 10, 4, null);
   emitSound(sim, 'sfx_plank_break');
-  wearTool(sim, axe, 1);
+  wearTool(sim, axe, 1, ag(sim));
   h.needs.stamina = Math.max(0, h.needs.stamina - 2);
-  markSeen(sim.memory, 'places', 'cave_mouth', sim.tick);
+  markSeen(ag(sim).memory, 'places', 'cave_mouth', sim.tick);
   if (m.plankHp <= 0) {
     m.state = 'open';
     const cave = sim.world.caves[index];
-    if (!sim.memory.discoveries.cave_first_opened) {
-      recordDiscovery(sim.memory, 'cave_first_opened', 'Opened a boarded cave', sim.tick, sim.day);
+    if (!ag(sim).memory.discoveries.cave_first_opened) {
+      recordDiscovery(ag(sim).memory, 'cave_first_opened', 'Opened a boarded cave', sim.tick, sim.day);
       emitSound(sim, 'sfx_discovery');
       cave.items.push({ kind: 'pickaxe_stone', qty: 1, x: cave.entrance.x + 1, y: 3, readyAt: sim.tick });
       sim.world.firstOpenedCave = index;
     }
-    recordDiscovery(sim.memory, 'cave_opened_' + index, 'Opened the ' + caveLabel(cave.kind).toLowerCase(), sim.tick, sim.day);
+    recordDiscovery(ag(sim).memory, 'cave_opened_' + index, 'Opened the ' + caveLabel(cave.kind).toLowerCase(), sim.tick, sim.day);
     log(sim, 'Chopped through the boards and opened a ' + caveLabel(cave.kind).toLowerCase() + '!', 'milestone');
     popup(sim, 'Cave opened!', '#ffd166');
     observe(sim, axe, 'chop', 'cave_mouth');
@@ -95,11 +106,13 @@ export function chopCaveMouth(sim, index) {
     m.state = 'damaged';
   }
   return true;
+});
 }
 
-export function enterCave(sim, index) {
+export function enterCave(sim, index, agent = null) {
+  return withAgent(sim, agent, () => {
   ensureCaves(sim);
-  const h = sim.human, m = sim.world.caveMouths[index];
+  const h = ag(sim), m = sim.world.caveMouths[index];
   if (!m || m.state !== 'open') return false;
   const front = caveFront(sim, index);
   if (dist(h, front) > 1.6) return false;
@@ -121,10 +134,12 @@ export function enterCave(sim, index) {
   emitSound(sim, 'sfx_cave_enter');
   discoverCave(sim);
   return true;
+});
 }
 
-export function exitCave(sim) {
-  const h = sim.human, cave = currentCave(sim);
+export function exitCave(sim, agent = null) {
+  return withAgent(sim, agent, () => {
+  const h = ag(sim), cave = currentCave(sim, ag(sim));
   if (!cave) return false;
   const front = caveFront(sim, cave.index);
   h.caveIndex = null;
@@ -139,31 +154,35 @@ export function exitCave(sim) {
   log(sim, 'Came back out of the ' + caveLabel(cave.kind).toLowerCase() + '.', 'info');
   emitSound(sim, 'sfx_cave_exit');
   return true;
+});
 }
 
-export function lightCaveTorch(sim) {
-  const h = sim.human;
-  if (hasLitTorch(sim)) return true;
+export function lightCaveTorch(sim, agent = null) {
+  return withAgent(sim, agent, () => {
+  const h = ag(sim);
+  if (hasLitTorch(sim, ag(sim))) return true;
   if (count(h.inventory, 'cave_torch') <= 0) return false;
   h.inventory.cave_torch -= 1;
   h.caveTorchTicks = sim.tuning.caves.torchTicks;
   log(sim, 'Lit a torch to see deeper into the cave.', 'info');
   return true;
+});
 }
 
 export function caveCellAllowed(sim, cave, x, y) {
   if (!caveWalkable(cave, x, y)) return false;
-  if (hasLitTorch(sim)) return true;
+  if (hasLitTorch(sim, ag(sim))) return true;
   return y < cave.deepStartY;
 }
 
-export function discoverCave(sim) {
-  const cave = currentCave(sim);
+export function discoverCave(sim, agent = null) {
+  return withAgent(sim, agent, () => {
+  const cave = currentCave(sim, ag(sim));
   if (!cave) return;
-  const h = sim.human, mem = sim.memory;
+  const h = ag(sim), mem = ag(sim).memory;
   markSeen(mem, 'places', 'cave_interior', sim.tick);
   markSeen(mem, 'places', 'cave_entrance_inside', sim.tick);
-  const r = hasLitTorch(sim) ? sim.tuning.caves.torchRadius : sim.tuning.caves.daylightRadius;
+  const r = hasLitTorch(sim, ag(sim)) ? sim.tuning.caves.torchRadius : sim.tuning.caves.daylightRadius;
   for (let y = Math.floor(h.y - r); y <= Math.floor(h.y + r); y++) {
     for (let x = Math.floor(h.x - r); x <= Math.floor(h.x + r); x++) {
       if (Math.hypot(x + .5 - h.x, y + .5 - h.y) > r + .5) continue;
@@ -179,20 +198,24 @@ export function discoverCave(sim) {
       markSeen(mem, 'places', 'cave_' + d.type + (d.wall ? '_wall' : ''), sim.tick);
     }
   }
+});
 }
 
-export function pickaxeFor(sim, deposit) {
-  const h = sim.human, C = sim.tuning.caves;
+export function pickaxeFor(sim, deposit, agent = null) {
+  return withAgent(sim, agent, () => {
+  const h = ag(sim), C = sim.tuning.caves;
   const need = C.deposits[deposit.type]?.tier || 1;
   for (const id of ['pickaxe_iron', 'pickaxe_stone']) {
     if (count(h.inventory, id) > 0 && C.pickaxes[id].tier >= need) return id;
   }
   return null;
+});
 }
 
-export function mineStrike(sim, deposit) {
-  const cave = currentCave(sim);
-  const h = sim.human, C = sim.tuning.caves;
+export function mineStrike(sim, deposit, agent = null) {
+  return withAgent(sim, agent, () => {
+  const cave = currentCave(sim, ag(sim));
+  const h = ag(sim), C = sim.tuning.caves;
   if (!cave || !deposit || !cave.deposits.includes(deposit) || deposit.state === 'depleted') return false;
   const pick = pickaxeFor(sim, deposit);
   if (!pick) return false;
@@ -206,7 +229,7 @@ export function mineStrike(sim, deposit) {
   emitSound(sim, deposit.type === 'obsidian' ? 'sfx_mine_obsidian' : 'sfx_mine_rock');
   fx(sim, 'fx_mine_chips_' + deposit.type, ix, iy, 10, 4);
   h.needs.stamina = Math.max(0, h.needs.stamina - 1);
-  wearTool(sim, pick, C.pickaxes[pick].wear);
+  wearTool(sim, pick, C.pickaxes[pick].wear, ag(sim));
   if (deposit.hits >= total) {
     deposit.state = 'depleted';
     const tps = sim.tuning.sim.ticksPerSecond;
@@ -225,28 +248,31 @@ export function mineStrike(sim, deposit) {
     deposit.state = 'cracked';
   }
   return true;
+});
 }
 
-export function collectCaveItem(sim, item) {
-  const cave = currentCave(sim), h = sim.human;
+export function collectCaveItem(sim, item, agent = null) {
+  return withAgent(sim, agent, () => {
+  const cave = currentCave(sim, ag(sim)), h = ag(sim);
   if (!cave || !cave.items.includes(item) || sim.tick < (item.readyAt || 0)) return false;
   if (Math.hypot(h.x - (item.x + .5), h.y - (item.y + .5)) > 1.5) return false;
-  const firstPick = item.kind === 'pickaxe_stone' && !sim.memory.discoveries.pickaxe_stone_found;
+  const firstPick = item.kind === 'pickaxe_stone' && !ag(sim).memory.discoveries.pickaxe_stone_found;
   if (!firstPick && !canCarry(sim.tuning, h.inventory, item.kind, item.qty)) return false;
   const had = count(h.inventory, item.kind);
   h.inventory[item.kind] = had + item.qty;
-  if (firstPick || (!had && item.kind.startsWith('pickaxe'))) noteToolMade(sim, item.kind);
+  if (firstPick || (!had && item.kind.startsWith('pickaxe'))) noteToolMade(sim, item.kind, ag(sim));
   cave.items.splice(cave.items.indexOf(item), 1);
   emitSound(sim, 'sfx_pickup');
-  markSeen(sim.memory, 'items', item.kind, sim.tick);
+  markSeen(ag(sim).memory, 'items', item.kind, sim.tick);
   popup(sim, '+' + (item.qty > 1 ? item.qty + ' ' : '') + label(sim, item.kind), '#f4d35e');
   if (firstPick) {
-    recordDiscovery(sim.memory, 'pickaxe_stone_found', 'Abandoned Stone Pickaxe', sim.tick, sim.day);
-    recordDiscovery(sim.memory, 'pickaxe_stone', 'Stone Pickaxe', sim.tick, sim.day);
+    recordDiscovery(ag(sim).memory, 'pickaxe_stone_found', 'Abandoned Stone Pickaxe', sim.tick, sim.day);
+    recordDiscovery(ag(sim).memory, 'pickaxe_stone', 'Stone Pickaxe', sim.tick, sim.day);
     log(sim, 'Found an abandoned Stone Pickaxe in the cave. Learned how to craft a Stone Pickaxe!', 'discovery');
     emitSound(sim, 'sfx_discovery');
   }
   return true;
+});
 }
 
 // ---------- Camp storage and workshop ----------
@@ -259,19 +285,24 @@ function stores(camp) {
   return out;
 }
 
-export function available(sim, kind) {
-  let n = count(sim.human.inventory, kind);
+export function available(sim, kind, agent = null) {
+  return withAgent(sim, agent, () => {
+  let n = count(ag(sim).inventory, kind);
   for (const s of stores(sim.world.camp)) n += count(s, kind);
   return n;
+});
 }
 
-export function atCamp(sim, extra = 0) {
+export function atCamp(sim, extra = 0, agent = null) {
+  return withAgent(sim, agent, () => {
   const c = sim.world.camp;
-  return Boolean(c && sim.human.caveIndex == null && dist(sim.human, c) <= (sim.tuning.camp?.radius ?? 3.4) + extra);
+  return Boolean(c && ag(sim).caveIndex == null && dist(ag(sim), c) <= (sim.tuning.camp?.radius ?? 3.4) + extra);
+});
 }
 
-export function storeMinerals(sim) {
-  const c = sim.world.camp, h = sim.human;
+export function storeMinerals(sim, agent = null) {
+  return withAgent(sim, agent, () => {
+  const c = sim.world.camp, h = ag(sim);
   if (!c || !atCamp(sim)) return false;
   c.minerals ||= {};
   let moved = 0;
@@ -299,6 +330,7 @@ export function storeMinerals(sim) {
     h.lastMineralStoreTick = sim.tick;
   }
   return moved > 0;
+});
 }
 
 function optionsFor(recipe) {
@@ -308,23 +340,27 @@ function optionsFor(recipe) {
   return opts;
 }
 
-export function delveRecipeLock(sim, recipeId) {
+export function delveRecipeLock(sim, recipeId, agent = null) {
+  return withAgent(sim, agent, () => {
   const r = sim.tuning.recipes[recipeId];
   if (!r) return 'Unknown recipe';
   if (!recipeUnlocked(sim.tuning, stageLevel(sim), recipeId)) return 'Not unlocked at this stage';
-  if (r.requiresDiscovery && !sim.memory.discoveries[r.requiresDiscovery]) return 'Find a Stone Pickaxe in a cave first';
+  if (r.requiresDiscovery && !ag(sim).memory.discoveries[r.requiresDiscovery]) return 'Find a Stone Pickaxe in a cave first';
   if (r.requiresStructure && !sim.world.camp?.[r.requiresStructure]) return 'Requires ' + label(sim, r.requiresStructure);
   return null;
+});
 }
 
-export function chooseDelveInputs(sim, recipeId, includeStorage = true) {
+export function chooseDelveInputs(sim, recipeId, includeStorage = true, agent = null) {
+  return withAgent(sim, agent, () => {
   const r = sim.tuning.recipes[recipeId];
   if (!r) return null;
   const opts = recipeId === 'axe' ? [r.inputs, { stone: 1, stick: 1, fibre: 2 }] : optionsFor(r);
   for (const o of opts) {
-    if (Object.entries(o).every(([k, q]) => (includeStorage ? available(sim, k) : count(sim.human.inventory, k)) >= q)) return o;
+    if (Object.entries(o).every(([k, q]) => (includeStorage ? available(sim, k) : count(ag(sim).inventory, k)) >= q)) return o;
   }
   return null;
+});
 }
 
 function workshopSpot(sim, kind) {
@@ -350,7 +386,8 @@ function workshopSpot(sim, kind) {
   return { x: c.x + .8, y: c.y + .8 };
 }
 
-export function placeWorkshop(sim, recipeId) {
+export function placeWorkshop(sim, recipeId, agent = null) {
+  return withAgent(sim, agent, () => {
   const c = sim.world.camp, T = sim.tuning;
   if (!c) return false;
   if (recipeId === 'fire_pit_coal') {
@@ -364,18 +401,20 @@ export function placeWorkshop(sim, recipeId) {
       id: sim.world.nextId++, x: p.x, y: p.y, kind: 'coal_pit', isCampFire: true,
       ttl: F.coalFuelTicks * F.burnMultiplier + (old ? Math.max(0, old.ttl) : 0)
     });
-    markSeen(sim.memory, 'places', 'fire', sim.tick);
+    markSeen(ag(sim).memory, 'places', 'fire', sim.tick);
     emitSound(sim, 'sfx_fire_ignite');
   } else if (recipeId === 'furnace' || recipeId === 'anvil') {
     if (c[recipeId]) return false;
     c[recipeId] = workshopSpot(sim, recipeId);
   } else return false;
-  markSeen(sim.memory, 'items', recipeId, sim.tick);
+  markSeen(ag(sim).memory, 'items', recipeId, sim.tick);
   return true;
+});
 }
 
-export function fuelFirePit(sim, fuel = null) {
-  const c = sim.world.camp, h = sim.human, F = sim.tuning.caves.firePit;
+export function fuelFirePit(sim, fuel = null, agent = null) {
+  return withAgent(sim, agent, () => {
+  const c = sim.world.camp, h = ag(sim), F = sim.tuning.caves.firePit;
   if (!c?.firePit || !atCamp(sim)) return false;
   const choices = fuel ? [fuel] : ['coal', 'stick', 'log'];
   const k = choices.find(id => ['coal', 'stick', 'log'].includes(id) && available(sim, id) > 0);
@@ -391,10 +430,11 @@ export function fuelFirePit(sim, fuel = null) {
   fire.ttl += base * F.burnMultiplier;
   observe(sim, k, 'fuel', 'fire_pit_coal');
   return true;
+});
 }
 
 function consume(sim, inputs) {
-  const h = sim.human;
+  const h = ag(sim);
   for (const [k, q] of Object.entries(inputs)) {
     let left = q;
     for (const s of [h.inventory, ...stores(sim.world.camp)]) {
@@ -405,8 +445,9 @@ function consume(sim, inputs) {
   }
 }
 
-export function craftDelve(sim, recipeId) {
-  const r = sim.tuning.recipes[recipeId], h = sim.human, c = sim.world.camp;
+export function craftDelve(sim, recipeId, agent = null) {
+  return withAgent(sim, agent, () => {
+  const r = sim.tuning.recipes[recipeId], h = ag(sim), c = sim.world.camp;
   if (!r || delveRecipeLock(sim, recipeId)) return false;
   if (r.requiresCamp && !atCamp(sim)) return false;
   if (['fire_pit_coal', 'furnace', 'anvil'].includes(recipeId) && c?.[recipeId === 'fire_pit_coal' ? 'firePit' : recipeId]) return false;
@@ -425,16 +466,16 @@ export function craftDelve(sim, recipeId) {
   } else {
     const qty = r.outputCount || 1;
     h.inventory[r.output] = count(h.inventory, r.output) + qty;
-    markSeen(sim.memory, 'items', r.output, sim.tick);
-    noteToolMade(sim, r.output);
+    markSeen(ag(sim).memory, 'items', r.output, sim.tick);
+    noteToolMade(sim, r.output, ag(sim));
   }
   if (recipeId === 'iron_ingot') h.delveStats.smelted++;
   if (r.requiresStructure === 'anvil') {
     h.delveStats.forged++;
     const hammer = bestTool(h.inventory, 'hammer');
-    if (hammer) wearTool(sim, hammer, 1);
+    if (hammer) wearTool(sim, hammer, 1, ag(sim));
   }
-  const newlyDiscovered = recordDiscovery(sim.memory, recipeId, r.label, sim.tick, sim.day);
+  const newlyDiscovered = recordDiscovery(ag(sim).memory, recipeId, r.label, sim.tick, sim.day);
   emitSound(sim, craftSound({ ...r, id: recipeId }));
   if (newlyDiscovered) emitSound(sim, 'sfx_discovery');
 
@@ -442,11 +483,13 @@ export function craftDelve(sim, recipeId) {
   log(sim, (recipeId === 'iron_ingot' ? 'Smelted an Iron Ingot.' : r.requiresStructure === 'anvil' ? 'Forged ' + r.label + '.' : 'Made ' + r.label + '.'), 'craft');
   popup(sim, r.label, '#f4d35e');
   return true;
+});
 }
 
 // Decide the next useful workshop recipe, including ones whose basic materials are missing.
-export function nextWorkshopGoal(sim) {
-  const c = sim.world.camp, inv = sim.human.inventory;
+export function nextWorkshopGoal(sim, agent = null) {
+  return withAgent(sim, agent, () => {
+  const c = sim.world.camp, inv = ag(sim).inventory;
   if (!c) return null;
   const a = k => available(sim, k);
   const goals = [];
@@ -467,7 +510,7 @@ export function nextWorkshopGoal(sim) {
     if (!count(inv, 'knife_obsidian')) goals.push('knife_obsidian');
     if (count(inv, 'bow') > 0 && a('arrow_obsidian') < 3) goals.push('arrows_obsidian');
   }
-  if (sim.memory.discoveries.pickaxe_stone_found && !bestTool(inv, 'pickaxe')) goals.push('pickaxe_stone');
+  if (ag(sim).memory.discoveries.pickaxe_stone_found && !bestTool(inv, 'pickaxe')) goals.push('pickaxe_stone');
 
   for (const id of goals) {
     if (delveRecipeLock(sim, id)) continue;
@@ -486,12 +529,13 @@ export function nextWorkshopGoal(sim) {
     }
   }
   return null;
+});
 }
 
 // ---------- Movement ----------
 
 function caveMove(sim, goal, dt, returning = false) {
-  const h = sim.human, cave = currentCave(sim);
+  const h = ag(sim), cave = currentCave(sim, ag(sim));
   const hx = Math.floor(h.x), hy = Math.floor(h.y);
   const goals = Array.isArray(goal) ? goal : [goal];
   if (goals.some(g => g.x === hx && g.y === hy)) {
@@ -502,7 +546,7 @@ function caveMove(sim, goal, dt, returning = false) {
     stepCave(sim, tx, ty, dt);
     return Math.hypot(tx - h.x, ty - h.y) < .08;
   }
-  const key = goals.map(g => g.x + ',' + g.y).join(';') + (hasLitTorch(sim) ? ':l' : ':d');
+  const key = goals.map(g => g.x + ',' + g.y).join(';') + (hasLitTorch(sim, ag(sim)) ? ':l' : ':d');
   let p = h.cavePath;
   if (!p || p.key !== key || p.i >= p.nodes.length) {
     const allowed = (x, y) => returning ? caveWalkable(cave, x, y) : caveCellAllowed(sim, cave, x, y);
@@ -543,7 +587,7 @@ function restrictedPath(cave, sx, sy, isGoal, allowed) {
 }
 
 function stepCave(sim, tx, ty, dt) {
-  const h = sim.human, cave = currentCave(sim);
+  const h = ag(sim), cave = currentCave(sim, ag(sim));
   const dx = tx - h.x, dy = ty - h.y, d = Math.hypot(dx, dy);
   if (d <= 0) return;
   const tile = caveTile(cave, Math.floor(h.x), Math.floor(h.y));
@@ -555,8 +599,9 @@ function stepCave(sim, tx, ty, dt) {
   else { h.x += dx / d * speed; h.y += dy / d * speed; }
 }
 
-export function returnReason(sim) {
-  const h = sim.human, n = h.needs, C = sim.tuning.caves, R = C.returnNeeds;
+export function returnReason(sim, agent = null) {
+  return withAgent(sim, agent, () => {
+  const h = ag(sim), n = h.needs, C = sim.tuning.caves, R = C.returnNeeds;
   if (n.hunger < R.hunger) return 'hunger';
   if (n.thirst < R.thirst) return 'thirst';
   if (n.sleep < R.sleep) return 'sleep';
@@ -564,7 +609,7 @@ export function returnReason(sim) {
   if (n.health < Math.min(R.health, h.stats.maxHealth * .45)) return 'health';
   if (n.stamina < 12) return 'stamina';
   if (carryWeight(sim.tuning, h.inventory) >= carryCapacity(sim.tuning) * C.packFullFraction) return 'pack full';
-  const cave = currentCave(sim);
+  const cave = currentCave(sim, ag(sim));
   if (cave) {
     const deep = Math.floor(h.y) >= cave.deepStartY;
     if (deep) {
@@ -575,6 +620,7 @@ export function returnReason(sim) {
     }
   }
   return null;
+});
 }
 
 export function exitCells(cave) {
@@ -589,8 +635,8 @@ function setLabel(h, act, text) {
 function beginReturn(sim, act, reason) {
   act.mode = 'leave';
   act.reason = reason;
-  sim.human.cavePath = null;
-  sim.human.mineAnim = null;
+  ag(sim).cavePath = null;
+  ag(sim).mineAnim = null;
   const why = {
     hunger: 'hungry', thirst: 'thirsty', sleep: 'tired', cold: 'cold', health: 'hurt',
     stamina: 'out of breath', 'pack full': 'pack full', torch: 'torch burning low',
@@ -600,7 +646,7 @@ function beginReturn(sim, act, reason) {
 }
 
 function nearestDeposit(sim, cave) {
-  const h = sim.human;
+  const h = ag(sim);
   let best = null;
   const allowed = (x, y) => caveCellAllowed(sim, cave, x, y);
   for (const d of cave.deposits) {
@@ -620,7 +666,7 @@ function nearestDeposit(sim, cave) {
 }
 
 function executeInside(sim, act, dt) {
-  const h = sim.human, cave = currentCave(sim), C = sim.tuning.caves;
+  const h = ag(sim), cave = currentCave(sim, ag(sim)), C = sim.tuning.caves;
 
   if (act.mode !== 'leave') {
     let reason = returnReason(sim);
@@ -676,8 +722,8 @@ function executeInside(sim, act, dt) {
   }
 
   // Light a carried torch before venturing beyond the entrance.
-  if (!hasLitTorch(sim) && count(h.inventory, 'cave_torch') > 0) lightCaveTorch(sim);
-  if (!hasLitTorch(sim) && (h.heldTorchUntil || 0) <= sim.tick) {
+  if (!hasLitTorch(sim, ag(sim)) && count(h.inventory, 'cave_torch') > 0) lightCaveTorch(sim);
+  if (!hasLitTorch(sim, ag(sim)) && (h.heldTorchUntil || 0) <= sim.tick) {
     // Without a torch, only mine what daylight reaches.
   }
 
@@ -685,7 +731,7 @@ function executeInside(sim, act, dt) {
   if (!d || d.state === 'depleted' || !pickaxeFor(sim, d)) {
     const next = nearestDeposit(sim, cave);
     if (!next) {
-      beginReturn(sim, act, hasLitTorch(sim) ? 'done' : 'torch');
+      beginReturn(sim, act, hasLitTorch(sim, ag(sim)) ? 'done' : 'torch');
       return;
     }
     d = next.d;
@@ -736,7 +782,7 @@ function executeInside(sim, act, dt) {
 // ---------- Surface AI ----------
 
 function healthy(sim, start = false) {
-  const h = sim.human, n = h.needs;
+  const h = ag(sim), n = h.needs;
   if (start) {
     return n.hunger >= 55 && n.thirst >= 55 && n.sleep >= 45 && n.temp >= 42 &&
       n.health >= h.stats.maxHealth * .6 && n.stamina >= 30;
@@ -746,7 +792,7 @@ function healthy(sim, start = false) {
 }
 
 function danger(sim) {
-  const h = sim.human;
+  const h = ag(sim);
   return sim.world.animals.some(a => {
     if (!a.alive) return false;
     const def = sim.tuning.animals[a.kind];
@@ -755,15 +801,16 @@ function danger(sim) {
   });
 }
 
-export function chooseCave(sim) {
+export function chooseCave(sim, agent = null) {
+  return withAgent(sim, agent, () => {
   ensureCaves(sim);
-  const h = sim.human;
+  const h = ag(sim);
   let best = null;
   for (const [i, m] of sim.world.caveMouths.entries()) {
     const cave = sim.world.caves[i];
     if (h.caveAvoid?.[i] > sim.tick) continue;
     const front = caveFront(sim, i);
-    const first = !sim.memory.discoveries.pickaxe_stone_found;
+    const first = !ag(sim).memory.discoveries.pickaxe_stone_found;
     const useful = cave.deposits.filter(d => d.state !== 'depleted' && (first || pickaxeFor(sim, d))).length;
     const hasPick = cave.items.some(i => i.kind === 'pickaxe_stone');
     if (!useful && !hasPick) continue;
@@ -776,10 +823,11 @@ export function chooseCave(sim) {
     if (!best || score < best.score) best = { i, score };
   }
   return best ? best.i : null;
+});
 }
 
 function groundItem(sim, kind) {
-  const h = sim.human;
+  const h = ag(sim);
   let best = null, bd = Infinity;
   for (const it of sim.world.items) {
     if (it.kind !== kind) continue;
@@ -805,8 +853,9 @@ function craftAction(sim, id) {
   return newAction(sim, 'craft', { craftId: id, label: (id === 'iron_ingot' ? 'Smelt iron' : r.requiresStructure === 'anvil' ? 'Forge ' + r.label.toLowerCase() : 'Make ' + r.label.toLowerCase()), ticks: 0 });
 }
 
-export function chooseDelveAction(sim) {
-  const h = sim.human, inv = h.inventory, c = sim.world.camp;
+export function chooseDelveAction(sim, agent = null) {
+  return withAgent(sim, agent, () => {
+  const h = ag(sim), inv = h.inventory, c = sim.world.camp;
   if (stageLevel(sim) < 4 || !sim.tuning.caves) return null;
   ensureCaves(sim);
 
@@ -848,7 +897,7 @@ export function chooseDelveAction(sim) {
     return null;
   }
 
-  const found = Boolean(sim.memory.discoveries.pickaxe_stone_found);
+  const found = Boolean(ag(sim).memory.discoveries.pickaxe_stone_found);
   if (found && !bestTool(inv, 'pickaxe')) {
     if (chooseDelveInputs(sim, 'pickaxe_stone', true)) return craftAction(sim, 'pickaxe_stone');
     for (const k of ['stone', 'stick', 'fibre']) {
@@ -882,16 +931,20 @@ export function chooseDelveAction(sim) {
     label: m.state === 'open' ? 'Delve into the ' + caveLabel(sim.world.caves[index].kind).toLowerCase() : 'Investigate a cave entrance',
     targetPos: caveFront(sim, index)
   });
+});
 }
 
-export function delveReady(sim) {
-  const h = sim.human;
+export function delveReady(sim, agent = null) {
+  return withAgent(sim, agent, () => {
+  const h = ag(sim);
   return healthy(sim, true) && !danger(sim) && !((h.delveCheckUntil || 0) > sim.tick);
+});
 }
 
 // Called after the normal decision. Survival and combat keep priority on the surface.
-export function controlDelve(sim) {
-  const h = sim.human;
+export function controlDelve(sim, agent = null) {
+  return withAgent(sim, agent, () => {
+  const h = ag(sim);
   if (h.caveIndex != null) {
     if (!h.action || h.action.type !== 'delve' || !['inside', 'leave'].includes(h.action.mode)) {
       h.action = newAction(sim, 'inside', { label: 'Exploring the cave' });
@@ -941,6 +994,7 @@ export function controlDelve(sim) {
     h.path = null;
     h.thought = next.label;
   } else h.delveCheckUntil = sim.tick + 30;
+});
 }
 
 function clearWorkshop(sim) {
@@ -949,15 +1003,16 @@ function clearWorkshop(sim) {
 }
 
 function finish(sim, cooldown = 0) {
-  const h = sim.human;
+  const h = ag(sim);
   h.action = null;
   h.path = null;
   clearWorkshop(sim);
   if (cooldown) h.delveCooldownUntil = sim.tick + cooldown;
 }
 
-export function executeDelve(sim, dt, moveToward) {
-  const h = sim.human, act = h.action, T = sim.tuning;
+export function executeDelve(sim, dt, moveToward, agent = null) {
+  return withAgent(sim, agent, () => {
+  const h = ag(sim), act = h.action, T = sim.tuning;
   if (!act) return;
   ensureCaves(sim);
   if (h.caveIndex != null) {
@@ -970,7 +1025,7 @@ export function executeDelve(sim, dt, moveToward) {
     if (!c) { finish(sim, T.caves.tripCooldownTicks); return; }
     if (dist(h, c) > 1.6) {
       setLabel(h, act, 'Returning to camp');
-      moveToward(sim, c.x, c.y, dt, 1);
+      moveToward(sim, c.x, c.y, dt, 1, ag(sim));
       return;
     }
     if (act.forceStore) {
@@ -991,12 +1046,12 @@ export function executeDelve(sim, dt, moveToward) {
     const idx = sim.world.items.findIndex(i => i.id === act.itemId);
     if (idx < 0) { finish(sim); return; }
     const it = sim.world.items[idx];
-    if (dist(h, it) > .8) { moveToward(sim, it.x, it.y, dt, 1); return; }
+    if (dist(h, it) > .8) { moveToward(sim, it.x, it.y, dt, 1, ag(sim)); return; }
     if (canCarry(T, h.inventory, it.kind, 1)) {
       sim.world.items.splice(idx, 1);
       emitSound(sim, 'sfx_pickup');
       h.inventory[it.kind] = count(h.inventory, it.kind) + 1;
-      markSeen(sim.memory, 'items', it.kind, sim.tick);
+      markSeen(ag(sim).memory, 'items', it.kind, sim.tick);
       popup(sim, '+' + label(sim, it.kind), '#f4d35e');
       finish(sim);
     } else finish(sim, 100);
@@ -1011,7 +1066,7 @@ export function executeDelve(sim, dt, moveToward) {
       const station = r?.requiresStructure ? c[r.requiresStructure] : null;
       const target = station || c;
       if (dist(h, target) > (station ? 1.5 : 1.8)) {
-        moveToward(sim, target.x, target.y, dt, 1);
+        moveToward(sim, target.x, target.y, dt, 1, ag(sim));
         return;
       }
       if (station) face(h, station.x, station.y);
@@ -1044,10 +1099,10 @@ export function executeDelve(sim, dt, moveToward) {
     if (!m) { finish(sim); return; }
     const front = caveFront(sim, i);
     if (dist(h, front) > .3) {
-      moveToward(sim, front.x, front.y, dt, 1);
+      moveToward(sim, front.x, front.y, dt, 1, ag(sim));
       return;
     }
-    markSeen(sim.memory, 'places', 'cave_mouth', sim.tick);
+    markSeen(ag(sim).memory, 'places', 'cave_mouth', sim.tick);
     if (m.state !== 'open') {
       if (!bestTool(h.inventory, 'axe')) { finish(sim, 100); return; }
       setLabel(h, act, 'Chopping away the cave boards');
@@ -1069,10 +1124,12 @@ export function executeDelve(sim, dt, moveToward) {
     return;
   }
   finish(sim);
+});
 }
 
-export function updateDelve(sim) {
-  const h = sim.human, w = sim.world;
+export function updateDelve(sim, agent = null) {
+  return withAgent(sim, agent, () => {
+  const h = ag(sim), w = sim.world;
   if (w.caveFx?.length) {
     const tps = sim.tuning.sim.ticksPerSecond;
     w.caveFx = w.caveFx.filter(f => (sim.tick - f.start) / tps < f.frames / f.fps);
@@ -1090,14 +1147,16 @@ export function updateDelve(sim) {
   if (w.camp?.furnace?.smelting && !(h.action?.type === 'delve' && h.action.craftId === 'iron_ingot')) {
     w.camp.furnace.smelting = false;
   }
+});
 }
 
-export function delvePlanInfo(sim) {
-  const c = sim.world.camp, h = sim.human;
+export function delvePlanInfo(sim, agent = null) {
+  return withAgent(sim, agent, () => {
+  const c = sim.world.camp, h = ag(sim);
   const opened = (sim.world.caveMouths || []).some(m => m.state === 'open');
   const s = h.delveStats || { mined: 0, smelted: 0, forged: 0, trips: 0 };
   if (!opened) return { step: 'investigate', label: 'Investigate a cave entrance', value: 0 };
-  if (!sim.memory.discoveries.pickaxe_stone_found) return { step: 'investigate', label: 'Enter the cave and look for tools', value: 0 };
+  if (!ag(sim).memory.discoveries.pickaxe_stone_found) return { step: 'investigate', label: 'Enter the cave and look for tools', value: 0 };
   const work = nextWorkshopGoal(sim);
   if (work?.ready) {
     const r = sim.tuning.recipes[work.id];
@@ -1106,12 +1165,14 @@ export function delvePlanInfo(sim) {
     return { step: 'build', label: 'Make ' + r.label.toLowerCase(), value: s.built || 0, recipe: work.id };
   }
   return { step: 'mine', label: count(h.inventory, 'pickaxe_iron') ? 'Delve and mine iron and obsidian' : 'Delve and mine coal and iron', value: s.mined };
+});
 }
 
-export function delveTaskDone(sim, t) {
-  const d = t.cond, h = sim.human, s = h.delveStats || {};
+export function delveTaskDone(sim, t, agent = null) {
+  return withAgent(sim, agent, () => {
+  const d = t.cond, h = ag(sim), s = h.delveStats || {};
   switch (d.step) {
-    case 'investigate': return Boolean(sim.memory.discoveries.pickaxe_stone_found);
+    case 'investigate': return Boolean(ag(sim).memory.discoveries.pickaxe_stone_found);
     case 'mine': return (s.mined || 0) >= d.start + 2;
     case 'smelt': return (s.smelted || 0) > d.start;
     case 'forge': return (s.forged || 0) > d.start;
@@ -1119,10 +1180,11 @@ export function delveTaskDone(sim, t) {
       const c = sim.world.camp;
       if (d.recipe === 'fire_pit_coal') return Boolean(c?.firePit);
       if (d.recipe === 'furnace' || d.recipe === 'anvil') return Boolean(c?.[d.recipe]);
-      return Boolean(sim.memory.discoveries[d.recipe]) && (t.workTicks > 0 || !nextWorkshopGoal(sim));
+      return Boolean(ag(sim).memory.discoveries[d.recipe]) && (t.workTicks > 0 || !nextWorkshopGoal(sim));
     }
     default: return false;
   }
+});
 }
 
 // Kept for callers that need a plain cave route.

@@ -68,8 +68,8 @@ function log(sim, text, kind = 'info') {
   if (sim.log.length > limit) sim.log.length = limit;
 }
 
-export function ensureToolState(sim) {
-  const h = sim.human;
+export function ensureToolState(sim, agent = sim.human) {
+  const h = agent;
   if (!h.durability) h.durability = {};
   if (h.waterskinWater == null) h.waterskinWater = 0;
   if (!h.skills.fishing) h.skills.fishing = { uses: 0, level: 0 };
@@ -80,31 +80,34 @@ export function ensureToolState(sim) {
   }
 }
 
-export function toolDurability(sim, id) {
-  ensureToolState(sim);
-  if ((sim.human.inventory[id] || 0) <= 0) return 0;
-  return sim.human.durability[id] ?? (maxDurability(sim.tuning, id));
+export function toolDurability(sim, id, agent = sim.human) {
+  const h = agent;
+  ensureToolState(sim, h);
+  if ((h.inventory[id] || 0) <= 0) return 0;
+  return h.durability[id] ?? (maxDurability(sim.tuning, id));
 }
 
-export function wearPenalty(sim, id) {
+export function wearPenalty(sim, id, agent = sim.human) {
+  const h = agent;
   const C = cfg(sim);
-  const d = toolDurability(sim, id);
-  if ((sim.human.inventory[id] || 0) <= 0) return 0;
+  const d = toolDurability(sim, id, h);
+  if ((h.inventory[id] || 0) <= 0) return 0;
   if (d <= (C.wornBelow ?? 35)) return C.wornPenalty ?? 0.08;
   return 0;
 }
 
-export function noteToolMade(sim, id) {
+export function noteToolMade(sim, id, agent = sim.human) {
   if (!WEAR_TOOLS.includes(id)) return;
-  ensureToolState(sim);
-  sim.human.durability[id] = maxDurability(sim.tuning, id);
+  const h = agent;
+  ensureToolState(sim, h);
+  h.durability[id] = maxDurability(sim.tuning, id);
 }
 
-export function wearTool(sim, id, amount) {
+export function wearTool(sim, id, amount, agent = sim.human) {
   if (!WEAR_TOOLS.includes(id)) return;
-  const h = sim.human;
+  const h = agent;
   if ((h.inventory[id] || 0) <= 0) return;
-  ensureToolState(sim);
+  ensureToolState(sim, h);
   const C = cfg(sim);
   const before = h.durability[id] ?? (C.maxDurability ?? 100);
   const wearMult = sim.tuning.combat?.enabled ? (sim.tuning.combat.survival?.[sim.spawnBiome]?.toolWear ?? 1) : 1;
@@ -124,9 +127,9 @@ function repairMaterial(sim, id) {
   return (cfg(sim).repairMaterial || {})[id] || 'stick';
 }
 
-export function repairTool(sim, id) {
-  const h = sim.human;
-  ensureToolState(sim);
+export function repairTool(sim, id, agent = sim.human) {
+  const h = agent;
+  ensureToolState(sim, h);
   if (!sim.world.camp) return false;
   const camp = sim.world.camp;
   if (dist(h.x, h.y, camp.x, camp.y) > (sim.tuning.camp?.radius ?? 3.4) + 0.4) return false;
@@ -153,28 +156,29 @@ export function markCarcass(sim, animal) {
   animal.carcassStage = 'dead';
 }
 
-export function skinDuration(sim) {
+export function skinDuration(sim, agent = sim.human) {
+  const h = agent;
   const C = cfg(sim);
-  const level = sim.human.skills?.skinning?.level || 0;
+  const level = h.skills?.skinning?.level || 0;
   const base = C.skinSeconds ?? 3.2;
   const sec = Math.max(1.1, base * (1 - level * 0.12));
-  const k = bestTool(sim.human.inventory, 'knife');
-  const worn = k ? wearPenalty(sim, k) : 0;
+  const k = bestTool(h.inventory, 'knife');
+  const worn = k ? wearPenalty(sim, k, h) : 0;
   const upgrade = k && k !== 'knife' ? (k === 'knife_obsidian' ? .7 : .8) : 1;
   return Math.max(1, Math.round(sec * (1 + worn) * upgrade * sim.tuning.sim.ticksPerSecond));
 }
 
-function addItem(sim, kind, n) {
+function addItem(sim, kind, n, agent = sim.human) {
   if (n <= 0) return;
-  const h = sim.human;
+  const h = agent;
   h.inventory[kind] = (h.inventory[kind] || 0) + n;
-  markSeen(sim.memory, 'items', kind, sim.tick);
+  markSeen(h.memory, 'items', kind, sim.tick);
 }
 
-export function finishSkin(sim, animal) {
+export function finishSkin(sim, animal, agent = sim.human) {
   const T = sim.tuning;
   const C = cfg(sim);
-  const h = sim.human;
+  const h = agent;
   const def = T.animals[animal.kind];
   const knifeId = bestTool(h.inventory, 'knife');
   const knife = Boolean(knifeId);
@@ -182,17 +186,17 @@ export function finishSkin(sim, animal) {
   let meat = def.meatCount || 1;
   if (animal.spoiled) meat = Math.max(1, Math.floor(meat / 2));
   if (!knife) meat = Math.max(1, meat - (C.noKnifeMeatLoss ?? 0));
-  addItem(sim, 'meat_raw', meat);
+  addItem(sim, 'meat_raw', meat, h);
 
   let hide = 0;
   if (def.hide > 0 && !animal.spoiled) {
     if (knife) hide = def.hide;
     else if (sim.rng.chance(C.noKnifeHideChance ?? 0.5)) hide = Math.max(1, Math.floor(def.hide / 2) || 1);
   }
-  addItem(sim, 'hide', hide);
+  addItem(sim, 'hide', hide, h);
 
   const fatBase = T.camp2?.fatFromKill?.[animal.kind] ?? (def.meatCount >= 2 ? 1 : 0);
-  if (knife && fatBase > 0 && !animal.spoiled) addItem(sim, 'fat', fatBase);
+  if (knife && fatBase > 0 && !animal.spoiled) addItem(sim, 'fat', fatBase, h);
 
   let bones = 0;
   if (knife && !animal.spoiled) {
@@ -200,11 +204,11 @@ export function finishSkin(sim, animal) {
     const hi = C.boneMax ?? 3;
     bones = sim.rng.int(lo, hi);
     if (level >= 2 && bones < hi) bones += 0;
-    addItem(sim, 'bone', bones);
+    addItem(sim, 'bone', bones, h);
   }
 
-  if (knife) wearTool(sim, knifeId || 'knife', C.wearSkin ?? 4);
-  addSkillUseLocal(sim, 'skinning');
+  if (knife) wearTool(sim, knifeId || 'knife', C.wearSkin ?? 4, h);
+  addSkillUseLocal(sim, 'skinning', h);
 
   sim.skinsDone = (sim.skinsDone || 0) + 1;
   animal.carcass = false;
@@ -216,15 +220,15 @@ export function finishSkin(sim, animal) {
   if (fatBase && knife && !animal.spoiled) bits.push('fat');
   if (bones) bits.push(`${bones} bone${bones === 1 ? '' : 's'}`);
   log(sim, `Skinned a ${def.label} carcass${knife ? '' : ' without a knife'} (${bits.join(', ')}). A skeleton is left behind.`, 'hunt');
-  recordObservation(sim.memory, {
+  recordObservation(h.memory, {
     subject: knife ? knifeId : 'hands', relation: 'skin', object: animal.kind,
     success: true, value: knife ? 0.86 : 0.55,
     tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
   });
 }
 
-function addSkillUseLocal(sim, skillId) {
-  const sk = sim.human.skills?.[skillId];
+function addSkillUseLocal(sim, skillId, agent = sim.human) {
+  const sk = agent.skills?.[skillId];
   if (!sk) return;
   const c = sim.tuning.skills?.[skillId] || {};
   sk.uses += 1;
@@ -286,9 +290,9 @@ export function fishNearby(sim, x, y) {
   return n;
 }
 
-export function fishingSuccess(sim, x, y) {
+export function fishingSuccess(sim, x, y, agent = sim.human) {
   const C = cfg(sim);
-  const level = sim.human.skills?.fishing?.level || 0;
+  const level = agent.skills?.fishing?.level || 0;
   const near = fishNearby(sim, x, y);
   let p = (C.fishBaseSuccess ?? 0.28) + level * (C.fishSkillBonus ?? 0.12) + Math.min(3, near) * (C.fishNearbyBonus ?? 0.14);
   p -= wearPenalty(sim, 'fishing_rod');
@@ -296,9 +300,9 @@ export function fishingSuccess(sim, x, y) {
   return Math.max(0.05, Math.min(0.95, p));
 }
 
-export function fillWaterskin(sim) {
-  const h = sim.human;
-  ensureToolState(sim);
+export function fillWaterskin(sim, agent = sim.human) {
+  const h = agent;
+  ensureToolState(sim, h);
   if ((h.inventory.waterskin || 0) <= 0) return false;
   const cap = cfg(sim).waterskinCapacity ?? 3;
   if (h.waterskinWater >= cap) return false;
@@ -307,9 +311,9 @@ export function fillWaterskin(sim) {
   return true;
 }
 
-export function drinkWaterskin(sim) {
-  const h = sim.human;
-  ensureToolState(sim);
+export function drinkWaterskin(sim, agent = sim.human) {
+  const h = agent;
+  ensureToolState(sim, h);
   if ((h.inventory.waterskin || 0) <= 0 || h.waterskinWater <= 0) return false;
   h.waterskinWater -= 1;
   h.needs.thirst = Math.min(100, h.needs.thirst + (cfg(sim).waterskinDrink ?? 28));
@@ -318,26 +322,29 @@ export function drinkWaterskin(sim) {
   return true;
 }
 
-export function hammerSpeed(sim) {
-  const id = bestTool(sim.human.inventory, 'hammer');
+export function hammerSpeed(sim, agent = sim.human) {
+  const h = agent;
+  const id = bestTool(h.inventory, 'hammer');
   if (!id) return 1;
-  const worn = wearPenalty(sim, id);
+  const worn = wearPenalty(sim, id, h);
   return (cfg(sim).hammerBuildFactor ?? 0.72) * (id === 'hammer_iron' ? .85 : id === 'hammer_obsidian' ? .92 : 1) * (1 + worn);
 }
 
-export function needleFactor(sim) {
-  if ((sim.human.inventory.bone_needle || 0) <= 0) return { duration: 1, success: 0 };
-  const worn = wearPenalty(sim, 'bone_needle');
+export function needleFactor(sim, agent = sim.human) {
+  const h = agent;
+  if ((h.inventory.bone_needle || 0) <= 0) return { duration: 1, success: 0 };
+  const worn = wearPenalty(sim, 'bone_needle', h);
   return {
     duration: (cfg(sim).needleDurationFactor ?? 0.7) * (1 + worn),
     success: (cfg(sim).needleSuccessBonus ?? 0.12) * (1 - worn)
   };
 }
 
-export function rootBonus(sim, plantKind) {
+export function rootBonus(sim, plantKind, agent = sim.human) {
   if (plantKind !== 'root') return 0;
-  if ((sim.human.inventory.digging_stick || 0) <= 0) return 0;
-  const worn = wearPenalty(sim, 'digging_stick');
+  const h = agent;
+  if ((h.inventory.digging_stick || 0) <= 0) return 0;
+  const worn = wearPenalty(sim, 'digging_stick', h);
   return (cfg(sim).digRootBonus ?? 8) * (1 - worn);
 }
 
@@ -456,25 +463,25 @@ export function toolsCandidates(inputs, mem, tuning, pushCandidate) {
   }
 }
 
-export function executeToolsAction(sim, act, dt, moveToward) {
-  const h = sim.human;
+export function executeToolsAction(sim, act, dt, moveToward, agent = sim.human) {
+  const h = agent;
   const C = cfg(sim);
-  ensureToolState(sim);
+  ensureToolState(sim, h);
 
   if (act.type === 'skin') {
     const animal = sim.world.animals.find(a => a.id === act.targetId && a.carcass && !a.skinned);
     if (!animal) { h.action = null; return; }
     if (dist(h.x, h.y, animal.x, animal.y) > 1.15) {
-      moveToward(sim, animal.x, animal.y, dt, 1.0);
+      moveToward(sim, animal.x, animal.y, dt, 1.0, h);
       return;
     }
     h.pose = 'skin';
     h.poseTimer = 6;
-    h.skinning = h.skinning && h.skinning.id === animal.id ? h.skinning : { id: animal.id, ticks: 0, duration: skinDuration(sim) };
+    h.skinning = h.skinning && h.skinning.id === animal.id ? h.skinning : { id: animal.id, ticks: 0, duration: skinDuration(sim, h) };
     h.skinning.ticks += 1;
     h.thought = `Skinning… ${Math.min(100, Math.round(h.skinning.ticks / h.skinning.duration * 100))}%`;
     if (h.skinning.ticks < h.skinning.duration) return;
-    finishSkin(sim, animal);
+    finishSkin(sim, animal, h);
     h.skinning = null;
     h.action = null;
     return;
@@ -483,7 +490,7 @@ export function executeToolsAction(sim, act, dt, moveToward) {
   if (act.type === 'fish_rod') {
     if ((h.inventory.fishing_rod || 0) <= 0 || !act.targetPos) { h.action = null; return; }
     if (dist(h.x, h.y, act.targetPos.x, act.targetPos.y) > 1.15) {
-      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0);
+      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0, h);
       return;
     }
     h.pose = 'fish';
@@ -491,11 +498,11 @@ export function executeToolsAction(sim, act, dt, moveToward) {
     h.fishing.ticks += 1;
     h.thought = 'Fishing…';
     if (h.fishing.ticks < h.fishing.duration) return;
-    const p = fishingSuccess(sim, h.x, h.y);
-    wearTool(sim, 'fishing_rod', C.wearFish ?? 3);
-    addSkillUseLocal(sim, 'fishing');
+    const p = fishingSuccess(sim, h.x, h.y, h);
+    wearTool(sim, 'fishing_rod', C.wearFish ?? 3, h);
+    addSkillUseLocal(sim, 'fishing', h);
     if (sim.rng.chance(p)) {
-      addItem(sim, 'fish_raw', 1);
+      addItem(sim, 'fish_raw', 1, h);
       emitSound(sim, 'sfx_pickup');
       // Catch a nearby fish so water fish are actually removed when caught.
       let best = null, bd = C.fishRadius ?? 6;
@@ -510,14 +517,14 @@ export function executeToolsAction(sim, act, dt, moveToward) {
         best.carcass = false;
       }
       log(sim, 'Caught a raw fish with the fishing rod.', 'hunt');
-      recordObservation(sim.memory, {
+      recordObservation(h.memory, {
         subject: 'fishing_rod', relation: 'catch', object: 'fish',
         success: true, value: 0.84,
         tick: sim.tick, intelligence: h.stats.intelligence, tuning: sim.tuning
       });
     } else {
       log(sim, 'The fishing rod came up empty.', 'info');
-      recordObservation(sim.memory, {
+      recordObservation(h.memory, {
         subject: 'fishing_rod', relation: 'catch', object: 'fish',
         success: false, value: -0.1,
         tick: sim.tick, intelligence: h.stats.intelligence, tuning: sim.tuning
@@ -531,16 +538,16 @@ export function executeToolsAction(sim, act, dt, moveToward) {
   if (act.type === 'fill_waterskin') {
     if (!act.targetPos) { h.action = null; return; }
     if (dist(h.x, h.y, act.targetPos.x, act.targetPos.y) > 1.15) {
-      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0);
+      moveToward(sim, act.targetPos.x, act.targetPos.y, dt, 1.0, h);
       return;
     }
-    fillWaterskin(sim);
+    fillWaterskin(sim, h);
     h.action = null;
     return;
   }
 
   if (act.type === 'drink_waterskin') {
-    drinkWaterskin(sim);
+    drinkWaterskin(sim, h);
     h.action = null;
     return;
   }
@@ -549,7 +556,7 @@ export function executeToolsAction(sim, act, dt, moveToward) {
     const camp = sim.world.camp;
     if (!camp) { h.action = null; return; }
     if (dist(h.x, h.y, camp.x, camp.y) > (sim.tuning.camp?.radius ?? 3.4)) {
-      moveToward(sim, camp.x, camp.y, dt, 1.0);
+      moveToward(sim, camp.x, camp.y, dt, 1.0, h);
       return;
     }
     const id = act.toolId;
@@ -558,7 +565,7 @@ export function executeToolsAction(sim, act, dt, moveToward) {
       camp.basket.items[mat] -= 1;
       h.inventory[mat] = (h.inventory[mat] || 0) + 1;
     }
-    repairTool(sim, id);
+    repairTool(sim, id, h);
     h.action = null;
   }
 }

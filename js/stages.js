@@ -62,35 +62,43 @@ export function taskUnlocked(sim, t) {
   return true;
 }
 
+function teamAgents(sim) {
+  return (sim.agents && sim.agents.length) ? sim.agents : [sim.human];
+}
+
 function has(sim, key) {
-  const h = sim.human, c = sim.world.camp, inv = h.inventory;
+  const agents = teamAgents(sim), c = sim.world.camp;
   switch (key) {
-    case 'fire': return Boolean(c || sim.world.fires.length || sim.memory?.discoveries?.fire);
+    case 'fire': return Boolean(c || sim.world.fires.length || agents.some(h => h.memory?.discoveries?.fire));
     case 'camp': return Boolean(c);
-    case 'water': return h.needs.thirst >= 95 || (h.waterskinWater || 0) > 0 || Boolean(sim.memory?.beliefs?.['water|drink|-']?.trials > 0);
-    case 'food': return h.needs.hunger >= 95 || ['meat_raw', 'meat_cooked', 'meat_dried', 'fish_raw', 'fish_cooked'].some(k => (inv[k] || 0) + storageCount(c, k) > 0);
-    case 'shelter': return Boolean(c?.tent || c?.bed || h.wearingClothing);
+    case 'water': return agents.some(h => h.needs.thirst >= 95 || (h.waterskinWater || 0) > 0 || Boolean(h.memory?.beliefs?.['water|drink|-']?.trials > 0));
+    case 'food': return ['meat_raw', 'meat_cooked', 'meat_dried', 'fish_raw', 'fish_cooked'].some(k => storageCount(c, k) > 0) || agents.some(h => h.needs.hunger >= 95 || ['meat_raw', 'meat_cooked', 'meat_dried', 'fish_raw', 'fish_cooked'].some(k => (h.inventory[k] || 0) > 0));
+    case 'shelter': return Boolean(c?.tent || c?.bed || agents.some(h => h.wearingClothing));
     case 'tent': return Boolean(c?.tent);
-    case 'basicTool': return (inv.spear || 0) > 0 || (inv.knife || 0) > 0 || (inv.axe || 0) > 0;
+    case 'basicTool': return agents.some(h => (h.inventory.spear || 0) > 0 || (h.inventory.knife || 0) > 0 || (h.inventory.axe || 0) > 0);
     case 'storage': return Boolean(c?.basket || c?.rack);
     case 'basket': return Boolean(c?.basket);
     case 'drying_rack': return Boolean(c?.rack);
     case 'walls': return Boolean(c && perimeterProgress(sim).complete);
     case 'torches': return (c?.torches?.length || 0) > 0;
-    default: return (inv[key] || 0) > 0;
+    default: return agents.some(h => (h.inventory[key] || 0) > 0);
   }
+}
+
+function teamIntel(sim) {
+  return Math.max(...teamAgents(sim).map(h => h.stats?.intelligence ?? 0));
 }
 
 function intelBlocked(sim, recipe) {
   if (!recipe) return false;
   const min = sim.tuning.crafting?.minIntel?.[recipe];
-  return min !== undefined && sim.human.stats.intelligence < min;
+  return min !== undefined && teamIntel(sim) < min;
 }
 
 export function requiredGreenDays(sim, def = stageDef(sim.tuning, stageLevel(sim))) {
   if (!def?.advance) return 0;
   const T = sim.tuning;
-  const intel = sim.human.stats.intelligence;
+  const intel = teamIntel(sim);
   const mid = T.planner?.midIntel ?? 4;
   const mult = intel < mid ? (T.stages.lowIntelDayMultiplier ?? 1.5) : 1;
   return def.advance.greenDays * mult;
@@ -106,7 +114,7 @@ export function stageProgress(sim) {
     const done = r.any.some(k => st.achieved[k]);
     let fallback = false;
     if (!done && r.fallback && daysHere >= r.fallback.afterDays) {
-      const lowIntel = sim.human.stats.intelligence < (T.planner?.midIntel ?? 4);
+      const lowIntel = teamIntel(sim) < (T.planner?.midIntel ?? 4);
       const blocked = (r.recipes || []).length > 0 && (lowIntel || r.recipes.every(id => intelBlocked(sim, id)));
       if (blocked && r.fallback.any.some(k => st.achieved[k])) fallback = true;
     }
@@ -154,9 +162,11 @@ export function updateStages(sim) {
     st.history.push({ level: next.level, tick: sim.tick, day: sim.day });
     const text = 'Reached stage ' + next.level + ': ' + next.name + '. ' + (next.journal || '');
     const entry = { tick: sim.tick, day: sim.day, text: text.trim(), stage: next.level };
-    if (sim.memory.planner) {
-      sim.memory.planner.journal.unshift(entry);
-      if (sim.memory.planner.journal.length > 20) sim.memory.planner.journal.length = 20;
+    for (const h of teamAgents(sim)) {
+      if (h.memory?.planner) {
+        h.memory.planner.journal.unshift(entry);
+        if (h.memory.planner.journal.length > 20) h.memory.planner.journal.length = 20;
+      }
     }
     sim.log.unshift({ tick: sim.tick, day: sim.day, text: entry.text, kind: 'milestone' });
     emitSound(sim, 'sfx_stage_up');

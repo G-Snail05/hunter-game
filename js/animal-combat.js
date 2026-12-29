@@ -51,7 +51,7 @@ export function animalReceiveDamage(sim, a, dmg) {
   return dmg;
 }
 
-export function provokeAnimal(sim, a) {
+export function provokeAnimal(sim, a, agent = sim.human) {
   const cfg = sim.tuning.animals[a.kind]?.combat;
   if (!sim.tuning.combat?.enabled || !a.combat || !cfg?.charge || a.hp <= 0) return;
   if (!(a.chargeUntil > sim.tick)) {
@@ -59,8 +59,8 @@ export function provokeAnimal(sim, a) {
   }
   a.chargeUntil = sim.tick + cfg.charge.durationTicks;
   a.state = 'hunt';
-  a.targetX = sim.human.x;
-  a.targetY = sim.human.y;
+  a.targetX = agent.x;
+  a.targetY = agent.y;
 }
 
 // Retaliation depends on the animal's own reach and aggression versus the weapon's reach.

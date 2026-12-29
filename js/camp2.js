@@ -86,9 +86,9 @@ function dropGround(sim, kind, x, y) {
   sim.world.items.push({ id: sim.world.nextId++, kind, x, y, droppedTick: sim.tick });
 }
 
-export function enforceCarryLimit(sim) {
+export function enforceCarryLimit(sim, agent = sim.human) {
   const T = sim.tuning;
-  const h = sim.human;
+  const h = agent;
   const cap = carryCapacity(T);
   if (carryWeight(T, h.inventory) <= cap + 1e-6) return;
   const camp = sim.world.camp;
@@ -173,9 +173,12 @@ function spoilList(sim, counts, agesHolder, where) {
 }
 
 export function updateSpoilage(sim) {
-  const h = sim.human;
-  h.foodAges ||= {};
-  spoilList(sim, h.inventory, h, 'in the pack');
+  const agents = (sim.agents && sim.agents.length) ? sim.agents : [sim.human];
+  for (const h of agents) {
+    if (!h.alive) continue;
+    h.foodAges ||= {};
+    spoilList(sim, h.inventory, h, 'in the pack');
+  }
   const camp = sim.world.camp;
   if (camp?.basket) {
     camp.basket.items ||= {};
@@ -228,9 +231,9 @@ function basketWeight(sim, basket) {
   return carryWeight(sim.tuning, basket.items || {});
 }
 
-export function depositSurplus(sim) {
+export function depositSurplus(sim, agent = sim.human) {
   const camp = sim.world.camp;
-  const h = sim.human;
+  const h = agent;
   if (!camp || (!camp.basket && !camp.rack)) return false;
   const C = cfg(sim);
   const keep = C.keepCarried || { stick: 2, flint: 1, spear: 1, knife: 1, axe: 1, bow: 1, meat_cooked: 1, meat_raw: 1, meat_dried: 1 };
@@ -274,7 +277,7 @@ export function depositSurplus(sim) {
   }
   if (moved > 0) {
     pushLogSafe(sim, 'Stored surplus at camp.', 'camp');
-    recordObservation(sim.memory, {
+    recordObservation(h.memory, {
       subject: camp.basket ? 'basket' : 'drying_rack', relation: 'store', object: 'camp',
       success: true, value: 0.7, tick: sim.tick, intelligence: h.stats.intelligence, tuning: sim.tuning
     });
@@ -282,9 +285,9 @@ export function depositSurplus(sim) {
   return moved > 0;
 }
 
-export function withdrawNeeded(sim, kind) {
+export function withdrawNeeded(sim, kind, agent = sim.human) {
   const camp = sim.world.camp;
-  const h = sim.human;
+  const h = agent;
   if (!camp) return false;
   if (camp.rack?.slots && (kind === 'meat_dried' || kind === 'meat_cooked' || kind === 'meat_raw')) {
     const idx = camp.rack.slots.findIndex(s => s.kind === kind);
@@ -492,9 +495,9 @@ export function updateTorches(sim) {
   }
 }
 
-export function maintainTorch(sim) {
+export function maintainTorch(sim, agent = sim.human) {
   const camp = sim.world.camp;
-  const h = sim.human;
+  const h = agent;
   if (!camp?.torches) return false;
   const torch = camp.torches.find(t => t.state !== 'lit' || t.fuel < (cfg(sim).torchRefuelBelow ?? 120));
   if (!torch) return false;
@@ -543,9 +546,9 @@ export function updateWallDamage(sim) {
   }
 }
 
-export function repairWall(sim) {
+export function repairWall(sim, agent = sim.human) {
   const camp = sim.world.camp;
-  const h = sim.human;
+  const h = agent;
   if (!camp?.walls) return false;
   const w = camp.walls.find(s => s.state === 'damaged' || s.state === 'broken');
   if (!w) return false;
@@ -567,9 +570,9 @@ export function noteCampPressure(sim) {
   const camp = sim.world.camp;
   if (!camp) return;
   ensureCampStructures(camp);
-  const h = sim.human;
+  const agents = (sim.agents && sim.agents.length) ? sim.agents : [sim.human];
   const rad = (sim.tuning.camp?.radius ?? 3.4) + 1.2;
-  const nearCamp = dist(h.x, h.y, camp.x, camp.y) <= rad;
+  const nearCamp = agents.some(h => h.alive && h.caveIndex == null && dist(h.x, h.y, camp.x, camp.y) <= rad);
   if (!nearCamp) return;
   for (const a of sim.world.animals) {
     if (!a.alive) continue;
@@ -582,7 +585,7 @@ export function noteCampPressure(sim) {
     if (a.kind === 'chicken' || a.kind === 'deer') camp.smallAnimalVisits = (camp.smallAnimalVisits || 0) + 0.002;
   }
   if (sim.isNight) {
-    const threat = sim.world.animals.some(a => a.alive && sim.tuning.animals[a.kind].attack > 0 && dist(a.x, a.y, h.x, h.y) < 6);
+    const threat = sim.world.animals.some(a => a.alive && sim.tuning.animals[a.kind].attack > 0 && agents.some(h => h.alive && h.caveIndex == null && dist(a.x, a.y, h.x, h.y) < 6));
     if (threat) camp.nightFear += 0.03;
     else camp.nightFear += 0.004;
   }
@@ -684,25 +687,26 @@ export function seedFibre(sim) {
   }
 }
 
-export function grantKillExtras(sim, animal) {
+export function grantKillExtras(sim, animal, agent = sim.human) {
   const def = sim.tuning.animals[animal.kind];
   const fat = cfg(sim).fatFromKill?.[animal.kind] ?? (def.meatCount >= 2 ? 1 : 0);
   if (fat > 0) {
-    sim.human.inventory.fat = (sim.human.inventory.fat || 0) + fat;
+    agent.inventory.fat = (agent.inventory.fat || 0) + fat;
   }
 }
 
-export function grantLogFromChop(sim) {
+export function grantLogFromChop(sim, agent = sim.human) {
+  const h = agent;
   const chance = cfg(sim).logChanceOnChop ?? 0.55;
   // Deterministic so chopping does not consume the sim RNG and reshuffle existing seeded runs.
-  sim.human.chopCount = (sim.human.chopCount || 0) + 1;
-  const roll = ((sim.human.chopCount * 17 + (sim.seed || 0) * 13) % 100) / 100;
+  h.chopCount = (h.chopCount || 0) + 1;
+  const roll = ((h.chopCount * 17 + (sim.seed || 0) * 13) % 100) / 100;
   if (roll >= chance) return 0;
-  if (!canCarry(sim.tuning, sim.human.inventory, 'log', 1)) {
-    dropGround(sim, 'log', sim.human.x, sim.human.y);
+  if (!canCarry(sim.tuning, h.inventory, 'log', 1)) {
+    dropGround(sim, 'log', h.x, h.y);
     return 1;
   }
-  sim.human.inventory.log = (sim.human.inventory.log || 0) + 1;
+  h.inventory.log = (h.inventory.log || 0) + 1;
   return 1;
 }
 
@@ -839,8 +843,8 @@ export function camp2Candidates(inputs, mem, tuning, pushCandidate) {
   }
 }
 
-export function executeCamp2Action(sim, act, dt, moveToward) {
-  const h = sim.human;
+export function executeCamp2Action(sim, act, dt, moveToward, agent = sim.human) {
+  const h = agent;
   const camp = sim.world.camp;
   if (!camp) { h.action = null; return true; }
   const tx = act.targetPos?.x ?? camp.x;
@@ -856,25 +860,25 @@ export function executeCamp2Action(sim, act, dt, moveToward) {
         h.action = null;
         return true;
       }
-      moveToward(sim, w.tx + 0.5, w.ty + 0.5, dt, 1);
+      moveToward(sim, w.tx + 0.5, w.ty + 0.5, dt, 1, h);
       return true;
     }
     h.wallRepairTravel = 0;
     h.facing = w.tx + 0.5 < h.x ? 'left' : 'right';
     h.pose = 'hammer';
     h.poseTimer = 8;
-    if (!repairWall(sim)) h.wallRepairCooldownUntil = sim.tick + (cfg(sim).wallRepairCooldownTicks ?? 240);
+    if (!repairWall(sim, h)) h.wallRepairCooldownUntil = sim.tick + (cfg(sim).wallRepairCooldownTicks ?? 240);
     h.action = null;
     return true;
   }
   if (dist(h.x, h.y, tx, ty) > 1.6) {
-    moveToward(sim, tx, ty, dt, 1);
+    moveToward(sim, tx, ty, dt, 1, h);
     return true;
   }
-  if (act.type === 'deposit') depositSurplus(sim);
-  else if (act.type === 'withdraw') withdrawNeeded(sim, act.itemKind || 'meat_dried');
+  if (act.type === 'deposit') depositSurplus(sim, h);
+  else if (act.type === 'withdraw') withdrawNeeded(sim, act.itemKind || 'meat_dried', h);
   else if (act.type === 'tend_torch') {
-    if (!maintainTorch(sim)) h.torchTendCooldownUntil = sim.tick + (cfg(sim).torchTendCooldownTicks ?? 300);
+    if (!maintainTorch(sim, h)) h.torchTendCooldownUntil = sim.tick + (cfg(sim).torchTendCooldownTicks ?? 300);
   }
   h.action = null;
   return true;

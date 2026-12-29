@@ -8,13 +8,13 @@ export function ledgerEnabled(T) {
   return Boolean(T?.ledger && T.ledger.enabled !== false);
 }
 
-export function campFire(sim) {
+export function campFire(sim, agent = sim.human) {
   const c = sim.world.camp;
   const fires = sim.world.fires || [];
   if (!c) {
     let best = null, bd = Infinity;
     for (const f of fires) {
-      const d = Math.hypot(f.x - sim.human.x, f.y - sim.human.y);
+      const d = Math.hypot(f.x - agent.x, f.y - agent.y);
       if (d < bd) { bd = d; best = f; }
     }
     return best;
@@ -23,8 +23,8 @@ export function campFire(sim) {
   return fires.find(f => Math.hypot(f.x - c.x, f.y - c.y) <= r) || null;
 }
 
-export function buildLedger(sim) {
-  const T = sim.tuning, L = T.ledger || {}, h = sim.human, inv = h.inventory, c = sim.world.camp;
+export function buildLedger(sim, agent = sim.human) {
+  const T = sim.tuning, L = T.ledger || {}, h = agent, inv = h.inventory, c = sim.world.camp;
   const day = T.sim.dayLengthTicks;
   const lines = [], jobs = [];
   const line = (id, label, status, text, extra = {}) => {
@@ -72,7 +72,7 @@ export function buildLedger(sim) {
   }
 
   // Fire
-  const fire = campFire(sim);
+  const fire = campFire(sim, h);
   if (!fire) {
     const cold = sim.isNight || h.needs.temp < 45 || sim.currentBiome === 'uplands';
     const l = line('fire', 'Fire', cold ? 'red' : 'amber', c ? 'Camp fire is out' : 'No fire yet', { fuelPct: 0 });
@@ -134,7 +134,7 @@ export function buildLedger(sim) {
     if (!s.spoiled) addFood(s.kind, s.age, s.kind === 'meat_dried' ? 1 : (T.camp2?.rackAgeRate ?? 0.15));
   }
   const total = food.soon + food.medium + food.lasting;
-  const desired = (sim.memory?.planner?.foodBuffer ?? T.planner?.baseFoodDays ?? 1);
+  const desired = (h.memory?.planner?.foodBuffer ?? T.planner?.baseFoodDays ?? 1);
   const foodStatus = total < (L.foodRedDays ?? 0.4) ? 'red' : total < desired ? 'amber' : 'green';
   const fl = line('food', 'Food', foodStatus, total.toFixed(1) + 'd · ' + food.soon.toFixed(1) + 'd spoils within a day', { food, foodDays: total });
   if (foodStatus !== 'green') {
@@ -189,11 +189,12 @@ export function buildLedger(sim) {
   };
 }
 
-export function updateLedger(sim, force = false) {
+export function updateLedger(sim, force = false, agent = sim.human) {
   if (!ledgerEnabled(sim.tuning)) return null;
   const every = sim.tuning.ledger.updateTicks ?? 10;
   if (force || !sim.ledger || sim.tick - sim.ledger.tick >= every || sim.tick < sim.ledger.tick) {
-    sim.ledger = buildLedger(sim);
+    if (!agent || agent === sim.agents?.[0] || !sim.agents) { sim.ledger = buildLedger(sim, agent); return sim.ledger; }
+  return buildLedger(sim, agent);
   }
   return sim.ledger;
 }
