@@ -1,4 +1,5 @@
 import { selectedAgent } from './sim.js';
+import { boardActive, availableRoles, setRole, assignJob, autoAssignBoard, confirmBriefing, setAutoRunMornings, ROLES, CATEGORY_LABELS } from './board.js';
 // Mobile-first DOM UI for Gene Setup, Live HUD, Knowledge/Log/Nudges panels,
 // Multiple-Choice Event modal, and Death Summary modal.
 
@@ -472,6 +473,13 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
             const hp = Math.max(0, Math.round(a.needs.health));
             return `<button type="button" class="agent-pill ${act ? 'active' : ''}${a.alive ? '' : ' dead'}" data-agent-idx="${idx}" role="tab" aria-selected="${act}"><span class="agent-dot" style="background:${a.badgeColor || '#f4d35e'}"></span><span>${a.name}</span><small>${a.alive ? hp + ' HP' : 'Dead'}</small></button>`;
           }).join('');
+          if (boardActive(sim)) {
+            pickerEl.insertAdjacentHTML('beforeend', '<button type="button" class="agent-pill board-open-btn" data-act="board" title="Open the camp job board">📋 Board</button>');
+            pickerEl.querySelector('[data-act="board"]').addEventListener('click', () => {
+              sim.boardOpen = true;
+              updateGame(sim, true);
+            });
+          }
           pickerEl.querySelectorAll('[data-agent-idx]').forEach(btn => {
             btn.addEventListener('click', () => {
               const idx = Number(btn.dataset.agentIdx);
@@ -612,9 +620,11 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     const modalSlot = root.querySelector('#modal-slot');
     const allDead = !sim.agents.some(a => a.alive);
     const deathSummary = allDead ? (h.deathSummary || sim.deathSummary) : null;
+    const briefingVisible = boardActive(sim) && !deathSummary && !sim.activeEvent && Boolean(sim.morningBriefing?.pending || sim.boardOpen);
     const modalSig = deathSummary
       ? `death-${sim.tick}`
-      : (sim.activeEvent ? `ev-${sim.activeEvent.id}-${sim.tick}` : 'none');
+      : (sim.activeEvent ? `ev-${sim.activeEvent.id}-${sim.tick}`
+      : (briefingVisible ? 'brief-' + briefingSig(sim) : 'none'));
 
     if (modalSlot && modalSig !== lastModalSig) {
       lastModalSig = modalSig;
@@ -622,6 +632,8 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
         renderDeathModal(modalSlot, deathSummary);
       } else if (sim.activeEvent) {
         renderEventModal(modalSlot, sim.activeEvent);
+      } else if (briefingVisible) {
+        renderBriefingModal(modalSlot, sim);
       } else {
         modalSlot.innerHTML = '';
       }
@@ -808,6 +820,87 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       btn.addEventListener('click', () => {
         onNudge(btn.dataset.nudge);
       });
+    });
+  }
+
+
+  function briefingSig(sim) {
+    const b = sim.campBoard;
+    return [
+      sim.day, sim.morningBriefing?.pending ? 1 : 0, sim.boardOpen ? 1 : 0, sim.autoRunMornings ? 1 : 0,
+      sim.agents.map(a => `${a.id}:${a.role || 'allrounder'}:${a.alive ? 1 : 0}:${Math.round(a.needs.health)}`).join(','),
+      (b?.jobs || []).map(j => `${j.id}:${j.assignedTo ?? 'o'}:${j.claimedBy ?? ''}:${j.status}`).join(','),
+      availableRoles(sim).length
+    ].join('|');
+  }
+
+  function renderBriefingModal(slot, sim) {
+    const board = sim.campBoard || { jobs: [] };
+    const pending = Boolean(sim.morningBriefing?.pending);
+    const roles = availableRoles(sim);
+    const owner = j => (j.assignedTo != null ? j.assignedTo : j.claimedBy);
+    const nameOf = id => sim.agents.find(a => a.id === id)?.name || '';
+    const mark = st => st === 'done' ? '✓ ' : st === 'skipped' ? '– ' : '';
+    const cards = sim.agents.map(a => {
+      const n = a.needs;
+      const pct = v => Math.max(0, Math.min(100, Math.round(v)));
+      const mine = board.jobs.filter(j => owner(j) === a.id);
+      const role = a.role || 'allrounder';
+      return `<div class="brief-card${a.alive ? '' : ' dead'}" style="--agent:${a.badgeColor || '#f4d35e'}">
+        <div class="brief-card-head"><span class="agent-dot" style="background:${a.badgeColor || '#f4d35e'}"></span><strong>${escapeHtml(a.name)}</strong><small>${a.alive ? pct(n.health) + ' HP' : 'Dead'}</small></div>
+        <div class="brief-needs"><span title="Hunger">🍖 ${pct(n.hunger)}</span><span title="Thirst">💧 ${pct(n.thirst)}</span><span title="Warmth">🔥 ${pct(n.temp)}</span><span title="Sleep">🌙 ${pct(n.sleep)}</span></div>
+        <div class="brief-roles" role="radiogroup" aria-label="${escapeHtml(a.name)} role">
+          ${roles.map(r => `<button type="button" class="role-pill${r.id === role ? ' active' : ''}" data-role-agent="${a.id}" data-role="${r.id}" title="${escapeHtml(r.blurb)}" aria-pressed="${r.id === role}"${a.alive ? '' : ' disabled'}>${escapeHtml(r.label)}</button>`).join('')}
+        </div>
+        <ul class="brief-jobs-mine">${mine.length ? mine.map(j => `<li class="job-${j.status}">${mark(j.status)}${escapeHtml(j.label)}${j.assignedTo == null ? ' <em>(claimed)</em>' : ''}</li>`).join('') : '<li class="brief-empty">No jobs yet</li>'}</ul>
+      </div>`;
+    }).join('');
+    const rows = board.jobs.map(j => {
+      const sel = j.assignedTo;
+      const btn = (val, label, color) => `<button type="button" class="assign-btn${(val == null ? sel == null : sel === val) ? ' active' : ''}" data-job="${j.id}" data-assign="${val == null ? 'open' : val}"${color ? ` style="--agent:${color}"` : ''}>${escapeHtml(label)}</button>`;
+      return `<li class="brief-job job-${j.status}">
+        <div class="brief-job-main"><span class="brief-job-label">${mark(j.status)}${escapeHtml(j.label)}</span><span class="brief-tag tag-${j.category}">${escapeHtml(CATEGORY_LABELS[j.category] || j.category)}</span>${sel == null && j.claimedBy != null ? `<span class="brief-claimed">claimed by ${escapeHtml(nameOf(j.claimedBy))}</span>` : ''}</div>
+        <div class="assign-group">${sim.agents.map(a => btn(a.id, a.name, a.badgeColor)).join('')}${btn(null, 'Open')}</div>
+      </li>`;
+    }).join('');
+    slot.innerHTML = `
+      <div class="modal-backdrop briefing-backdrop">
+        <div class="modal-card briefing-card" role="dialog" aria-modal="true" aria-label="Morning Briefing">
+          <div class="brief-head">
+            <h2>Day ${sim.day} · ${pending ? 'Morning Briefing' : 'Camp Job Board'}</h2>
+            <label class="brief-auto"><input type="checkbox" data-brief="auto"${sim.autoRunMornings ? ' checked' : ''}/> Auto-run mornings</label>
+          </div>
+          <p class="brief-sub">Pick a role for each hunter and hand out today's camp jobs. Survival stays on them.</p>
+          <div class="brief-cards">${cards}</div>
+          <h3 class="brief-board-title">Camp Job Board <small>${board.jobs.length} job${board.jobs.length === 1 ? '' : 's'}</small></h3>
+          <ul class="brief-board">${rows || '<li class="brief-empty">No camp jobs today.</li>'}</ul>
+          <div class="brief-footer">
+            <button type="button" data-brief="autoassign">Auto-assign</button>
+            <button type="button" class="brief-start" data-brief="start">${pending ? 'Start Day' : 'Apply &amp; Close'}</button>
+          </div>
+        </div>
+      </div>`;
+    slot.querySelectorAll('[data-role]').forEach(b => b.addEventListener('click', () => {
+      setRole(sim, Number(b.dataset.roleAgent), b.dataset.role);
+      updateGame(sim, true);
+    }));
+    slot.querySelectorAll('[data-assign]').forEach(b => b.addEventListener('click', () => {
+      const v = b.dataset.assign;
+      assignJob(sim, b.dataset.job, v === 'open' ? null : Number(v));
+      updateGame(sim, true);
+    }));
+    slot.querySelector('[data-brief="autoassign"]').addEventListener('click', () => {
+      autoAssignBoard(sim);
+      updateGame(sim, true);
+    });
+    slot.querySelector('[data-brief="auto"]').addEventListener('change', (e) => {
+      setAutoRunMornings(sim, e.target.checked);
+      try { localStorage.setItem('hunter-lab-auto-mornings', e.target.checked ? '1' : '0'); } catch { /* storage unavailable */ }
+      updateGame(sim, true);
+    });
+    slot.querySelector('[data-brief="start"]').addEventListener('click', () => {
+      confirmBriefing(sim);
+      updateGame(sim, true);
     });
   }
 

@@ -7,6 +7,7 @@ import { normalizeBiome } from './world.js';
 import { renderWorld } from './render.js';
 import { createUI } from './ui.js';
 import { createAudioManager, drainSounds } from './audio.js';
+import { confirmBriefing } from './board.js';
 
 const root = document.getElementById('app');
 const tuning = await loadTuning('./data/tuning.json');
@@ -148,10 +149,19 @@ const ui = createUI(root, {
   }
 });
 
+function briefingPaused(sim) {
+  return Boolean(sim && sim.mode === 'lab' && (sim.morningBriefing?.pending || sim.boardOpen));
+}
+
 function startRun({ biome = 'meadow', climate = null, genes = {}, seed = 1000, enableEvents = true, mode = 'normal', agentCount = null }) {
+  const noBriefing = new URLSearchParams(window.location.search).get('nobriefing') === '1';
   const spawnBiome = normalizeBiome(biome || climate || 'meadow');
   audio.stopAll();
-  sim = createSim({ seed, biome: spawnBiome, genes, tuning, enableEvents, mode, agentCount });
+  sim = createSim({ seed, biome: spawnBiome, genes, tuning, enableEvents, mode, agentCount, enableBriefing: mode === 'lab' && !noBriefing });
+  if (sim.mode === 'lab') {
+    try { sim.autoRunMornings = localStorage.getItem('hunter-lab-auto-mornings') === '1'; } catch { /* storage unavailable */ }
+    if (sim.autoRunMornings && sim.morningBriefing?.pending) confirmBriefing(sim);
+  }
   speed = 1;
   audio.setSpeed(speed);
   accum = 0;
@@ -240,12 +250,12 @@ function frame(now) {
   const dtSec = Math.min(0.1, (now - lastFrameMs) / 1000);
   lastFrameMs = now;
 
-  if (sim && sim.agents.some(a => a.alive) && !sim.activeEvent && speed > 0) {
+  if (sim && sim.agents.some(a => a.alive) && !sim.activeEvent && !briefingPaused(sim) && speed > 0) {
     const tickDt = 1 / tuning.sim.ticksPerSecond;
     accum += dtSec * speed;
     let steps = 0;
     const maxSteps = Math.max(4, speed * 4);
-    while (accum >= tickDt && steps < maxSteps && sim.agents.some(a => a.alive) && !sim.activeEvent) {
+    while (accum >= tickDt && steps < maxSteps && sim.agents.some(a => a.alive) && !sim.activeEvent && !briefingPaused(sim)) {
       stepSim(sim);
       accum -= tickDt;
       steps++;

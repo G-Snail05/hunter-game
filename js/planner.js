@@ -1,5 +1,6 @@
 // Daily planner: stock-aware, intelligence-gated tasks layered over the utility AI.
 import { storageCount, canCarry, perimeterProgress } from './camp2.js';
+import { boardActive, onPlanGenerated, filterBoardDuplicates } from './board.js';
 import { fuelConfig, fuelRequirements, fuelContext, findCampFire, isLowFire, isDuskOrNight } from './fuel.js';
 import { delvePlanInfo, delveTaskDone } from './delve.js';
 import { recordObservation, getBelief } from './memory.js';
@@ -243,6 +244,14 @@ export function taskDone(sim, t, s = null, agent = sim.human) {
 export function generatePlan(sim, reason = 'day start', agent = sim.human) {
   const T = sim.tuning, P = T.planner, h = agent;
   if (!plannerEnabled(T)) return null;
+  const plan = generatePlanCore(sim, reason, h);
+  if (boardActive(sim)) onPlanGenerated(sim, h, generatePlan);
+  return boardActive(sim) ? h.plan : plan;
+}
+
+function generatePlanCore(sim, reason = "day start", agent = sim.human) {
+  const P = sim.tuning.planner;
+  const T = sim.tuning, h = agent;
   const tier = plannerTier(h.stats.intelligence, T);
   const old = h.plan;
   const kept = old ? old.tasks.filter(t => t.suggested && (t.status === 'pending' || t.status === 'active') && !taskDone(sim, t, null, h)) : [];
@@ -691,6 +700,8 @@ function progressPlan(sim, agent = sim.human) {
     }
   }
 
+  if (boardActive(sim)) filterBoardDuplicates(sim, h);
+
   const cur = p.tasks.find(t => t.id === p.currentId);
   if (!cur || (cur.status !== 'active' && cur.status !== 'pending')) selectNext(sim, h);
 
@@ -698,7 +709,7 @@ function progressPlan(sim, agent = sim.human) {
   if (!remaining) {
     if (p.finishedTick === undefined) p.finishedTick = sim.tick;
     else if (sim.tick - p.finishedTick >= T.planner.replanDelayTicks && !sim.isNight && plannerTier(h.stats.intelligence, T) !== 'low') {
-      generatePlan(sim, 'previous tasks finished');
+      generatePlan(sim, 'previous tasks finished', h);
     }
   }
 }
@@ -1013,6 +1024,7 @@ export function applyPlannerDecision(sim, decision, inputs, agent = sim.human) {
       resumed = Boolean(task);
       p.interrupted = null;
       const urgentJob = syncLedgerTasks(sim, h);
+      if (boardActive(sim)) filterBoardDuplicates(sim, h);
       if (urgentJob && !(task && task.suggested)) {
         // A red ledger job interrupts briefly; the previous task stays queued.
         for (const x of p.tasks) if (x.status === 'active') x.status = 'pending';

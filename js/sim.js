@@ -16,6 +16,8 @@ import {
 } from './memory.js';
 import { decideAction, bestHeldWeapon, goalKeyOf } from './ai.js';
 import { prepareFuelRun, applyFuelRun, refuelCampFire } from './fuel.js';
+import { generatePlan } from './planner.js';
+import { boardActive, briefingBlocks, initBriefing, onNewDay, applyRoleBias } from './board.js';
 import { isMultiAgent, reservationKey, pruneReservations, isReservedByOther, syncReservation, perceivePeers } from './coop.js';
 import { updatePlanner, computeStock, applyPlannerDecision, recordPlanWork, planThought, plannerEnabled, plannerTier, isUrgent, recordPlanRouteFailure } from './planner.js';
 export { suggestTask } from './planner.js';
@@ -140,7 +142,7 @@ export function selectedAgent(sim) {
   return sim.agents[idx] || sim.agents[0];
 }
 
-export function createSim({ seed = 42, biome = null, climate = null, genes = {}, tuning, enableEvents = true, mode = 'normal', agentCount = null, agentGenes = null }) {
+export function createSim({ seed = 42, biome = null, climate = null, genes = {}, tuning, enableEvents = true, mode = 'normal', agentCount = null, agentGenes = null, enableBriefing = false }) {
   const rng = createRng(seed);
   const spawnBiome = normalizeBiome(biome || climate || 'meadow');
   const climateId = spawnBiome === BIOME.UPLANDS ? 'cold' : 'temperate';
@@ -228,7 +230,15 @@ export function createSim({ seed = 42, biome = null, climate = null, genes = {},
 
   seedFibre(sim);
   if (stagesEnabled(sim.tuning)) initStages(sim);
+  if (mode === 'lab' && count > 1) {
+    sim.enableBriefing = Boolean(enableBriefing);
+    sim.autoRunMornings = false;
+    sim.morningBriefing = null;
+    sim.campBoard = null;
+    for (const a of sim.agents) a.role = 'allrounder';
+  }
   for (const a of sim.agents) updatePlanner(sim, a);
+  if (boardActive(sim)) initBriefing(sim, generatePlan);
   pushLog(sim, count > 1
     ? `Day 1: ${count} hunters arrived in the ${biomeCfg.label.toLowerCase()} (Lab mode).`
     : `Day 1: Born in the ${biomeCfg.label.toLowerCase()} with instincts only.`, 'milestone');
@@ -369,6 +379,7 @@ export function tempAtTile(sim, x, y) {
 
 export function stepSim(sim) {
   if (!sim.agents.some(a => a.alive) || sim.activeEvent) return;
+  if (briefingBlocks(sim)) return;
   const T = sim.tuning;
   const dt = 1 / T.sim.ticksPerSecond;
 
@@ -391,6 +402,11 @@ export function stepSim(sim) {
           tick: sim.tick, intelligence: h.stats.intelligence, tuning: T
         });
       }
+    }
+    if (boardActive(sim)) {
+      onNewDay(sim, generatePlan);
+      // Morning briefing pauses the new day before anyone acts.
+      if (briefingBlocks(sim)) return;
     }
   }
   sim.dayProgress = totalDayFloat % 1;
@@ -513,7 +529,8 @@ function stepAgent(sim, h, dt) {
     if (fuel) inputs.fuel = fuel;
     const decision = decideAction(inputs, h.memory, T, sim.rng);
     const { trace, candidates } = decision;
-    const chosen = applyPlannerDecision(sim, decision, inputs, h);
+    let chosen = applyPlannerDecision(sim, decision, inputs, h);
+    if (boardActive(sim)) chosen = applyRoleBias(sim, h, decision, chosen);
     let decided = applyCommitment(sim, chosen, trace, inputs, candidates, h);
     // The legacy post-flee commitment must not override the daily plan or an urgent need.
     if (plannerEnabled(T) && h.plan && decided !== chosen && decided.type !== 'flee') {

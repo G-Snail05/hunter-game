@@ -241,6 +241,8 @@ function alternativeFuel(sim, h) {
 function canStart(sim, h) {
   const T = sim.tuning, F = fuelConfig(T), c = sim.world.camp, inv = h.inventory;
   if (!F.enabled || !c || h.caveIndex != null) return false;
+  // Lab co-op: one hunter per camp fire fuel run.
+  if (isMultiAgent(sim) && anotherAgentOnFuelRun(sim, h)) return false;
   if (!isDuskOrNight(T, sim.isNight, sim.dayProgress)) return false;
   if (h.fuelCooldownUntil > sim.tick) return false;
   if (h.crafting || h.delveAction || h.action?.type === 'delve') return false;
