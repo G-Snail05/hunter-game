@@ -1,3 +1,4 @@
+import { isMultiAgent, findAllyThreat } from './coop.js';
 // Combat, defensive decisions, fleeing and projectile recovery. Knobs: tuning.combat.
 import { emitSound } from './audio.js';
 import { dist, isWalkable, spawnGroundItem } from './world.js';

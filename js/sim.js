@@ -16,6 +16,7 @@ import {
 } from './memory.js';
 import { decideAction, bestHeldWeapon, goalKeyOf } from './ai.js';
 import { prepareFuelRun, applyFuelRun, refuelCampFire } from './fuel.js';
+import { isMultiAgent, reservationKey, pruneReservations, isReservedByOther, syncReservation, perceivePeers } from './coop.js';
 import { updatePlanner, computeStock, applyPlannerDecision, recordPlanWork, planThought, plannerEnabled, plannerTier, isUrgent, recordPlanRouteFailure } from './planner.js';
 export { suggestTask } from './planner.js';
 import { stagesEnabled, stageLevel, actionUnlocked, initStages } from './stages.js';
@@ -486,6 +487,7 @@ export function stepSim(sim) {
     if (sim.activeEvent) return;
   }
 
+  pruneReservations(sim);
   for (const h of sim.agents) {
     if (!h.alive) continue;
     stepAgent(sim, h, dt);
@@ -525,6 +527,16 @@ function stepAgent(sim, h, dt) {
     // Legacy commitment must not restore an action locked by the current stage.
     if (stagesEnabled(T) && decided && !actionUnlocked(T, stageLevel(sim), decided)) decided = chosen;
     decided = applyFuelRun(sim, decision, decided, trace, h);
+    if (isMultiAgent(sim)) {
+      const rk = reservationKey(decided);
+      if (rk && isReservedByOther(sim, rk, h)) {
+        const alt = (candidates || []).find(c => {
+          const ck = reservationKey(c);
+          return !ck || !isReservedByOther(sim, ck, h);
+        });
+        decided = alt ? { ...alt } : { type: 'explore', label: 'Explore (yielding reserved target)' };
+      }
+    }
     h.decisionTraces.push(trace);
     if (h.decisionTraces.length > T.sim.traceHistoryLimit) {
       h.decisionTraces.shift();
@@ -582,6 +594,7 @@ function stepAgent(sim, h, dt) {
       if (tr && tr.tick === sim.tick) tr.chosen = { type: after.type, label: after.label, total: 1 };
     }
   }
+  syncReservation(sim, h);
   executeHumanAction(sim, dt, h);
   if (h.delveAction !== undefined) h.delveAction = h.action?.type === 'delve' ? h.action : null;
   recordPlanWork(sim, dt, h);
@@ -790,7 +803,7 @@ export function gatherPerceptions(sim, agent = sim.human) {
       if (d > rad) continue;
       const tile = sim.world.tiles[ty * sim.world.width + tx];
       markSeen(h.memory, 'places', tile, sim.tick);
-      if (tile === TILE.TREE && (!nearestTree || d < nearestTree.dist)) {
+      if (tile === TILE.TREE && (!nearestTree || d < nearestTree.dist) && !isReservedByOther(sim, 'tree:' + tx + ',' + ty, h)) {
         nearestTree = { tx, ty, x: tx + 0.5, y: ty + 0.5, dist: d };
       }
     }
@@ -814,6 +827,7 @@ export function gatherPerceptions(sim, agent = sim.human) {
   const nearbyPlants = [];
   for (const p of sim.world.plants) {
     if (!p.available) continue;
+    if (isReservedByOther(sim, 'plant:' + p.id, h)) continue;
     const d = dist(h.x, h.y, p.x, p.y);
     if (d <= rad) {
       markSeen(h.memory, 'plants', p.kind, sim.tick);
@@ -823,6 +837,7 @@ export function gatherPerceptions(sim, agent = sim.human) {
 
   const nearbyItems = [];
   for (const it of sim.world.items) {
+    if (isReservedByOther(sim, 'item:' + it.id, h)) continue;
     const d = dist(h.x, h.y, it.x, it.y);
     if (d <= rad) {
       markSeen(h.memory, 'items', it.kind, sim.tick);
@@ -1312,10 +1327,10 @@ function executeHumanAction(sim, dt, agent = sim.human) {
       if (dd < threatD && dd < T.ai.dangerFleeRadius + 1) { threat = a; threatD = dd; }
     }
     const fleeAct = threat ? { ...act, targetId: threat.id, targetPos: { x: threat.x, y: threat.y } } : act;
-    const spot = chooseFleeSpot(sim, fleeAct);
+    const spot = chooseFleeSpot(sim, fleeAct, h);
     if (!spot || dist(h.x, h.y, spot.x, spot.y) < 0.4) {
       if (Combat.combatOn(T) && threat && threatD <= T.combat.decision.disengageRadius) {
-        Combat.startFight(sim, threat, 'cornered');
+        Combat.startFight(sim, threat, 'cornered', h);
         Combat.executeFight(sim, dt, combatHooks, h);
         return;
       }

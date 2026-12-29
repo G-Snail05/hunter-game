@@ -1,3 +1,4 @@
+import { isMultiAgent, anotherAgentOnFuelRun, isReservedByOther } from './coop.js';
 // Committed dusk/night fuel runs: gather near camp, bring the fuel back and light or refuel.
 import { TILE } from './world.js';
 import { canCarry, humanCanStand } from './camp2.js';
