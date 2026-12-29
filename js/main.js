@@ -61,8 +61,9 @@ function attachCanvasPan(canvas) {
     camera.pointerId = e.pointerId;
     camera.dragStartClientX = e.clientX;
     camera.dragStartClientY = e.clientY;
-    camera.dragStartCamX = camera.mode === 'pan' ? camera.clampedX : sim.human.x;
-    camera.dragStartCamY = camera.mode === 'pan' ? camera.clampedY : sim.human.y;
+    const sel = selectedAgent(sim);
+    camera.dragStartCamX = camera.mode === 'pan' ? camera.clampedX : sel.x;
+    camera.dragStartCamY = camera.mode === 'pan' ? camera.clampedY : sel.y;
   });
 
   canvas.addEventListener('pointermove', (e) => {
@@ -134,20 +135,31 @@ const ui = createUI(root, {
   },
   onFollow() {
     camera.follow();
+  },
+  onSelectAgent(idx) {
+    if (!sim || !sim.agents || !sim.agents[idx]) return;
+    sim.selectedAgentIndex = idx;
+    const sel = selectedAgent(sim);
+    camera.mode = 'follow';
+    camera.x = sel.x;
+    camera.y = sel.y;
+    ui.setFollowVisible(false);
+    ui.updateGame(sim, true);
   }
 });
 
-function startRun({ biome = 'meadow', climate = null, genes = {}, seed = 1000, enableEvents = true }) {
+function startRun({ biome = 'meadow', climate = null, genes = {}, seed = 1000, enableEvents = true, mode = 'normal', agentCount = null }) {
   const spawnBiome = normalizeBiome(biome || climate || 'meadow');
   audio.stopAll();
-  sim = createSim({ seed, biome: spawnBiome, genes, tuning, enableEvents });
+  sim = createSim({ seed, biome: spawnBiome, genes, tuning, enableEvents, mode, agentCount });
   speed = 1;
   audio.setSpeed(speed);
   accum = 0;
   camera.mode = 'follow';
   camera.zoom = 1;
-  camera.x = sim.human.x;
-  camera.y = sim.human.y;
+  const sel = selectedAgent(sim);
+  camera.x = sel.x;
+  camera.y = sel.y;
   ui.mountGame(sim);
   ui.setSpeedDisplay(speed);
   ui.setFollowVisible(false);
@@ -157,19 +169,25 @@ function startRun({ biome = 'meadow', climate = null, genes = {}, seed = 1000, e
 
 // URL params for quick testing / demos / screenshots (supports ?biome=... and legacy ?climate=temperate|cold)
 const params = new URLSearchParams(window.location.search);
-if (params.get('autostart') === '1') {
+const urlMode = params.get('mode') === 'lab' ? 'lab' : 'normal';
+const urlAgents = params.get('agents') ? Math.max(1, Number(params.get('agents'))) : null;
+if (params.get('autostart') === '1' || urlMode === 'lab') {
   const seed = Number(params.get('seed')) || 1000;
   const biome = normalizeBiome(params.get('biome') || params.get('climate') || 'meadow');
   const disableEv = params.get('noevents') === '1';
-  startRun({ biome, seed, enableEvents: !disableEv });
+  startRun({ biome, seed, enableEvents: !disableEv, mode: urlMode, agentCount: urlAgents });
+  if (params.get('agent')) {
+    const idx = Math.max(0, Math.min(sim.agents.length - 1, Number(params.get('agent')) || 0));
+    sim.selectedAgentIndex = idx;
+  }
 
   const ff = Number(params.get('ff')) || 0;
-  for (let i = 0; i < ff && sim.human.alive; i++) {
+  for (let i = 0; i < ff && sim.agents.some(a => a.alive); i++) {
     if (sim.activeEvent) resolveEventChoice(sim, 0);
     stepSim(sim);
   }
   if (params.get('kill') === '1') {
-    for (let i = 0; i < 30000 && sim.human.alive; i++) {
+    for (let i = 0; i < 30000 && sim.agents.some(a => a.alive); i++) {
       if (sim.activeEvent) resolveEventChoice(sim, 0);
       stepSim(sim);
     }
@@ -181,7 +199,7 @@ if (params.get('autostart') === '1') {
     sim.dayProgress = 0.04;
     sim.isNight = true;
   }
-  if (params.get('event') === '1' && sim.human.alive) {
+  if (params.get('event') === '1' && sim.agents.some(a => a.alive)) {
     triggerRandomEvent(sim);
   }
   if (params.get('hc') === '1') {
@@ -222,12 +240,12 @@ function frame(now) {
   const dtSec = Math.min(0.1, (now - lastFrameMs) / 1000);
   lastFrameMs = now;
 
-  if (sim && sim.human.alive && !sim.activeEvent && speed > 0) {
+  if (sim && sim.agents.some(a => a.alive) && !sim.activeEvent && speed > 0) {
     const tickDt = 1 / tuning.sim.ticksPerSecond;
     accum += dtSec * speed;
     let steps = 0;
     const maxSteps = Math.max(4, speed * 4);
-    while (accum >= tickDt && steps < maxSteps && sim.human.alive && !sim.activeEvent) {
+    while (accum >= tickDt && steps < maxSteps && sim.agents.some(a => a.alive) && !sim.activeEvent) {
       stepSim(sim);
       accum -= tickDt;
       steps++;

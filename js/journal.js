@@ -1,3 +1,4 @@
+import { selectedAgent } from './sim.js';
 // Portrait book-style Journal UI (Aelfstan's journal pack, 168x280 native, 8 right-hand tabs).
 // All text is rendered in the DOM over text-free pixel art. HC mode uses _hc twins via art.getIconSrc.
 
@@ -157,19 +158,19 @@ function combineBeliefs(list) {
 // Beliefs the human holds about one animal: "<weapon> vs <animal>" from spear/bow/knife/axe/bare hands,
 // plus event beliefs like "hunting deer".
 export function beliefsAboutAnimal(sim, animalId) {
-  return Object.values(sim.memory.beliefs || {}).filter(b =>
+  return Object.values(selectedAgent(sim).memory.beliefs || {}).filter(b =>
     !b.instinct && b.trials > 0 && b.object === animalId && (b.relation === 'vs' || b.relation === 'hunt')
   );
 }
 
 export function getAnimalJournalData(sim, animalId) {
-  const attempts = sim.human.animalAttempts?.[animalId] || 0;
-  const kills = sim.human.animalKills?.[animalId] || 0;
+  const attempts = selectedAgent(sim).animalAttempts?.[animalId] || 0;
+  const kills = selectedAgent(sim).animalKills?.[animalId] || 0;
   const rows = animalBeliefRows(sim, animalId);
   return {
     attempts,
     kills,
-    seen: hasSeen(sim.memory, 'animals', animalId),
+    seen: hasSeen(selectedAgent(sim).memory, 'animals', animalId),
     filledRows: rows.filter(r => r.known).map(r => r.id),
     rows,
   };
@@ -178,9 +179,9 @@ export function getAnimalJournalData(sim, animalId) {
 function animalBeliefRows(sim, animalId) {
   const relevant = beliefsAboutAnimal(sim, animalId);
   const huntB = combineBeliefs(relevant);
-  const harm = sim.human.animalHarm?.[animalId] || 0;
-  const kills = sim.human.animalKills?.[animalId] || 0;
-  const attempts = sim.human.animalAttempts?.[animalId] || 0;
+  const harm = selectedAgent(sim).animalHarm?.[animalId] || 0;
+  const kills = selectedAgent(sim).animalKills?.[animalId] || 0;
+  const attempts = selectedAgent(sim).animalAttempts?.[animalId] || 0;
 
   const dangerList = relevant.filter(b => b.avgOutcome < -0.15);
   let dangerB = combineBeliefs(dangerList);
@@ -189,7 +190,7 @@ function animalBeliefRows(sim, animalId) {
   if (!dangerB && huntB && kills > 0) dangerB = huntB;
 
   const speedB = attempts > 0 ? huntB : null;
-  const meatB = combineBeliefs(Object.values(sim.memory.beliefs || {}).filter(b =>
+  const meatB = combineBeliefs(Object.values(selectedAgent(sim).memory.beliefs || {}).filter(b =>
     !b.instinct && b.trials > 0 && b.relation === 'eat' && (b.subject === 'meat_raw' || b.subject === 'meat_cooked')
   ));
   const foodB = kills > 0 ? (meatB || huntB) : null;
@@ -219,9 +220,9 @@ function animalBeliefRows(sim, animalId) {
   ];
 }
 
-function preferredWeaponLabel(sim) { return weaponLabel(sim.tuning, chooseWeapon(sim.human, sim.memory, sim.tuning, { melee: true })); }
+function preferredWeaponLabel(sim) { return weaponLabel(sim.tuning, chooseWeapon(selectedAgent(sim), selectedAgent(sim).memory, sim.tuning, { melee: true })); }
 
-export function createJournal({ art, tuning, onClose, onSound }) {
+export function createJournal({ art, tuning, onClose, onSound, onSelectAgent }) {
   let lastRender = null;
   let open = false;
   let activeTab = 'animals';
@@ -283,6 +284,16 @@ export function createJournal({ art, tuning, onClose, onSound }) {
     }).join('');
 
     const titleText = esc(selectedEntry ? selectedEntry.title : tabMeta.label);
+    const pickerHtml = (sim.agents && sim.agents.length > 1)
+      ? '<div class="agent-picker agent-picker-journal" role="tablist" aria-label="Select hunter">'
+        + sim.agents.map((a, idx) => {
+            const act = idx === (sim.selectedAgentIndex || 0);
+            const dot = '<span class="agent-dot" style="background:' + esc(a.badgeColor || '#f4d35e') + '"></span>';
+            return '<button type="button" class="agent-pill ' + (act ? 'active' : '') + (a.alive ? '' : ' dead') + '" data-jagent="' + idx + '" role="tab" aria-selected="' + act + '">'
+              + dot + '<span>' + esc(a.name) + (a.alive ? '' : ' ✕') + '</span></button>';
+          }).join('')
+        + '</div>'
+      : '';
     const html =
       '<div class="journal-backdrop ' + hcClass + '" data-jact="backdrop">'
       + '<div class="journal-stage" role="dialog" aria-label="Field Journal">'
@@ -292,6 +303,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
       +         '<div class="j-header-left">' + headerLeft + '<h2 class="j-title">' + titleText + '</h2></div>'
       +         '<button class="j-icon-btn" data-jact="close" aria-label="Close Journal">' + imgTag(art, 'journal_btn_close', 'j-btn-img', 'Close') + '</button>'
       +       '</div>'
+      +       pickerHtml
       +       '<div class="j-divider" style="background-image:url(\'' + divSrc + '\')"></div>'
       +       '<div class="j-scroll">' + bodyHtml + '</div>'
       +     '</div>'
@@ -341,6 +353,14 @@ export function createJournal({ art, tuning, onClose, onSound }) {
       selectedEntry = null;
       render(container, sim);
       if (onClose) onClose();
+    });
+    container.querySelectorAll('[data-jagent]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.jagent);
+        if (onSelectAgent) onSelectAgent(idx);
+        else sim.selectedAgentIndex = idx;
+        render(container, sim);
+      });
     });
     const backBtn = container.querySelector('[data-jact="back"]');
     if (backBtn) {
@@ -415,10 +435,10 @@ export function createJournal({ art, tuning, onClose, onSound }) {
   function renderAnimalsTab(sim) {
     const frameSrc = art.getIconSrc('journal_portrait_frame');
     const cards = ANIMAL_META.map(a => {
-      const seen = hasSeen(sim.memory, 'animals', a.id);
+      const seen = hasSeen(selectedAgent(sim).memory, 'animals', a.id);
       const artKey = resolveArtKey(art, a.art, seen ? 'known' : 'unknown');
-      const kills = sim.human.animalKills?.[a.id] || 0;
-      const attempts = sim.human.animalAttempts?.[a.id] || 0;
+      const kills = selectedAgent(sim).animalKills?.[a.id] || 0;
+      const attempts = selectedAgent(sim).animalAttempts?.[a.id] || 0;
       const sub = !seen
         ? 'Not yet sighted'
         : (kills > 0 ? (kills + ' caught' + (a.id !== 'fish' ? ' · carcass to skin' : '')) : (attempts > 0 ? (attempts + ' tried') : 'Sighted'));
@@ -434,7 +454,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
   }
 
   function renderPlantsTab(sim) {
-    const berries = getBerryJournalEntries(sim.memory);
+    const berries = getBerryJournalEntries(selectedAgent(sim).memory);
     const frameSrc = art.getIconSrc('journal_portrait_frame');
 
     const berryCards = berries.map(b => {
@@ -456,7 +476,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
       { id: 'root',     label: 'Wild Root',   art: 'plant_root',     note: 'Dug from earth for steady food.' },
       { id: 'tree',     label: 'Timber Tree', art: 'tile_tree',      note: 'Source of sticks and firewood.' },
     ].map(p => {
-      const seen = hasSeen(sim.memory, 'plants', p.id) || (p.id === 'tree' && hasSeen(sim.memory, 'places', 'tree'));
+      const seen = hasSeen(selectedAgent(sim).memory, 'plants', p.id) || (p.id === 'tree' && hasSeen(selectedAgent(sim).memory, 'places', 'tree'));
       const artKey = resolveArtKey(art, p.art, seen ? 'known' : 'unknown');
       return '<div class="j-card static ' + (seen ? '' : 'is-unknown') + '">'
         + '<div class="j-portrait" style="background-image:url(\'' + frameSrc + '\')">'
@@ -481,7 +501,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
     const rows = RECIPE_ORDER.map(id => {
       const r = tuning.recipes[id];
       if (!r) return '';
-      const st = getRecipeState(id, sim.memory, sim.human.inventory, sim.world);
+      const st = getRecipeState(id, selectedAgent(sim).memory, selectedAgent(sim).inventory, sim.world);
       const camp2Icons = { basket: 'icon_basket', drying_rack: 'icon_drying_rack', torch: 'icon_torch', fence: 'icon_fence', palisade: 'icon_palisade' };
       const outKey = camp2Icons[id] ? camp2Icons[id]
         : id === 'fire' ? 'item_fire_f0'
@@ -512,7 +532,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
           + '</div>';
       }).join('');
 
-      const b = sim.memory.beliefs?.[id + '|craft|-'];
+      const b = selectedAgent(sim).memory.beliefs?.[id + '|craft|-'];
       const pips = (!isLocked && b)
         ? renderConfidencePips(art, b.confidence, isBeliefFading(b, sim.tick, sim.tuning), 'dot')
         : '';
@@ -520,7 +540,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
       const prereqText = isLocked
         ? (st.missingPrereq === 'camp' ? 'Needs Camp'
           : ('Needs ' + (tuning.recipes[st.missingPrereq]?.label || tuning.items[st.missingPrereq]?.label || st.missingPrereq)))
-        : ('Day ' + (sim.memory.discoveries[id]?.day || '?'));
+        : ('Day ' + (selectedAgent(sim).memory.discoveries[id]?.day || '?'));
 
       return '<div class="j-recipe ' + (isLocked ? 'is-locked' : 'is-known') + '">'
         + '<div class="j-recipe-top"><span class="j-recipe-name">' + esc(r.label) + '</span><span class="j-recipe-tag">' + esc(prereqText) + '</span></div>'
@@ -616,7 +636,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
     if (recipes.length) {
       html += '<div class="j-section"><div class="j-subhead">Recipe &amp; Mastery</div>';
       for (const { id, recipe: r } of recipes) {
-        const st = getRecipeState(id, sim.memory, sim.human.inventory, sim.world);
+        const st = getRecipeState(id, selectedAgent(sim).memory, selectedAgent(sim).inventory, sim.world);
         if (st.state !== 'known') {
           html += '<div class="j-item-note">Recipe not yet discovered.</div>';
           continue;
@@ -633,9 +653,9 @@ export function createJournal({ art, tuning, onClose, onSound }) {
         if ((r.outputCount || 1) > 1) req.push('Makes ' + r.outputCount);
         if (req.length) html += '<div class="j-item-note">' + esc(req.join(' · ')) + '</div>';
 
-        const b = item.id === 'meat_cooked' ? sim.memory.beliefs?.['meat_raw|cook|fire']
-          : item.id === 'fish_cooked' ? sim.memory.beliefs?.['fish_raw|cook|fire']
-          : sim.memory.beliefs?.[id + '|craft|-'];
+        const b = item.id === 'meat_cooked' ? selectedAgent(sim).memory.beliefs?.['meat_raw|cook|fire']
+          : item.id === 'fish_cooked' ? selectedAgent(sim).memory.beliefs?.['fish_raw|cook|fire']
+          : selectedAgent(sim).memory.beliefs?.[id + '|craft|-'];
         html += '<div class="j-item-mastery"><span>Crafting</span>'
           + (b ? renderConfidencePips(art, b.confidence, isBeliefFading(b, sim.tick, T), 'dot')
               + '<span class="j-belief-lbl">' + esc(confidenceLabel(b.confidence)) + '</span>'
@@ -643,7 +663,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
           + '</div>';
         const skillId = T.crafting?.skillByRecipe?.[id];
         if (skillId) {
-          const sk = sim.human.skills?.[skillId] || { level: 0 };
+          const sk = selectedAgent(sim).skills?.[skillId] || { level: 0 };
           const skillLabel = SKILL_META.find(x => x.id === skillId)?.label || skillId;
           html += '<div class="j-item-mastery"><span>' + esc(skillLabel) + '</span>' + renderRankPips(art, sk.level) + '</div>';
         }
@@ -663,7 +683,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
       + '</div>';
 
     const usedIn = Object.entries(T.recipes || {}).filter(([rid, r]) =>
-      r.inputs?.[item.id] && getRecipeState(rid, sim.memory, sim.human.inventory, sim.world).state === 'known'
+      r.inputs?.[item.id] && getRecipeState(rid, selectedAgent(sim).memory, selectedAgent(sim).inventory, sim.world).state === 'known'
     ).map(([, r]) => r.label);
     if (usedIn.length) {
       html += '<div class="j-section"><div class="j-subhead">Used In</div><div class="j-item-note">' + esc(usedIn.join(', ')) + '</div></div>';
@@ -687,7 +707,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
   }
 
   function renderStatsTab(sim) {
-    const h = sim.human;
+    const h = selectedAgent(sim);
     const camp = sim.world.camp;
     const statRow = (label, val) => '<div class="j-stat-kv"><span>' + label + '</span><b>' + val + '</b></div>';
     const campLine = camp
@@ -723,7 +743,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
   function renderSkillsTab(sim) {
     const tpd = sim.tuning.sim.dayLengthTicks;
     const rows = SKILL_META.map(s => {
-      const sk = sim.human.skills?.[s.id] || { uses: 0, level: 0, lastUsedTick: -1 };
+      const sk = selectedAgent(sim).skills?.[s.id] || { uses: 0, level: 0, lastUsedTick: -1 };
       const fading = sk.level > 0 && sk.lastUsedTick >= 0 && (sim.tick - sk.lastUsedTick) > tpd * 2;
       const artKey = sk.uses > 0 ? s.art : resolveArtKey(art, s.art, 'unknown');
       return '<div class="j-skill-row ' + (sk.uses > 0 ? '' : 'is-unpracticed') + '">'
@@ -740,7 +760,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
 
   function renderPlacesTab(sim) {
     const rows = PLACE_META.map(p => {
-      const seen = hasSeen(sim.memory, 'places', p.id) || (p.id === 'camp' && Boolean(sim.world.camp));
+      const seen = hasSeen(selectedAgent(sim).memory, 'places', p.id) || (p.id === 'camp' && Boolean(sim.world.camp));
       const artKey = resolveArtKey(art, p.icon, seen ? 'known' : 'unknown');
       return '<div class="j-place-row ' + (seen ? '' : 'is-unknown') + '">'
         + imgTag(art, artKey, 'j-place-ico', seen ? p.label : 'Unknown')
@@ -754,7 +774,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
 
   function renderWeatherTab(sim) {
     const rows = WEATHER_META.map(w => {
-      const seen = hasSeen(sim.memory, 'weather', w.id);
+      const seen = hasSeen(selectedAgent(sim).memory, 'weather', w.id);
       const artKey = resolveArtKey(art, w.icon, seen ? 'known' : 'unknown');
       const isNow = sim.weather === w.id || (w.id === 'cold_night' && sim.isNight && sim.ambientTempC < 4);
       return '<div class="j-place-row ' + (seen ? '' : 'is-unknown') + '">'
@@ -769,14 +789,14 @@ export function createJournal({ art, tuning, onClose, onSound }) {
 
   function renderDiscoveriesTab(sim) {
     const tpd = sim.tuning.sim.dayLengthTicks;
-    const discs = Object.entries(sim.memory.discoveries || {})
+    const discs = Object.entries(selectedAgent(sim).memory.discoveries || {})
       .map(([id, rec]) => ({ id, ...rec }))
       .sort((a, b) => a.day - b.day);
 
     const discHtml = discs.length
       ? discs.map(d => {
           const isNew = d.day === sim.day;
-          const b = sim.memory.beliefs?.[d.id + '|craft|-'];
+          const b = selectedAgent(sim).memory.beliefs?.[d.id + '|craft|-'];
           const conf = b ? b.confidence : 0.65;
           const fading = b ? isBeliefFading(b, sim.tick, sim.tuning) : false;
           return '<div class="j-disc-row">'
@@ -790,7 +810,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
       : '<div class="j-muted">No major discoveries yet.</div>';
 
     // Mastered beliefs sort first (100%), and the list grows to fit them all.
-    const allLearned = listLearnedBeliefs(sim.memory);
+    const allLearned = listLearnedBeliefs(selectedAgent(sim).memory);
     const learned = allLearned.slice(0, Math.max(12, allLearned.filter(b => b.mastered).length));
     const beliefsHtml = learned.length
       ? learned.map(b => {
@@ -807,7 +827,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
         }).join('')
       : '<div class="j-muted">Watching its first experiments...</div>';
 
-    const notes = sim.memory.planner?.journal || [];
+    const notes = selectedAgent(sim).memory.planner?.journal || [];
     const notesHtml = notes.length
       ? '<div class="j-subhead">Plans &amp; Suggestions</div><div class="j-list">'
         + notes.slice(0, 10).map(n => '<div class="j-belief-row"><div class="j-belief-text">Day ' + n.day + ': ' + esc(n.text) + '</div></div>').join('')
@@ -823,11 +843,11 @@ export function createJournal({ art, tuning, onClose, onSound }) {
     if (entry.tab === 'animals') {
       const a = ANIMAL_META.find(x => x.id === entry.id);
       if (!a) return '';
-      const seen = hasSeen(sim.memory, 'animals', a.id);
+      const seen = hasSeen(selectedAgent(sim).memory, 'animals', a.id);
       const artKey = resolveArtKey(art, a.art, seen ? 'known' : 'unknown');
       const frameSrc = art.getIconSrc('journal_portrait_frame');
-      const kills = sim.human.animalKills?.[a.id] || 0;
-      const attempts = sim.human.animalAttempts?.[a.id] || 0;
+      const kills = selectedAgent(sim).animalKills?.[a.id] || 0;
+      const attempts = selectedAgent(sim).animalAttempts?.[a.id] || 0;
       const rows = animalBeliefRows(sim, a.id);
       const trackSrc = art.getIconSrc('journal_bar_frame');
       const fillSrc = art.getIconSrc('journal_bar_fill_confidence');
@@ -857,7 +877,7 @@ export function createJournal({ art, tuning, onClose, onSound }) {
       const def = sim.tuning.animals[a.id];
       let combatHtml = '';
       if (seen && def?.combat && sim.tuning.combat?.enabled && sim.tuning.combat.animalVariation?.enabled) {
-        const h = sim.human;
+        const h = selectedAgent(sim);
         const nearby = sim.world.animals
           .filter(x => x.alive && x.kind === a.id && x.combat)
           .map(x => ({ x, d: Math.hypot(x.x - h.x, x.y - h.y) }))

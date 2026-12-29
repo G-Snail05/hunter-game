@@ -140,7 +140,10 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
         </div>
 
         <button class="primary birth-btn" data-act="birth">Birth Human &amp; Begin</button>
-        <button type="button" class="records-btn" data-act="records">★ Need Records</button>
+        <div class="setup-secondary-row">
+          <button type="button" class="records-btn" data-act="records">★ Need Records</button>
+          <button type="button" class="lab-btn" data-act="birth-lab" title="Cooperative 2-hunter Lab mode">⚗ Lab Mode (2)</button>
+        </div>
       </div>
       <div id="records-slot"></div>
     `;
@@ -181,9 +184,21 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       onStart({
         biome: setupState.biome,
         genes: { ...setupState.genes },
-        seed: Number(seedIn.value) || 1000
+        seed: Number(seedIn.value) || 1000,
+        mode: 'normal'
       });
     });
+    const labBtn = root.querySelector('[data-act="birth-lab"]');
+    if (labBtn) {
+      labBtn.addEventListener('click', () => {
+        onStart({
+          biome: setupState.biome,
+          genes: { ...setupState.genes },
+          seed: Number(seedIn.value) || 1000,
+          mode: 'lab'
+        });
+      });
+    }
   }
 
   function mountGame(sim) {
@@ -218,6 +233,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
               <button class="follow-btn hidden" id="follow-btn" data-act="follow" title="Snap camera back to human"><span class="hud-legacy-icon">◎ </span><span class="hud-icon hud-icon-follow" aria-hidden="true"></span>Follow</button>
               <div class="thought-pill" id="thought-pill"></div>
             </div>
+            <div class="agent-picker hud-frame hidden" id="agent-picker" role="tablist" aria-label="Select hunter"></div>
             <div class="needs-grid hud-frame" id="needs-grid"></div>
             <div class="inv-strip hud-frame" id="inv-strip"></div>
             <div class="plan-col">
@@ -442,7 +458,32 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     syncHudContrast();
     trackRecords(sim);
     currentSim = sim;
-    const h = sim.human;
+    const h = selectedAgent(sim);
+    const pickerEl = root.querySelector('#agent-picker');
+    if (pickerEl) {
+      if (sim.agents && sim.agents.length > 1) {
+        pickerEl.classList.remove('hidden');
+        const sig = sim.agents.map((a, i) => `${i}:${a.name}:${a.alive ? 1 : 0}:${Math.round(a.needs.health)}:${i === (sim.selectedAgentIndex || 0) ? 1 : 0}`).join('|');
+        if (pickerEl.dataset.sig !== sig) {
+          pickerEl.dataset.sig = sig;
+          pickerEl.innerHTML = '<span class="agent-picker-label">Lab · Team</span>' + sim.agents.map((a, idx) => {
+            const act = idx === (sim.selectedAgentIndex || 0);
+            const hp = Math.max(0, Math.round(a.needs.health));
+            return `<button type="button" class="agent-pill ${act ? 'active' : ''}${a.alive ? '' : ' dead'}" data-agent-idx="${idx}" role="tab" aria-selected="${act}"><span class="agent-dot" style="background:${a.badgeColor || '#f4d35e'}"></span><span>${a.name}</span><small>${a.alive ? hp + ' HP' : 'Dead'}</small></button>`;
+          }).join('');
+          pickerEl.querySelectorAll('[data-agent-idx]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const idx = Number(btn.dataset.agentIdx);
+              if (onSelectAgent) onSelectAgent(idx);
+              else sim.selectedAgentIndex = idx;
+              updateGame(sim, true);
+            });
+          });
+        }
+      } else {
+        pickerEl.classList.add('hidden');
+      }
+    }
 
     // Topbar chips
     const hour = Math.floor(sim.dayProgress * 24);
@@ -457,7 +498,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
         : '';
       chips.innerHTML = `
         <span class="chip">Day ${sim.day} · ${clock}${sim.isNight ? ' 🌙' : ' ☀️'}</span>
-        <span class="chip">${sim.human.caveIndex != null && sim.world.caves?.[sim.human.caveIndex] ? ({ shallow: 'Shallow Cave', deep: 'Deep Cave' }[sim.world.caves[sim.human.caveIndex].kind] || 'Cave') : (tuning.biomes?.[sim.currentBiome]?.label || tuning.climates[sim.climateId].label)}</span>
+        <span class="chip">${h.caveIndex != null && sim.world.caves?.[h.caveIndex] ? ({ shallow: 'Shallow Cave', deep: 'Deep Cave' }[sim.world.caves[h.caveIndex].kind] || 'Cave') : (tuning.biomes?.[sim.currentBiome]?.label || tuning.climates[sim.climateId].label)}</span>
         <span class="chip">${wLabel} · ${tempText}</span>
         ${stageBadge(sim)}
         ${campChip}
@@ -566,16 +607,18 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       syncBookButton();
     }
 
-    // Modals (Event or Death Summary)
+    // Modals (Event or Death Summary — in multi-agent mode, only show death modal once all agents are dead)
     const modalSlot = root.querySelector('#modal-slot');
-    const modalSig = sim.deathSummary
+    const allDead = !sim.agents.some(a => a.alive);
+    const deathSummary = allDead ? (h.deathSummary || sim.deathSummary) : null;
+    const modalSig = deathSummary
       ? `death-${sim.tick}`
       : (sim.activeEvent ? `ev-${sim.activeEvent.id}-${sim.tick}` : 'none');
 
     if (modalSlot && modalSig !== lastModalSig) {
       lastModalSig = modalSig;
-      if (sim.deathSummary) {
-        renderDeathModal(modalSlot, sim.deathSummary);
+      if (deathSummary) {
+        renderDeathModal(modalSlot, deathSummary);
       } else if (sim.activeEvent) {
         renderEventModal(modalSlot, sim.activeEvent);
       } else {
@@ -587,12 +630,12 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
   function renderKnowledgeTab(el, sim) {
     const discIds = ['spear', 'knife', 'fire', 'cooking', 'clothing'];
     const discHtml = discIds.map(id => {
-      const rec = sim.memory.discoveries[id];
+      const rec = selectedAgent(sim).memory.discoveries[id];
       const lbl = tuning.recipes[id].label;
       return `<span class="disc-pill ${rec ? 'known' : ''}">${rec ? `✓ ${lbl} (D${rec.day})` : `? ${lbl}`}</span>`;
     }).join('');
 
-    const learned = listLearnedBeliefs(sim.memory);
+    const learned = listLearnedBeliefs(selectedAgent(sim).memory);
     const beliefsHtml = learned.length
       ? learned.map(b => {
           const pct = Math.round(b.confidence * 100);
@@ -609,7 +652,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
         }).join('')
       : '<div class="empty-note">No learned beliefs yet — watching its first experiments...</div>';
 
-    const instincts = Object.values(sim.memory.beliefs).filter(b => b.instinct);
+    const instincts = Object.values(selectedAgent(sim).memory.beliefs).filter(b => b.instinct);
     el.innerHTML = `
       <div class="disc-row">${discHtml}</div>
       ${beliefsHtml}
@@ -625,8 +668,8 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
   function renderPlanPanel(sim) {
     const el = root.querySelector('#plan-panel');
     if (!el) return;
-    const h = sim.human, p = h.plan;
-    const left = suggestionsLeft(sim);
+    const h = selectedAgent(sim), p = h.plan;
+    const left = suggestionsLeft(sim, h);
     const tier = plannerTier(h.stats.intelligence, tuning);
     let list;
     if (p && p.tasks.length) {
@@ -731,7 +774,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
       const cd = sim.nudgeCooldowns[n.id] || 0;
       const secs = Math.ceil(cd / tuning.sim.ticksPerSecond);
       return `
-        <button class="nudge-btn" data-nudge="${n.id}" ${cd > 0 || !sim.human.alive ? 'disabled' : ''}>
+        <button class="nudge-btn" data-nudge="${n.id}" ${cd > 0 || !selectedAgent(sim).alive ? 'disabled' : ''}>
           <span>${n.label}</span>
           <small>${cd > 0 ? `Cooldown: ${secs}s` : 'Ready'}</small>
         </button>

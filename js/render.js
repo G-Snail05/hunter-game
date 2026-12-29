@@ -66,7 +66,8 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
   ctx.imageSmoothingEnabled = false;
 
   const world = sim.world;
-  if (sim.human.caveIndex != null && world.caves?.[sim.human.caveIndex]) {
+  const sel = selectedAgent(sim);
+  if (sel.caveIndex != null && world.caves?.[sel.caveIndex]) {
     renderCave(ctx, sim, art, timeSec, { cssW, cssH, step, scale, camera }, {
       itemArtKey,
       humanSprite: (a, h, t, s) => miningSprite(a, h, s) || resolveHumanSprite(a, h, t),
@@ -79,8 +80,8 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
   const worldPxH = world.height * step;
 
   // Camera: follows human or uses panned world-tile center, clamped to map edges
-  const focusX = (camera && camera.mode === 'pan') ? camera.x : sim.human.x;
-  const focusY = (camera && camera.mode === 'pan') ? camera.y : sim.human.y;
+  const focusX = (camera && camera.mode === 'pan') ? camera.x : sel.x;
+  const focusY = (camera && camera.mode === 'pan') ? camera.y : sel.y;
   let camX = focusX * step - cssW / 2;
   let camY = focusY * step - cssH / 2;
   camX = worldPxW <= cssW ? -(cssW - worldPxW) / 2 : clamp(camX, 0, worldPxW - cssW);
@@ -341,7 +342,7 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
     drawList.push({
       y: camp.tent.y * step,
       draw() {
-        const key = sim.human.inTent ? 'item_tent_night' : 'item_tent';
+        const key = sim.agents.some(a => a.alive && a.inTent) ? 'item_tent_night' : 'item_tent';
         const sp = art.getSprite(key) || art.getSprite('item_tent');
         if (sp) drawAnchored(ctx, sp, camp.tent.x * step, camp.tent.y * step + 4, scale);
       }
@@ -401,62 +402,111 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
     });
   }
 
-  if (sim.human.action && sim.human.action.type === 'fish_rod' && sim.human.fishing) {
-    drawList.push({
-      y: sim.human.y * step + 0.2,
-      draw() {
-        const bob = art.getAnim('fx_bobber', timeSec);
-        const shore = sim.human.action.targetPos;
-        if (bob && shore) drawAnchored(ctx, bob, shore.x * step, shore.y * step + 2, scale);
-        const rip = art.getAnim('fx_ripple', timeSec);
-        if (rip && shore) drawAnchored(ctx, rip, shore.x * step, shore.y * step + 4, scale);
-      }
-    });
-  }
-
-  // Human (hidden when sleeping inside the tent)
-  if (!sim.human.inTent) {
-    drawList.push({
-      y: sim.human.pose === 'chop' && sim.human.chopPlan
-        ? Math.max(sim.human.y * step, (sim.human.chopPlan.ty + 1) * step + 0.1)
-        : sim.human.y * step,
-      draw() {
-        const h = sim.human;
-        // Ground shadow
-        ctx.fillStyle = 'rgba(20, 14, 36, 0.32)';
-        ctx.beginPath();
-        ctx.ellipse(h.x * step, h.y * step + 3, 10, 4, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        const dodgeTicks = T.combat?.dodge?.fxTicks ?? 6;
-        const dodgeAge = h.dodgeTick == null ? Infinity : sim.tick - h.dodgeTick;
-        if (h.alive && dodgeAge >= 0 && dodgeAge < dodgeTicks) {
-          drawDodgeFx(ctx, art, sim, step, scale, dodgeAge / dodgeTicks);
+  for (const h of sim.agents) {
+    if (h.caveIndex != null) continue;
+    if (h.action && h.action.type === 'fish_rod' && h.fishing) {
+      drawList.push({
+        y: h.y * step + 0.2,
+        draw() {
+          const bob = art.getAnim('fx_bobber', timeSec);
+          const shore = h.action.targetPos;
+          if (bob && shore) drawAnchored(ctx, bob, shore.x * step, shore.y * step + 2, scale);
+          const rip = art.getAnim('fx_ripple', timeSec);
+          if (rip && shore) drawAnchored(ctx, rip, shore.x * step, shore.y * step + 4, scale);
         }
-        if (!drawCombatHuman(ctx, art, sim, step, scale)) {
-          const sp = resolveHumanSprite(art, h, timeSec);
-          if (sp) drawAnchored(ctx, sp, h.x * step, h.y * step + 4, scale);
+      });
+    }
+
+    // Human (hidden when sleeping inside the tent)
+    if (!h.inTent) {
+      const multi = sim.agents.length > 1;
+      const isSelected = h === sel;
+      drawList.push({
+        y: h.pose === 'chop' && h.chopPlan
+          ? Math.max(h.y * step, (h.chopPlan.ty + 1) * step + 0.1)
+          : h.y * step,
+        draw() {
+          // Ground shadow
+          ctx.fillStyle = 'rgba(20, 14, 36, 0.32)';
+          ctx.beginPath();
+          ctx.ellipse(h.x * step, h.y * step + 3, 10, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Multi-agent distinct ring & selection indicator
+          if (multi) {
+            ctx.save();
+            ctx.strokeStyle = h.badgeColor || '#f4d35e';
+            ctx.lineWidth = isSelected ? 2.4 : 1.4;
+            ctx.globalAlpha = isSelected ? 0.95 : 0.65;
+            ctx.beginPath();
+            ctx.ellipse(h.x * step, h.y * step + 3, isSelected ? 13 : 11, isSelected ? 5.5 : 4.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          const dodgeTicks = T.combat?.dodge?.fxTicks ?? 6;
+          const dodgeAge = h.dodgeTick == null ? Infinity : sim.tick - h.dodgeTick;
+          if (h.alive && dodgeAge >= 0 && dodgeAge < dodgeTicks) {
+            drawDodgeFx(ctx, art, sim, step, scale, dodgeAge / dodgeTicks, h);
+          }
+          if (multi && h.tint) {
+            ctx.save();
+            ctx.filter = 'hue-rotate(155deg) saturate(1.15)';
+            if (!drawCombatHuman(ctx, art, sim, step, scale, h)) {
+              const sp = resolveHumanSprite(art, h, timeSec);
+              if (sp) drawAnchored(ctx, sp, h.x * step, h.y * step + 4, scale);
+            }
+            ctx.restore();
+          } else if (!drawCombatHuman(ctx, art, sim, step, scale, h)) {
+            const sp = resolveHumanSprite(art, h, timeSec);
+            if (sp) drawAnchored(ctx, sp, h.x * step, h.y * step + 4, scale);
+          }
+          drawHeldTorch(ctx, art, sim, timeSec, step, scale, h);
+
+          // Multi-agent compact nameplate above head
+          if (multi) {
+            ctx.save();
+            ctx.font = 'bold 10px "Inter", system-ui, sans-serif';
+            const label = h.alive ? h.name : (h.name + ' ✕');
+            const tw = ctx.measureText(label).width;
+            const px = h.x * step;
+            const py = h.y * step - 34;
+            ctx.fillStyle = isSelected ? 'rgba(20, 14, 10, 0.88)' : 'rgba(20, 14, 10, 0.68)';
+            ctx.fillRect(px - tw / 2 - 7, py - 9, tw + 14, 14);
+            ctx.strokeStyle = h.badgeColor || '#f4d35e';
+            ctx.lineWidth = isSelected ? 1.5 : 1;
+            ctx.strokeRect(px - tw / 2 - 7, py - 9, tw + 14, 14);
+            ctx.fillStyle = h.badgeColor || '#f4d35e';
+            ctx.beginPath();
+            ctx.arc(px - tw / 2 - 2, py - 2, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = h.alive ? '#f7efe0' : '#fca5a5';
+            ctx.textAlign = 'center';
+            ctx.fillText(label, px + 3, py + 1.5);
+            ctx.restore();
+          }
         }
-        drawHeldTorch(ctx, art, sim, timeSec, step, scale);
-      }
-    });
+      });
+    }
   }
 
   drawList.sort((a, b) => a.y - b.y);
   for (const item of drawList) item.draw();
 
-  // Crafting progress bar over the human (no new art).
-  const cp = sim.human.craftProgress;
-  if (cp && sim.human.alive && !sim.human.inTent) {
-    const bx = sim.human.x * step;
-    const by = sim.human.y * step - 42;
-    const bw = 28, bh = 5;
-    ctx.fillStyle = 'rgba(18, 12, 24, 0.78)';
-    ctx.fillRect(bx - bw / 2 - 1, by - 1, bw + 2, bh + 2);
-    ctx.fillStyle = '#3a2a22';
-    ctx.fillRect(bx - bw / 2, by, bw, bh);
-    ctx.fillStyle = '#f0c15a';
-    ctx.fillRect(bx - bw / 2, by, bw * Math.max(0, Math.min(1, cp.pct / 100)), bh);
+  // Crafting progress bar over any crafting agent (no new art).
+  for (const h of sim.agents) {
+    const cp = h.craftProgress;
+    if (cp && h.alive && !h.inTent && h.caveIndex == null) {
+      const bx = h.x * step;
+      const by = h.y * step - (sim.agents.length > 1 ? 48 : 42);
+      const bw = 28, bh = 5;
+      ctx.fillStyle = 'rgba(18, 12, 24, 0.78)';
+      ctx.fillRect(bx - bw / 2 - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = '#3a2a22';
+      ctx.fillRect(bx - bw / 2, by, bw, bh);
+      ctx.fillStyle = '#f0c15a';
+      ctx.fillRect(bx - bw / 2, by, bw * Math.max(0, Math.min(1, cp.pct / 100)), bh);
+    }
   }
 
 
@@ -487,7 +537,7 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
     const walls = camp.walls || [];
     for (const w of walls) {
       if (!inView(w.tx, w.ty, 2)) continue;
-      const nearGate = w.gate && distPx(sim.human.x, sim.human.y, w.tx + 0.5, w.ty + 0.5) < 1.35;
+      const nearGate = w.gate && sim.agents.some(a => a.alive && a.caveIndex == null && distPx(a.x, a.y, w.tx + 0.5, w.ty + 0.5) < 1.35);
       const key = wallSpriteKey(w, walls, nearGate);
       const sp = camp2Sprite(art, key);
       const px = w.tx * step;

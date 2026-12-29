@@ -1,3 +1,4 @@
+import { selectedAgent } from './sim.js';
 // Rendering for cave interiors, cave effects and the camp workshop.
 import { caveAutotile, caveFloorKey, caveTile, depositSprite, hasLitTorch } from './caves.js';
 
@@ -30,7 +31,7 @@ export function miningSprite(art, h, sim) {
 
 export function drawCaveFx(ctx, sim, art, step, scale) {
   const tps = sim.tuning.sim.ticksPerSecond || 10;
-  const cave = sim.human.caveIndex ?? null;
+  const cave = selectedAgent(sim).caveIndex ?? null;
   for (const f of sim.world.caveFx || []) {
     if ((f.cave ?? null) !== cave) continue;
     const age = (sim.tick - f.start) / tps;
@@ -52,7 +53,7 @@ export function drawCaveFx(ctx, sim, art, step, scale) {
 let darkCanvas = null;
 
 export function renderCave(ctx, sim, art, timeSec, view, helpers) {
-  const h = sim.human;
+  const h = selectedAgent(sim);
   const cave = sim.world.caves[h.caveIndex];
   const { cssW, cssH, step, scale, camera } = view;
   const T = sim.tuning;

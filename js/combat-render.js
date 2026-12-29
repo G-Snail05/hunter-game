@@ -24,8 +24,8 @@ function directions(h, facing = h.facing) {
   return [...new Set([dir, horizontal, 'side'])];
 }
 
-export function activeCombatAnim(sim) {
-  const h = sim.human;
+export function activeCombatAnim(sim, agent = sim.human) {
+  const h = agent;
   const a = h.combatAnim;
   if (!a || !h.alive || h.inTent) return null;
   const elapsed = sim.tick - a.tick;
@@ -47,8 +47,8 @@ function countFrames(art, base) {
   return count;
 }
 
-function dodgeActive(sim) {
-  const h = sim.human;
+function dodgeActive(sim, agent = sim.human) {
+  const h = agent;
   if (!h.alive || h.inTent || h.dodgeTick == null) return false;
   const elapsed = sim.tick - h.dodgeTick;
   const tps = sim.tuning?.sim?.ticksPerSecond || 10;
@@ -71,12 +71,12 @@ function selectDedicated(art, h, names, facing) {
   return null;
 }
 
-export function combatHumanSprite(art, sim) {
-  const h = sim.human;
+export function combatHumanSprite(art, sim, agent = sim.human) {
+  const h = agent;
   const tps = sim.tuning?.sim?.ticksPerSecond || 10;
-  let a = activeCombatAnim(sim);
+  let a = activeCombatAnim(sim, h);
 
-  if (dodgeActive(sim)) {
+  if (dodgeActive(sim, h)) {
     const throwingWindup = a?.kind === 'throw' && a.elapsed < (a.releaseTicks ?? 2);
     if (!throwingWindup) {
       const facing = h.dodgeFacing || h.facing;
@@ -167,10 +167,10 @@ function draw(ctx, sp, x, y, scale) {
 
 const VECTORS = { side: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] };
 
-export function drawCombatHuman(ctx, art, sim, step, scale) {
-  const c = combatHumanSprite(art, sim);
+export function drawCombatHuman(ctx, art, sim, step, scale, agent = sim.human) {
+  const c = combatHumanSprite(art, sim, agent);
   if (!c) return false;
-  const h = sim.human, a = c.anim;
+  const h = agent, a = c.anim;
   const dir = c.dir === 'left' ? -1 : 1;
   const wave = Math.sin(Math.PI * a.progress);
   let dx = 0, dy = 0;
@@ -269,8 +269,8 @@ function drawSpearShape(ctx, x, y, angle, material = 'stone') {
   ctx.restore();
 }
 
-export function drawHeldTorch(ctx, art, sim, timeSec, step, scale) {
-  const h = sim.human;
+export function drawHeldTorch(ctx, art, sim, timeSec, step, scale, agent = sim.human) {
+  const h = agent;
   if (!h.alive || h.inTent) return;
   if (!((h.heldTorchUntil || 0) > sim.tick || (h.inventory.torch || 0) > 0 || (h.caveIndex != null && (h.caveTorchTicks || 0) > 0))) return;
   if (h.caveIndex != null && h.pose === 'mine') return;
@@ -423,8 +423,8 @@ export function drawCombatFx(ctx, art, sim, step, scale) {
   }
 }
 
-export function drawDodgeFx(ctx, art, sim, step, scale, progress) {
-  const h = sim.human;
+export function drawDodgeFx(ctx, art, sim, step, scale, progress, agent = sim.human) {
+  const h = agent;
   const first = real(art, 'fx_dodge_f0');
   if (first) {
     const tps = sim.tuning?.sim?.ticksPerSecond || 10;

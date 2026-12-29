@@ -1,3 +1,4 @@
+import { selectedAgent } from './sim.js';
 // Read-only catalogue for the Field Journal's Crafting → Items view.
 import { hasSeen, hasDiscovery, getRecipeState, listLearnedBeliefs } from './memory.js';
 import { itemArtKey } from './render.js';
@@ -111,7 +112,7 @@ export function itemRecipes(tuning, id) {
 }
 
 export function itemCounts(sim, item) {
-  const h = sim.human || {};
+  const h = selectedAgent(sim) || {};
   const camp = sim.world?.camp;
   let carried = Number(h.inventory?.[item.id] || 0);
   let stored = 0;
@@ -138,7 +139,8 @@ export function itemCounts(sim, item) {
 }
 
 export function itemDiscovery(sim, item) {
-  const mem = sim.memory;
+  const h = selectedAgent(sim) || {};
+  const mem = h.memory || sim.memory;
   const T = sim.tuning;
   if (item.id === 'berry_good' || item.id === 'berry_bad') {
     const tasted = Boolean(mem.tastedBerries?.[item.id === 'berry_good' ? 'good' : 'bad']);
@@ -155,7 +157,7 @@ export function itemDiscovery(sim, item) {
   if (hasDiscovery(mem, item.id)) return { state: 'known' };
   let locked = null;
   for (const r of itemRecipes(T, item.id)) {
-    const st = getRecipeState(r.id, mem, sim.human?.inventory || {}, sim.world);
+    const st = getRecipeState(r.id, mem, h.inventory || {}, sim.world);
     if (st.state === 'known') {
       // Knowing how to cook meat does not by itself reveal cooked fish.
       if (item.id !== 'fish_cooked') return { state: 'known' };
@@ -172,7 +174,7 @@ export function itemStats(sim, item) {
   const T = sim.tuning;
   const id = item.id;
   const d = item.def || {};
-  const h = sim.human || {};
+  const h = selectedAgent(sim) || {};
   const C = T.camp2 || {};
   const tools = T.tools || {};
   const rows = [];
@@ -349,7 +351,7 @@ export function itemBeliefs(sim, item) {
     const out = T.recipes?.[item.id]?.output;
     if (out) ids.add(out);
   }
-  return listLearnedBeliefs(sim.memory).filter(b => {
+  return listLearnedBeliefs((selectedAgent(sim) || sim).memory).filter(b => {
     if (ids.has(b.subject) || ids.has(b.object)) return true;
     if (item.id === 'meat_cooked' && b.relation === 'cook' && b.subject === 'meat_raw') return true;
     if (item.id === 'fish_cooked' && b.relation === 'cook' && b.subject === 'fish_raw') return true;
