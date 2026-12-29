@@ -887,6 +887,7 @@ export function gatherPerceptions(sim, agent = sim.human) {
     nearbyPlants,
     nearbyItems,
     nearbyAnimals,
+    peers: isMultiAgent(sim) ? perceivePeers(sim, h, rad) : [],
     nearbyCarcasses: sim.world.animals.filter(a => a.carcass && !a.skinned).map(a => ({
       id: a.id, kind: a.kind, x: a.x, y: a.y, spoiled: Boolean(a.spoiled),
       dist: dist(h.x, h.y, a.x, a.y)
