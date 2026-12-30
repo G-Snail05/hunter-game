@@ -1064,7 +1064,7 @@ function makeAnimalCost(sim, act, gx, gy, softenHard = false, agent = sim.human)
 
 // Critical thirst: below this, drinking wins over sleep, the night camp pull, crafting,
 // fuel runs, board jobs and planner tasks. Only flee/fight (handled by combat) come first.
-const CRITICAL_THIRST = 22;
+const CRITICAL_THIRST = 30;
 
 function applyCriticalThirst(sim, decided, candidates, trace, h) {
   if (!h || h.downed || h.caveIndex != null) return decided;
