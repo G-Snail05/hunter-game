@@ -31,7 +31,7 @@ const GENE_PRESETS = {
   hardy:    { label: 'Hardy Hunter', genes: { strength: 7, stamina: 6, intelligence: 3, speed: 4, size: 5 } }
 };
 
-export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEventChoice, onRestart, onToggleHC, onFollow, onSuggest, audio = createAudioManager() }) {
+export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEventChoice, onRestart, onToggleHC, onFollow, onSuggest, onSelectAgent, audio = createAudioManager() }) {
   let currentAudioClick = null;
   root.addEventListener('click', (e) => {
     const target = e.target;
@@ -462,6 +462,34 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     currentSim = sim;
     const h = selectedAgent(sim);
     const pickerEl = root.querySelector('#agent-picker');
+    if (pickerEl && !pickerEl.dataset.bound) {
+      // Delegated + on press: the pills are rebuilt whenever HP changes, which
+      // swallowed click events that started on a pill that got replaced.
+      pickerEl.dataset.bound = '1';
+      const activate = (target) => {
+        const s = currentSim;
+        if (!s) return;
+        const btn = target.closest('button');
+        if (!btn || !pickerEl.contains(btn)) return;
+        if (btn.dataset.act === 'board') {
+          s.boardOpen = true;
+        } else if (btn.dataset.agentIdx != null) {
+          const idx = Number(btn.dataset.agentIdx);
+          if (onSelectAgent) onSelectAgent(idx);
+          else s.selectedAgentIndex = idx;
+        } else return;
+        pickerEl.dataset.sig = '';
+        updateGame(s, true);
+      };
+      pickerEl.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+        activate(e.target);
+      });
+      pickerEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(e.target); }
+      });
+    }
     if (pickerEl) {
       if (sim.agents && sim.agents.length > 1) {
         pickerEl.classList.remove('hidden');
@@ -475,19 +503,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
           }).join('');
           if (boardActive(sim)) {
             pickerEl.insertAdjacentHTML('beforeend', '<button type="button" class="agent-pill board-open-btn" data-act="board" title="Open the camp job board">📋 Board</button>');
-            pickerEl.querySelector('[data-act="board"]').addEventListener('click', () => {
-              sim.boardOpen = true;
-              updateGame(sim, true);
-            });
           }
-          pickerEl.querySelectorAll('[data-agent-idx]').forEach(btn => {
-            btn.addEventListener('click', () => {
-              const idx = Number(btn.dataset.agentIdx);
-              if (onSelectAgent) onSelectAgent(idx);
-              else sim.selectedAgentIndex = idx;
-              updateGame(sim, true);
-            });
-          });
         }
       } else {
         pickerEl.classList.add('hidden');

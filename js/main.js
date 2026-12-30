@@ -90,6 +90,27 @@ function attachCanvasPan(canvas) {
   };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
+
+  // Trackpad / mouse wheel: two-finger swipe pans, pinch (ctrlKey wheel) zooms.
+  canvas.addEventListener('wheel', (e) => {
+    if (!sim) return;
+    e.preventDefault();
+    const scale = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? canvas.clientHeight : 1);
+    if (e.ctrlKey) {
+      const z = camera.zoom * Math.exp(-e.deltaY * scale * 0.01);
+      camera.zoom = Math.max(0.5, Math.min(2, z));
+      return;
+    }
+    const step = camera.lastStep || (tuning.sim.tileSize * 2 * camera.zoom);
+    const sel = selectedAgent(sim);
+    const bx = camera.mode === 'pan' ? (camera.clampedX ?? camera.x) : sel.x;
+    const by = camera.mode === 'pan' ? (camera.clampedY ?? camera.y) : sel.y;
+    camera.mode = 'pan';
+    camera.x = Math.max(0, Math.min(sim.world.width, bx + (e.deltaX * scale) / step));
+    camera.y = Math.max(0, Math.min(sim.world.height, by + (e.deltaY * scale) / step));
+    camera.lastPanMs = performance.now();
+    ui.setFollowVisible(true);
+  }, { passive: false });
 }
 
 const audio = createAudioManager();
