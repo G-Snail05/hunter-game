@@ -384,6 +384,16 @@ export function tempAtTile(sim, x, y) {
 }
 
 export function stepSim(sim) {
+  // Lab: a team that walked away from a dangerous camp reclaims it once a hunter comes back to it.
+  if (sim.abandonedLabCamp && !sim.world.camp) {
+    const ac = sim.abandonedLabCamp;
+    const r = (sim.tuning.camp?.radius ?? 3.4) + 1;
+    if (sim.agents.some(a => a.alive && !a.downed && Math.hypot(a.x - ac.x, a.y - ac.y) <= r)) {
+      sim.world.camp = ac;
+      sim.abandonedLabCamp = null;
+      pushLog(sim, 'The hunters returned to their old camp and settled there again.', 'camp');
+    }
+  }
   // Lab: a partner who died some other way can leave only downed hunters behind.
   if (sim.agents.length > 1 && sim.agents.some(a => a.alive && a.downed) && !runOngoing(sim)) endIfNobodyStanding(sim, REVIVE_HOOKS);
   if (!runOngoing(sim) || sim.activeEvent) return;
@@ -2419,10 +2429,11 @@ function updateAnimals(sim, dt) {
             }).belief;
             const pp = perimeterProgress(sim);
             const builtFrac = pp.total ? pp.filled / pp.total : 0;
-            // A Lab team shares one camp; abandoning it leaves both hunters without a base.
-            const established = builtFrac >= (T.camp?.abandonKeepWallsFraction ?? 0.5) || (sim.mode === 'lab' && sim.agents.length > 1);
+            const established = builtFrac >= (T.camp?.abandonKeepWallsFraction ?? 0.5);
             if (!established && cb.avgOutcome < (T.camp?.abandonOutcomeThreshold ?? -0.15) && cb.confidence >= (T.camp?.abandonMinConfidence ?? 0.35)) {
               pushLog(sim, 'The old camp proved too dangerous — abandoning it.', 'camp');
+              // Lab: remember the abandoned shared camp so the team can reclaim it on returning.
+              if (sim.mode === 'lab' && sim.agents.length > 1) sim.abandonedLabCamp = sim.world.camp;
               sim.world.camp = null;
             }
           }
