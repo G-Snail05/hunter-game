@@ -189,7 +189,8 @@ function wallTask(sim, priority = 60, suggested = false, agent = sim.human) {
   const walls = c?.walls?.length || 0;
   const full = stageLevel(sim) >= 3 && c;
   const left = full ? Math.max(1, perimeterProgress(sim).remaining) : Math.max(1, 8 - walls);
-  const count = Math.min(full ? 3 : suggested ? 2 : (plannerTier(h.stats.intelligence, sim.tuning) === 'high' ? 2 : 1), left);
+  // Stage 3+: the job is the whole perimeter, so it stays open until the ring is closed.
+  const count = full ? left : Math.min(suggested ? 2 : (plannerTier(h.stats.intelligence, sim.tuning) === 'high' ? 2 : 1), left);
   const target = walls + count;
   const haveMats = (h.inventory.stick || 0) >= 2 && (h.inventory.fibre || 0) >= 1;
   if (full) {
