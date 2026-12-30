@@ -2419,7 +2419,8 @@ function updateAnimals(sim, dt) {
             }).belief;
             const pp = perimeterProgress(sim);
             const builtFrac = pp.total ? pp.filled / pp.total : 0;
-            const established = builtFrac >= (T.camp?.abandonKeepWallsFraction ?? 0.5);
+            // A Lab team shares one camp; abandoning it leaves both hunters without a base.
+            const established = builtFrac >= (T.camp?.abandonKeepWallsFraction ?? 0.5) || (sim.mode === 'lab' && sim.agents.length > 1);
             if (!established && cb.avgOutcome < (T.camp?.abandonOutcomeThreshold ?? -0.15) && cb.confidence >= (T.camp?.abandonMinConfidence ?? 0.35)) {
               pushLog(sim, 'The old camp proved too dangerous — abandoning it.', 'camp');
               sim.world.camp = null;
