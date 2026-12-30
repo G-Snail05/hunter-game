@@ -171,9 +171,11 @@ function dangerNear(sim, h, radius) {
 
 export function rescuerInDanger(sim, h) {
   const R = reviveConfig(sim.tuning);
-  const t = h.action?.type;
-  if ((t === 'flee' || t === 'fight') && dangerNear(sim, h, R.threatRadius + 2)) return true;
-  return dangerNear(sim, h, R.threatRadius);
+  // Only a predator right on top of the rescuer stops a rescue. Before, merely
+  // fleeing with a predator within 6.5 tiles cancelled it, so the rescuer
+  // flip-flopped between fleeing and rescuing and never reached his partner.
+  if (h.action?.type === 'fight' && dangerNear(sim, h, R.threatRadius)) return true;
+  return dangerNear(sim, h, R.rescueFleeRadius ?? 2.2);
 }
 
 export function rescuerCritical(sim, h) {
