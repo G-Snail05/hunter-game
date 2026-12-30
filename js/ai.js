@@ -503,7 +503,8 @@ export function decideAction(inputs, mem, tuning, rng) {
   {
     for (const it of nearbyItems) {
       const wallsCount = camp?.walls?.length || 0;
-      const needWalls = Boolean(camp && wallsCount < 8 && needs.sleep >= 35 && needs.hunger >= 35 && needs.thirst >= 35);
+      const wallsLeft = inputs.perimeterRemaining != null ? inputs.perimeterRemaining > 0 : wallsCount < 8;
+      const needWalls = Boolean(camp && (wallsCount < 8 || ((inputs.stage ?? 0) >= 3 && wallsLeft)) && needs.sleep >= 35 && needs.hunger >= 35 && needs.thirst >= 35);
       if (it.kind === 'fibre' && (!camp || it.dist > (needWalls ? 6.5 : 3.6))) continue;
       const isEssentialFireMat = (it.kind === 'stick' || it.kind === 'flint') && (inventory[it.kind] || 0) < 2;
       if (totalInv >= tuning.sim.maxInventory && !isEssentialFireMat) continue;

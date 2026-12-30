@@ -677,7 +677,7 @@ function controlRecovery(sim, agent = sim.human) {
     targetPos: { x: best.x, y: best.y },
     label: 'Recover ' + (T.items[best.kind]?.label || best.kind).toLowerCase(),
     recover: true, startedTick: sim.tick
-  });
+  }, h);
 }
 
 // Tools are unique: if he already carries one, leave the spare on the ground.

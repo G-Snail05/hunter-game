@@ -31,7 +31,7 @@ import {
   seedFibre, spawnCampResources, updateSpoilage, enforceCarryLimit, canCarry, carryWeight, carryCapacity,
   grantKillExtras, grantLogFromChop, placeCampOutput, recipeAlreadyBuilt, updateTorches, updateWallDamage,
   noteCampPressure, predatorLightResponse, animalStepBlocked, routeAnimalAroundWalls, humanCanStand,
-  wallBlocksHuman, executeCamp2Action, ringTiles, ensureCampStructures
+  wallBlocksHuman, executeCamp2Action, ringTiles, ensureCampStructures, perimeterProgress
 } from './camp2.js';
 import {
   ensureToolState, markCarcass, updateCarcasses, wearTool, noteToolMade, wearPenalty,
@@ -932,6 +932,7 @@ export function gatherPerceptions(sim, agent = sim.human) {
     torchTendCooldownUntil: h.torchTendCooldownUntil || 0,
     wallRepairCooldownUntil: h.wallRepairCooldownUntil || 0,
     ringCount: camp ? ringTiles(sim).length : 0,
+    perimeterRemaining: camp ? perimeterProgress(sim).remaining : 0,
     nearestWaterShore,
     nearestFire,
     nearFire,
@@ -962,7 +963,11 @@ function stepDirect(sim, tx, ty, step, agent = sim.human) {
   if (d < 0.001) return;
   const nx = h.x + (dx / d) * Math.min(step, d);
   const ny = h.y + (dy / d) * Math.min(step, d);
-  if (humanCanStand(sim, Math.floor(nx), Math.floor(ny))) {
+  // Standing on a tile he cannot stand on (e.g. a palisade built under him):
+  // let him walk off it instead of freezing in place.
+  const stuckOnBlocked = !humanCanStand(sim, Math.floor(h.x), Math.floor(h.y))
+    && isWalkable(sim.world, Math.floor(nx), Math.floor(ny));
+  if (humanCanStand(sim, Math.floor(nx), Math.floor(ny)) || stuckOnBlocked) {
     h.x = nx;
     h.y = ny;
   } else if (humanCanStand(sim, Math.floor(nx), Math.floor(h.y))) {
