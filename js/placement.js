@@ -1,6 +1,7 @@
 // Approach positions for placing camp structures and chopping trees.
 import { TILE, BIOME, findCampSpot } from './world.js';
 import { humanCanStand, nextRingSlot } from './camp2.js';
+import { treesEnabled, treeKind } from './trees.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const PLACED = new Set(['fire_tile', 'tent_placeable', 'bed_placeable', 'basket_placeable', 'rack_placeable', 'torch_placeable', 'fence_section', 'palisade_section']);
@@ -258,11 +259,6 @@ export function approachTree(sim, act, dt, moveToward, abandon, agent = sim.huma
   return false;
 }
 
-function treeKind(w, idx) {
-  if (w.props?.[idx] === 'thicket') return 'thicket';
-  return w.biomes?.[idx] === BIOME.UPLANDS ? 'pine' : 'tree';
-}
-
 export function chopTree(sim, act, logs, agent = sim.human) {
   const w = sim.world, h = agent;
   const tx = act.treeTx ?? Math.floor(act.targetPos.x);
@@ -275,13 +271,14 @@ export function chopTree(sim, act, logs, agent = sim.human) {
   const hits = (w.treeHits[idx] || 0) + 1;
   w.treeHits[idx] = hits;
   const needed = sim.tuning.skills?.woodcutting?.hitsToFell ?? 2;
-  if (!logs && hits < needed) {
+  if (!treesEnabled(sim) && !logs && hits < needed) {
     w.treeShakes ||= [];
     w.treeShakes = w.treeShakes.filter(s => s.idx !== idx);
     w.treeShakes.push({ idx, tx, ty, kind, left, tick: sim.tick });
     return null;
   }
   delete w.treeHits[idx];
+  if (w.treeHealth) delete w.treeHealth[idx];
   w.tiles[idx] = w.biomes?.[idx] === BIOME.UPLANDS ? TILE.SNOW : TILE.GRASS;
   const prop = w.props ? w.props[idx] : null;
   if (w.props && prop === 'thicket') w.props[idx] = null;
@@ -304,7 +301,8 @@ export function chopTree(sim, act, logs, agent = sim.human) {
 
 export function updateFelledTrees(sim) {
   const w = sim.world;
-  if (w.treeShakes?.length) w.treeShakes = w.treeShakes.filter(s => sim.tick - s.tick < 4);
+  const shakeTicks = treesEnabled(sim) ? sim.tuning.trees.shakeTicks : 4;
+  if (w.treeShakes?.length) w.treeShakes = w.treeShakes.filter(s => sim.tick - s.tick < shakeTicks);
   if (!w.felled?.length || sim.tick % 20 !== 0) return;
   let occ = null;
   w.felled = w.felled.filter(f => {
@@ -321,6 +319,7 @@ export function updateFelledTrees(sim) {
       || (w.tiles[f.idx] !== TILE.GRASS && w.tiles[f.idx] !== TILE.SNOW);
     if (blocked) return true;
     w.tiles[f.idx] = TILE.TREE;
+    if (w.treeHealth) delete w.treeHealth[f.idx];
     if (w.props) w.props[f.idx] = f.prop;
     return false;
   });

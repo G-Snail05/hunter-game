@@ -1,6 +1,7 @@
 import { isMultiAgent, anotherAgentOnFuelRun, isReservedByOther } from './coop.js';
 // Committed dusk/night fuel runs: gather near camp, bring the fuel back and light or refuel.
 import { TILE } from './world.js';
+import { treesEnabled, damagedTree } from './trees.js';
 import { canCarry, humanCanStand } from './camp2.js';
 import { bestTool } from './tools.js';
 import { hasDiscovery } from './memory.js';
@@ -146,11 +147,17 @@ function targets(sim, kind, h) {
           type: 'chop', treeTx: x, treeTy: y, targetPos: p,
           label: 'Chop wood for camp fire', beliefKey: 'axe|chop|tree'
         }, h);
+        if (treesEnabled(sim) && isReservedByOther(sim, 'tree:' + x + ',' + y, h)) continue;
         if (!cooled(sim, a, h) && actionUnlocked(T, stageLevel(sim), a)) out.push(a);
       }
     }
   }
-  out.sort((a, b) => dist(h, a.targetPos) - dist(h, b.targetPos));
+  const score = a => {
+    const d = dist(h, a.targetPos);
+    if (a.type === 'chop' && treesEnabled(sim) && damagedTree(sim, a.treeTx, a.treeTy)) return d - T.trees.damagedTreeDetourTiles;
+    return d;
+  };
+  out.sort((a, b) => score(a) - score(b));
   return out;
 }
 

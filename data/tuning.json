@@ -3140,5 +3140,47 @@
     "careThirst": 30,
     "careShareRadius": 3.5,
     "careWindowTicks": 2400
+  },
+  "trees": {
+    "enabled": true,
+    "hp": {
+      "tree": {
+        "small": 30,
+        "medium": 40,
+        "large": 50
+      },
+      "pine": {
+        "small": 40,
+        "medium": 40,
+        "large": 50
+      },
+      "thicket": {
+        "small": 30,
+        "medium": 30,
+        "large": 40
+      }
+    },
+    "smallSizeChance": 0.4,
+    "mediumSizeChance": 0.4,
+    "damage": {
+      "axe": 10,
+      "axe_obsidian": 15,
+      "axe_iron": 20
+    },
+    "skillDamagePerLevel": 0.25,
+    "hitCooldownTicks": 8,
+    "ironCooldownMultiplier": 0.75,
+    "poseTicks": 8,
+    "costMultiplier": 1.15,
+    "returnRadius": 14,
+    "damagedTreeDetourTiles": 6,
+    "shakeTicks": 4,
+    "shakePixels": 1,
+    "snapTicks": 6,
+    "snapSound": "sfx_plank_break",
+    "barWidthCssPx": 30,
+    "barHeightCssPx": 5,
+    "barGapCssPx": 3,
+    "barMarginCssPx": 3
   }
 }

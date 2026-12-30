@@ -232,6 +232,24 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
           y: (ty + 1) * step,
           draw() {
             const shake = world.treeShakes?.find(s => s.idx === idx);
+            if (shake && T.trees && T.trees.enabled !== false) {
+              const age = Math.max(0, sim.tick - shake.tick);
+              const duration = Math.max(1, T.trees.shakeTicks);
+              const offset = (age % 2 === 0 ? 1 : -1) * T.trees.shakePixels * scale * (1 - age / (duration + 1));
+              const sp = art.getSprite(treeKey) || art.getSprite('tile_tree');
+              if (sp) {
+                ctx.drawImage(sp.img, tx * step + offset, (ty + 1) * step - sp.height * scale, sp.width * scale, sp.height * scale);
+              }
+              // Wood chips fly off on each hit.
+              ctx.fillStyle = '#e6c18a';
+              for (let k = 0; k < 3; k++) {
+                const dir = k === 1 ? 1 : -1;
+                const cx = (tx + .5) * step + dir * (3 + age * 2 + k) * scale;
+                const cy = (ty + .65) * step - (3 + age + (k % 2) * 2 - age * age * .35) * scale;
+                ctx.fillRect(cx, cy, scale, scale);
+              }
+              return;
+            }
             if (shake) {
               const frame = Math.floor((sim.tick - shake.tick) / 2) % 2;
               const fx = art.getSprite(fallKey(shake.kind) + (shake.left ? '_left' : '') + '_f' + frame);
@@ -697,6 +715,52 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
   }
 
   drawWorkshopGlows(ctx, sim, art, timeSec, step, scale, Math.round(camX), Math.round(camY));
+
+  // Tree health bars stay readable above night tint, with a minimum CSS pixel size on mobile.
+  if (T.trees && T.trees.enabled !== false) {
+    const C = T.trees;
+    const ox = Math.round(camX), oy = Math.round(camY);
+    if (world.treeHealth) {
+      for (const t of Object.values(world.treeHealth)) {
+        if (!inView(t.tx, t.ty, 1) || world.tiles[t.idx] !== TILE.TREE || t.hp <= 0 || t.hp >= t.maxHp) continue;
+        const ratio = Math.max(0, Math.min(1, t.hp / t.maxHp));
+        const key = world.biomes?.[t.idx] === BIOME.UPLANDS ? 'tile_pine' : 'tile_tree';
+        const sp = art.getSprite(key) || art.getSprite('tile_tree');
+        const height = sp ? sp.height * scale : step * 1.5;
+        const bw = Math.max(C.barWidthCssPx, Math.round(step * .9));
+        const bh = C.barHeightCssPx;
+        const margin = C.barMarginCssPx;
+        const bx = Math.round(clamp((t.tx + .5) * step - ox - bw / 2, margin, Math.max(margin, cssW - bw - margin)));
+        const by = Math.round(clamp((t.ty + 1) * step - height - oy - bh - C.barGapCssPx, margin, Math.max(margin, cssH - bh - margin)));
+        ctx.fillStyle = '#fff4d6';
+        ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+        ctx.fillStyle = '#1a1030';
+        ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+        ctx.fillStyle = ratio > .5 ? '#e0b45c' : '#ef8b45';
+        ctx.fillRect(bx, by, bw * ratio, bh);
+      }
+    }
+    // Brief crack burst where a tree has just snapped.
+    for (const f of world.felled || []) {
+      const age = sim.tick - f.tick;
+      if (age < 0 || age >= C.snapTicks || !inView(f.tx, f.ty, 1)) continue;
+      const cx = (f.tx + .5) * step - ox, cy = (f.ty + .6) * step - oy;
+      const progress = (age + 1) / (C.snapTicks + 1);
+      ctx.save();
+      ctx.globalAlpha = 1 - progress;
+      ctx.strokeStyle = '#fff0c2';
+      ctx.lineWidth = Math.max(1.5, scale);
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const ang = k * Math.PI / 4;
+        const r0 = (3 + progress * 5) * scale, r1 = (7 + progress * 8) * scale;
+        ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+        ctx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 
   // 6. Weather particles (rain / snow)
   if (sim.weather === 'rain' || sim.weather === 'snow') {

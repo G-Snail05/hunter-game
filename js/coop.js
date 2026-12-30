@@ -17,8 +17,8 @@ export function reservationKey(act) {
   if (act.type === 'hunt' && act.targetId != null) return 'animal:' + act.targetId;
   if (act.type === 'skin' && act.targetId != null) return 'carcass:' + act.targetId;
   if (act.type === 'chop') {
-    const tx = act.tx ?? (act.targetPos ? Math.floor(act.targetPos.x) : null);
-    const ty = act.ty ?? (act.targetPos ? Math.floor(act.targetPos.y) : null);
+    const tx = act.treeTx ?? act.tx ?? (act.targetPos ? Math.floor(act.targetPos.x) : null);
+    const ty = act.treeTy ?? act.ty ?? (act.targetPos ? Math.floor(act.targetPos.y) : null);
     if (tx != null && ty != null) return 'tree:' + tx + ',' + ty;
   }
   if (act.type === 'delve' && act.mode === 'mine' && act.tx != null && act.ty != null) {

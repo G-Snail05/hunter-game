@@ -6,6 +6,7 @@ import { chooseDelveAction, delveReady, controlDelve, executeDelve, updateDelve,
 import * as Combat from './combat.js';
 import { animalReceiveDamage, provokeAnimal, retaliationChance as animalRetaliationChance, animalName } from './animal-combat.js';
 import { isPlacementRecipe, approachPlacement, approachTree, chopTree, updateFelledTrees, } from './placement.js';
+import { treesEnabled, hitTree, damagedTree, preferredDamagedTree, keepDamagedTree } from './trees.js';
 import {
   TILE, BIOME, normalizeBiome, biomeAt, createWorld, dist, isWalkable, isWater, findNearestWaterShore,
   spawnPlant, spawnGroundItem, spawnAnimal, randomPassablePos, randomBiomePos, randomWaterPos, findPath, findPathAStar, findCampSpot
@@ -557,6 +558,7 @@ function stepAgent(sim, h, dt) {
     decided = applyFuelRun(sim, decision, decided, trace, h);
     // Critical thirst beats every other goal except fleeing or fighting a close threat.
     decided = applyCriticalThirst(sim, decided, candidates, trace, h);
+    decided = keepDamagedTree(sim, decided, h, inputs, trace);
     if (isMultiAgent(sim)) {
       const rk = reservationKey(decided);
       if (rk && isReservedByOther(sim, rk, h)) {
@@ -580,6 +582,22 @@ function stepAgent(sim, h, dt) {
       }
     } else if (decided.type === 'explore' && !decided.targetPos) {
       decided.targetPos = randomPassablePos(sim.world, sim.rng, 0);
+    }
+    // Finish a tree already under the axe unless a survival need or the planner interrupts.
+    if (treesEnabled(sim) && h.action?.type === 'chop' && h.action.targetPos && decided) {
+      const cur = h.action;
+      const t = damagedTree(sim, cur.treeTx ?? Math.floor(cur.targetPos.x), cur.treeTy ?? Math.floor(cur.targetPos.y));
+      const optional = ['explore', 'gather', 'forage', 'chop'];
+      if (t && !cur.fuelRun && !decided.fuelRun && optional.includes(decided.type)
+          && !decided.criticalThirst && !decided.recover && !h.fleeing
+          && !isUrgent(decided, inputs, T, sim)
+          && bestTool(h.inventory, 'axe') && h.needs.stamina > 20
+          && !goalOnCooldown(sim, goalKeyOf(cur, h), h)
+          && !isReservedByOther(sim, reservationKey(cur), h)
+          && Math.hypot(t.tx + .5 - h.x, t.ty + .5 - h.y) <= 2) {
+        if (decided.type !== 'chop') trace.commitment = { kept: cur.label, insteadOf: decided.label, reason: 'finish damaged tree' };
+        decided = { ...cur };
+      }
     }
     const prevCraft = h.action;
     const craftingNow = h.crafting && prevCraft && (prevCraft.type === 'craft' || prevCraft.type === 'experiment');
@@ -859,6 +877,12 @@ export function gatherPerceptions(sim, agent = sim.human) {
         nearestTree = { tx, ty, x: tx + 0.5, y: ty + 0.5, dist: d };
       }
     }
+  }
+
+  const partial = preferredDamagedTree(sim, h, nearestTree ? nearestTree.dist : Infinity);
+  if (partial) {
+    const x = partial.tx + 0.5, y = partial.ty + 0.5;
+    nearestTree = { tx: partial.tx, ty: partial.ty, x, y, dist: dist(h.x, h.y, x, y) };
   }
 
   const nearestWaterShore = findNearestWaterShore(sim.world, h.x, h.y);
@@ -1316,6 +1340,10 @@ function goalStillValid(sim, act, agent = sim.human) {
   if (act.type === 'forage') return sim.world.plants.some(p => p.id === act.targetId && p.available);
   if (act.type === 'gather') return sim.world.items.some(i => i.id === act.targetId);
   if (act.type === 'hunt') return sim.world.animals.some(a => a.id === act.targetId && a.alive);
+  if (act.type === 'chop' && act.treeTx !== undefined && treesEnabled(sim)) {
+    return sim.world.tiles[act.treeTy * sim.world.width + act.treeTx] === TILE.TREE
+      && !isReservedByOther(sim, reservationKey(act), agent);
+  }
   if (act.type === 'eat_item') return (agent.inventory[act.itemKind] || 0) > 0;
   return true;
 }
@@ -1579,22 +1607,56 @@ function executeHumanAction(sim, dt, agent = sim.human) {
   if (act.type === 'chop') {
     const axeId = bestTool(h.inventory, 'axe');
     if (!axeId || !act.targetPos) { h.action = null; return; }
+    if (treesEnabled(sim) && isReservedByOther(sim, reservationKey(act), h)) {
+      h.action = null;
+      h.chopPlan = null;
+      syncReservation(sim, h);
+      return;
+    }
     if (!approachTree(sim, act, dt, moveToward, abandonGoal, h)) return;
-    if (h.actionCooldown > 0) return;
+    if (h.actionCooldown > 0) {
+      // Keep swinging between hits while finishing a damaged tree.
+      if (treesEnabled(sim) && h.chopHitTick !== undefined && damagedTree(sim,
+          act.treeTx ?? Math.floor(act.targetPos.x), act.treeTy ?? Math.floor(act.targetPos.y))) {
+        h.pose = 'chop';
+        h.poseTimer = Math.max(h.poseTimer, 1);
+      }
+      return;
+    }
     const wc = T.skills?.woodcutting || { baseSticks: 2, bonusStickChancePerLevel: 0.28, campFireFuelTicks: 600, staminaCost: 7, chopCooldownTicks: 10 };
     h.actionCooldown = axeId === 'axe_iron' ? Math.max(1, Math.round(wc.chopCooldownTicks * .7)) : wc.chopCooldownTicks;
     h.pose = 'chop';
     h.poseTimer = 8;
     Combat.faceToward(h, act.targetPos);
-    h.needs.stamina = clamp(h.needs.stamina - wc.staminaCost, 0, 100);
+    const treeX = act.treeTx ?? Math.floor(act.targetPos.x);
+    const treeY = act.treeTy ?? Math.floor(act.targetPos.y);
+    const treeIdx = treeY * sim.world.width + treeX;
+    let costShare = 1;
+    const multiHit = treesEnabled(sim) && sim.world.tiles[treeIdx] === TILE.TREE;
+    if (multiHit) {
+      const C = T.trees;
+      h.actionCooldown = axeId === 'axe_iron' ? Math.max(1, Math.round(C.hitCooldownTicks * C.ironCooldownMultiplier)) : C.hitCooldownTicks;
+      h.poseTimer = C.poseTicks;
+      h.chopHitTick = sim.tick;
+      const hit = hitTree(sim, treeIdx, h, axeId);
+      costShare = hit.fraction * C.costMultiplier;
+      if (!hit.final) {
+        h.needs.stamina = clamp(h.needs.stamina - wc.staminaCost * costShare, 0, 100);
+        wearTool(sim, axeId, (T.tools?.wearChop ?? 3) * costShare, h);
+        emitSound(sim, 'sfx_chop_wood');
+        return;
+      }
+    }
+    h.needs.stamina = clamp(h.needs.stamina - wc.staminaCost * costShare, 0, 100);
     addSkillUse(sim, 'woodcutting', h);
-    wearTool(sim, axeId, T.tools?.wearChop ?? 3, h);
+    wearTool(sim, axeId, (T.tools?.wearChop ?? 3) * costShare, h);
     const level = h.skills.woodcutting.level;
     const sticks = wc.baseSticks + (sim.rng.chance(level * wc.bonusStickChancePerLevel) ? 1 : 0) + (axeId === 'axe_iron' ? 1 : 0);
     h.inventory.stick = (h.inventory.stick || 0) + sticks;
     const logs = grantLogFromChop(sim, h);
-    chopTree(sim, act, logs, h);
+    const felled = chopTree(sim, act, logs, h);
     emitSound(sim, 'sfx_chop_wood');
+    if (multiHit && felled && T.trees.snapSound) emitSound(sim, T.trees.snapSound);
     if (logs) pushPopup(sim, '+Log', '#d2a36a', h);
     markSeen(h.memory, 'items', 'stick', sim.tick);
     if (sim.world.camp) {

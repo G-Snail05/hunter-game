@@ -5,6 +5,8 @@ import { fuelConfig, fuelRequirements, fuelContext, findCampFire, isLowFire, isD
 import { delvePlanInfo, delveTaskDone } from './delve.js';
 import { recordObservation, getBelief } from './memory.js';
 import { isWalkable, TILE } from './world.js';
+import { treesEnabled, damagedTree } from './trees.js';
+import { bestTool as bestWoodTool } from './tools.js';
 import { ledgerEnabled, updateLedger, ledgerJob } from './ledger.js';
 import { stagesEnabled, stageLevel, stageDef, recipeUnlocked, actionUnlocked, suggestionUnlocked, taskUnlocked, updateStages } from './stages.js';
 
@@ -817,6 +819,16 @@ function extraCandidates(sim, inputs, t, agent = sim.human) {
     if (!canCarry(T, h.inventory, it.kind, 1)) continue;
     const c = { type: 'gather', targetId: it.id, itemKind: it.kind, targetPos: { x: it.x, y: it.y }, label: 'Pick up ' + (T.items[it.kind]?.label || it.kind) };
     if (matchesTask(c, t, sim)) mk(c);
+  }
+
+  // Planned wood jobs finish a partially chopped tree.
+  if (treesEnabled(sim) && inputs.nearestTree && t.actions?.includes('chop')
+      && bestWoodTool(h.inventory, 'axe') && h.needs.stamina > 20
+      && damagedTree(sim, inputs.nearestTree.tx, inputs.nearestTree.ty)) {
+    const tr = inputs.nearestTree;
+    const c = { type: 'chop', treeTx: tr.tx, treeTy: tr.ty, targetPos: { x: tr.x, y: tr.y },
+      label: 'Finish chopping tree', beliefKey: 'axe|chop|tree' };
+    if (matchesTask(c, t, sim) && !dangerNear(sim, c.targetPos)) mk(c);
   }
 
   // Fetch stored materials when the task needs them.
