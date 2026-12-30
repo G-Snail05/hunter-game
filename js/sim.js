@@ -20,7 +20,7 @@ import { generatePlan } from './planner.js';
 import { boardActive, briefingBlocks, initBriefing, onNewDay, applyRoleBias } from './board.js';
 import { updateSocial } from './social.js';
 import {
-  canGoDown, downHuman, updateDowned, applyRescueDecision, executeRescue, applyRecovery, recoverySpeed,
+  canGoDown, downHuman, updateDowned, endIfNobodyStanding, applyRescueDecision, executeRescue, applyRecovery, recoverySpeed,
   isDowned, runOngoing
 } from './revive.js';
 import { isMultiAgent, reservationKey, pruneReservations, isReservedByOther, syncReservation, perceivePeers } from './coop.js';
@@ -383,6 +383,8 @@ export function tempAtTile(sim, x, y) {
 }
 
 export function stepSim(sim) {
+  // Lab: a partner who died some other way can leave only downed hunters behind.
+  if (sim.agents.length > 1 && sim.agents.some(a => a.alive && a.downed) && !runOngoing(sim)) endIfNobodyStanding(sim, REVIVE_HOOKS);
   if (!runOngoing(sim) || sim.activeEvent) return;
   if (briefingBlocks(sim)) return;
   const T = sim.tuning;
@@ -799,6 +801,7 @@ function killHuman(sim, cause, agent = sim.human, final = false) {
   }
   h.downed = false;
   h.alive = false;
+  h.diedAtTick = sim.tick;
   h.causeOfDeath = cause;
   h.survivedTicks = sim.tick;
   h.pose = 'sleep';
@@ -822,6 +825,8 @@ function killHuman(sim, cause, agent = sim.human, final = false) {
   };
   const prefix = sim.agents.length > 1 ? h.name + ' died' : 'Died';
   pushLog(sim, `${prefix} on Day ${sim.day}: ${cause}.`, 'death');
+  // Lab: if the only hunters left alive are downed, nobody can save them.
+  if (sim.agents.length > 1) endIfNobodyStanding(sim, REVIVE_HOOKS);
 }
 
 export function gatherPerceptions(sim, agent = sim.human) {

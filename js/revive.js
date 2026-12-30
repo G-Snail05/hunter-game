@@ -117,10 +117,10 @@ export function downHuman(sim, h, cause, hooks) {
   hooks.log(sim, `${h.name} went down (${cause}) on Day ${sim.day} and is bleeding out${partner ? '. ' + partner.name + ' must reach him in time' : ''}! (${secs}s)`, 'death');
   hooks.popup(sim, 'DOWN!', '#ff6b6b', h);
   hooks.sound(sim, 'sfx_human_hurt');
-  checkTeamDown(sim, hooks);
+  endIfNobodyStanding(sim, hooks);
 }
 
-function checkTeamDown(sim, hooks) {
+export function endIfNobodyStanding(sim, hooks) {
   if (!reviveActive(sim)) return;
   const living = sim.agents.filter(a => a.alive);
   if (!living.length || living.some(a => !a.downed)) return;
@@ -137,7 +137,7 @@ function bleedOut(sim, h, hooks) {
   const st = stats(sim);
   st.bleedOuts++;
   hooks.kill(sim, `Bled out after going down (${h.downCause || 'critical condition'})`, h, true);
-  checkTeamDown(sim, hooks);
+  endIfNobodyStanding(sim, hooks);
 }
 
 // Per-tick bleed-out countdown. Called once per step in multi-agent runs.
