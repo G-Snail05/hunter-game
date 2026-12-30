@@ -3,12 +3,33 @@ import { storageCount, canCarry, perimeterProgress } from './camp2.js';
 import { boardActive, onPlanGenerated, filterBoardDuplicates } from './board.js';
 import { fuelConfig, fuelRequirements, fuelContext, findCampFire, isLowFire, isDuskOrNight } from './fuel.js';
 import { delvePlanInfo, delveTaskDone } from './delve.js';
-import { recordObservation, getBelief } from './memory.js';
+import { recordObservation, getBelief, hasDiscovery } from './memory.js';
 import { isWalkable, TILE } from './world.js';
 import { treesEnabled, damagedTree } from './trees.js';
 import { bestTool as bestWoodTool } from './tools.js';
 import { ledgerEnabled, updateLedger, ledgerJob } from './ledger.js';
 import { stagesEnabled, stageLevel, stageDef, recipeUnlocked, actionUnlocked, suggestionUnlocked, taskUnlocked, updateStages } from './stages.js';
+
+// Food reserve target in days. Scales with the camp stage (about 2 days early, about 4 by
+// Stage 3) and shifts with what the hunter has learned about spoilage and near-starvation.
+export function foodTargetDays(sim, agent = sim.human) {
+  const T = sim.tuning, P = T.planner || {}, h = agent;
+  const m = plannerMemory(h.memory, T);
+  const tier = plannerTier(h.stats.intelligence, T);
+  const base = P.baseFoodDays ?? 1;
+  let target = base;
+  const byStage = P.foodDaysByStage;
+  if (byStage) {
+    const lvl = stagesEnabled(T) ? stageLevel(sim) : 1;
+    const keys = Object.keys(byStage).map(Number).filter(k => k <= lvl).sort((a, b) => a - b);
+    if (keys.length) target = byStage[String(keys[keys.length - 1])];
+    else target = byStage[Object.keys(byStage).sort()[0]];
+  }
+  // Learned adjustment relative to the original base reserve.
+  target += (m.foodBuffer ?? base) - base;
+  if (tier === 'high') target += P.highFoodDaysExtra ?? 0;
+  return Math.max(P.minFoodDays ?? 0.5, Math.min(P.maxFoodDays ?? 2.5, target));
+}
 
 export const SUGGESTIONS = {
   hunt:   { id: 'hunt',   label: 'Hunt' },
@@ -101,7 +122,7 @@ export function computeStock(sim, agent = sim.human) {
 
   const m = plannerMemory(h.memory, T);
   const tier = plannerTier(h.stats.intelligence, T);
-  const desiredFoodDays = m.foodBuffer + (tier === 'high' ? (T.planner?.highFoodDaysExtra ?? 0) : 0);
+  const desiredFoodDays = foodTargetDays(sim, h);
   const walls = camp?.walls?.length || 0;
   const wallSlotsLeft = camp ? (stageLevel(sim) >= 3 ? perimeterProgress(sim).remaining : Math.max(0, 8 - walls)) : 0;
   const wallBatch = Math.min(2, wallSlotsLeft);
@@ -239,6 +260,12 @@ export function taskDone(sim, t, s = null, agent = sim.human) {
     case 'torch': return !c || !(c.torches || []).some(x => x.state !== 'lit' || x.fuel < (sim.tuning.camp2?.torchRefuelBelow ?? 120));
     case 'wallRepair': return !c || !(c.walls || []).some(w => w.state === 'damaged' || w.state === 'broken');
     case 'deposit': return t.workTicks > 0 && h.action?.type !== 'deposit';
+    case 'refuel': {
+      const fire = findCampFire(sim);
+      if (!fire || (inv.stick || 0) < 1) return true;
+      const pct = 100 * Math.max(0, fire.ttl || 0) / Math.max(1, sim.tuning.sim.fireDurationTicks || 1800);
+      return pct >= (sim.tuning.ledger?.fireAmberPct ?? 35);
+    }
     case 'time': return t.workTicks >= d.ticks;
     default: return false;
   }
@@ -286,6 +313,20 @@ function generatePlanCore(sim, reason = "day start", agent = sim.human) {
     }
   }
 
+  // Preserve surplus: cook raw meat while the fire is lit, and hang spare meat on the
+  // drying rack, so a bigger food reserve actually keeps instead of spoiling.
+  if (c && s.foodDays >= (P.preserveFromFoodDays ?? 1)) {
+    const raw = (inv.meat_raw || 0) + (inv.fish_raw || 0);
+    if (raw > 0 && campLit(sim) && hasDiscovery(h.memory, 'cooking')) {
+      add(craftTask(sim, 'cooking', 'Cook surplus meat so it keeps', 50, {}, h));
+    }
+    const rackFree = c.rack && (c.rack.slots?.length || 0) < (T.camp2?.rackSlots ?? 6);
+    const spare = (inv.meat_raw || 0) + (inv.meat_cooked || 0);
+    if (rackFree && spare > 1) {
+      add(newTask(sim, 'upkeep', 'Dry surplus meat on the rack', { type: 'deposit' }, { actions: ['deposit'], priority: 49 }, h));
+    }
+  }
+
   // Fire and warmth
   if (ledger ? due('fire') : !campLit(sim)) {
     const missing = {};
@@ -314,8 +355,12 @@ function generatePlanCore(sim, reason = "day start", agent = sim.human) {
   // Maintenance jobs flagged by the camp ledger.
   if (ledger) {
     for (const j of ledger.jobs) {
+      if (j.id === 'refuel') {
+        add(newTask(sim, 'fire', j.label, { type: 'refuel' }, { actions: ['return_camp'], priority: j.priority }, h));
+        continue;
+      }
       if (j.kind === 'fire' || j.kind === 'food') continue;
-      if (j.id === 'torches' && !(high || sim.isNight || sim.dayProgress > 0.6)) continue;
+      if (j.id === 'torches' && !(high || sim.isNight || sim.dayProgress > 0.6 || (stageLevel(sim) >= 3 && sim.dayProgress >= (T.camp?.duskStartProgress ?? 0.7) - 0.1))) continue;
       if (j.id === 'waterskin' && !(high || (h.waterskinWater || 0) === 0)) continue;
       add(ledgerTask(sim, j, h));
     }
@@ -363,10 +408,22 @@ function generatePlanCore(sim, reason = "day start", agent = sim.human) {
   if (c && stagesEnabled(T) && stageLevel(sim) >= 3 && allowed(sim, 'fence', h)) {
     const pp = perimeterProgress(sim);
     if (pp.remaining > 0) {
-      const target = pp.remaining + 1;
+      // Gather fibre in small batches: a target sized to the whole remaining ring sent
+      // hunters roaming far from camp for fibre.
+      const target = Math.min(pp.remaining + 1, T.planner?.fibreStockpileMax ?? 4);
       if ((s.stock.fibre || 0) < target) {
         add(gatherTask(sim, 'fibre', target, 'Stockpile fibre for camp walls (' + (s.stock.fibre || 0) + '/' + target + ')', 58,  {}, h));
       }
+    }
+  }
+
+  // Stage 3+: standing stick reserve for walls, torches, repairs and fire fuel.
+  if (c && stagesEnabled(T) && stageLevel(sim) >= 3) {
+    const reserve = T.planner?.stage3StickReserve ?? 5;
+    if ((s.stock.stick || 0) < reserve) {
+      const fire = findCampFire(sim);
+      const fireLow = !fire || isLowFire(T, fire);
+      add(gatherTask(sim, 'stick', reserve, 'Keep sticks for walls, torches and the fire (' + (s.stock.stick || 0) + '/' + reserve + ')', fireLow ? 76 : 56, {}, h));
     }
   }
 
@@ -829,6 +886,19 @@ function extraCandidates(sim, inputs, t, agent = sim.human) {
     const c = { type: 'chop', treeTx: tr.tx, treeTy: tr.ty, targetPos: { x: tr.x, y: tr.y },
       label: 'Finish chopping tree', beliefKey: 'axe|chop|tree' };
     if (matchesTask(c, t, sim) && !dangerNear(sim, c.targetPos)) mk(c);
+  }
+
+  // Drying surplus: deposit even when the pack is not heavy.
+  if (t.cond?.type === 'deposit' && camp && (camp.basket || camp.rack)) {
+    mk({ type: 'deposit', targetPos: { x: camp.x, y: camp.y }, label: t.label });
+  }
+
+  // Refuel the camp fire from carried sticks.
+  if (t.cond?.type === 'refuel' && camp) {
+    const fire = findCampFire(sim);
+    if (fire && (h.inventory.stick || 0) >= 1) {
+      mk({ type: 'return_camp', refuelFire: true, targetPos: { x: fire.x, y: fire.y }, label: 'Add sticks to the camp fire' });
+    }
   }
 
   // Fetch stored materials when the task needs them.

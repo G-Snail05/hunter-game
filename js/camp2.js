@@ -757,7 +757,10 @@ export function camp2Candidates(inputs, mem, tuning, pushCandidate) {
   const walls = camp.walls || [];
   const fenceCount = walls.filter(w => w.kind === 'fence' || w.kind === 'palisade').length;
   const ringLen = inputs.ringCount || 16;
-  if (fenceCount < ringLen && (inv.stick || 0) >= 2 && (inv.fibre || 0) >= 1) {
+  // Keep a couple of sticks back for the fire: don't spend the last sticks on walls while the camp fire is out.
+  const fireStickReserve = C.wallFireStickReserve ?? 2;
+  const keepSticksForFire = !inputs.campFireLit && (inv.stick || 0) < 2 + fireStickReserve;
+  if (fenceCount < ringLen && (inv.stick || 0) >= 2 && (inv.fibre || 0) >= 1 && !keepSticksForFire) {
     const wallBase = inputs.stage === 3 ? 0.62 : fenceCount < 8 ? 0.40 : 0.20;
     addCraft('fence', wallBase + Math.min(0.22, (camp.animalIntrusions || 0) * 0.03), 0.12 + Math.min(0.18, (camp.animalIntrusions || 0) * 0.02) + (nudge.fence || 0));
   }

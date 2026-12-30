@@ -1,3 +1,5 @@
+import { foodTargetDays } from './planner.js';
+import { stageLevel } from './stages.js';
 // Camp upkeep ledger. Read-only snapshot of the camp and the maintenance jobs it needs.
 import { carryWeight, carryCapacity, perimeterProgress } from './camp2.js';
 import { WEAR_TOOLS } from './tools.js';
@@ -82,7 +84,10 @@ export function buildLedger(sim, agent = sim.human) {
     const status = pct < (L.fireRedPct ?? 15) ? 'red' : pct < (L.fireAmberPct ?? 35) ? 'amber' : 'green';
     const hours = Math.max(0, (fire.ttl || 0) / day * 24);
     const l = line('fire', 'Fire', status, pct + '% fuel · ' + hours.toFixed(1) + 'h left', { fuelPct: pct });
-    if (status !== 'green' && (inv.stick || 0) < 2) {
+    if (status !== 'green' && stageLevel(sim) >= 3 && (inv.stick || 0) >= 1) {
+      // Stage 3+: top the fire up from carried sticks before it burns out.
+      job(l, { id: 'refuel', kind: 'fire', label: 'Add sticks to the camp fire', cond: { type: 'refuel' }, actions: [], items: [], priority: status === 'red' ? 86 : 68 });
+    } else if (status !== 'green' && (inv.stick || 0) < 2) {
       job(l, { id: 'firewood', kind: 'gather', label: 'Gather firewood', cond: { type: 'stock', item: 'stick', min: 2 }, actions: ['chop'], items: ['stick'], priority: status === 'red' ? 80 : 60 });
     }
   }
@@ -134,9 +139,9 @@ export function buildLedger(sim, agent = sim.human) {
     if (!s.spoiled) addFood(s.kind, s.age, s.kind === 'meat_dried' ? 1 : (T.camp2?.rackAgeRate ?? 0.15));
   }
   const total = food.soon + food.medium + food.lasting;
-  const desired = (h.memory?.planner?.foodBuffer ?? T.planner?.baseFoodDays ?? 1);
+  const desired = foodTargetDays(sim, h);
   const foodStatus = total < (L.foodRedDays ?? 0.4) ? 'red' : total < desired ? 'amber' : 'green';
-  const fl = line('food', 'Food', foodStatus, total.toFixed(1) + 'd · ' + food.soon.toFixed(1) + 'd spoils within a day', { food, foodDays: total });
+  const fl = line('food', 'Food', foodStatus, total.toFixed(1) + 'd of ' + desired.toFixed(1) + 'd target · ' + food.soon.toFixed(1) + 'd spoils within a day', { food, foodDays: total });
   if (foodStatus !== 'green') {
     job(fl, { id: 'food', kind: 'food', label: 'Get more food', cond: { type: 'food', min: desired }, actions: [], items: [], priority: foodStatus === 'red' ? 90 : 65 });
   } else if (food.soon >= (L.spoilSoonDays ?? 0.5) && c && !c.rack) {

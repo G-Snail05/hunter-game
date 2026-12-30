@@ -2347,7 +2347,16 @@
     "baseFoodDays": 1,
     "highFoodDaysExtra": 0.6,
     "minFoodDays": 0.5,
-    "maxFoodDays": 2.5,
+    "maxFoodDays": 5,
+    "fibreStockpileMax": 4,
+    "stage3StickReserve": 5,
+    "preserveFromFoodDays": 1,
+    "foodDaysByStage": {
+      "1": 2,
+      "2": 3,
+      "3": 4,
+      "4": 4.5
+    },
     "abundantFoodDays": 1.5,
     "abundantHuntMult": 0.15,
     "easyPreyDist": 2.2,
