@@ -20,7 +20,7 @@ import { generatePlan } from './planner.js';
 import { boardActive, briefingBlocks, initBriefing, onNewDay, applyRoleBias } from './board.js';
 import { updateSocial } from './social.js';
 import {
-  canGoDown, downHuman, updateDowned, endIfNobodyStanding, applyRescueDecision, executeRescue, applyRecovery, recoverySpeed,
+  canGoDown, downHuman, updateDowned, endIfNobodyStanding, applyRescueDecision, executeRescue, applyRecovery, recoverySpeed, applyPostReviveCare,
   isDowned, runOngoing
 } from './revive.js';
 import { isMultiAgent, reservationKey, pruneReservations, isReservedByOther, syncReservation, perceivePeers } from './coop.js';
@@ -627,6 +627,7 @@ function stepAgent(sim, h, dt) {
   if (sim.agents.length > 1) {
     applyRescueDecision(sim, h);
     applyRecovery(sim, h);
+    applyPostReviveCare(sim, h, REVIVE_HOOKS);
   }
   syncReservation(sim, h);
   executeHumanAction(sim, dt, h);

@@ -40,13 +40,18 @@ export const REVIVE_DEFAULTS = {
   foodShareBelow: 60,
   reviveHealthFraction: 0.3,
   minReviveHealth: 15,
-  reviveMinNeed: 30,
+  reviveMinNeed: 45,
   reviveMinTemp: 40,
   recoveryTicks: 900,
   recoverySpeedMult: 0.7,
   trustBoost: 0.2,
   treatThroughDangerHealthFraction: 0.45,
-  rescuerDrinkFirstThirst: 12
+  rescuerDrinkFirstThirst: 12,
+  reviveMinNeed: 30,
+  careHunger: 35,
+  careThirst: 30,
+  careShareRadius: 3.5,
+  careWindowTicks: 2400
 };
 
 const FOODS = ['meat_cooked', 'fish_cooked', 'meat_dried', 'meat_raw', 'fish_raw'];
@@ -325,6 +330,7 @@ function finishRevive(sim, rescuer, victim, method, hooks) {
   victim.needs.thirst = Math.max(victim.needs.thirst, R.reviveMinNeed);
   victim.needs.temp = Math.max(victim.needs.temp, R.reviveMinTemp);
   victim.recoverUntil = sim.tick + R.recoveryTicks;
+  victim.lastReviveTick = sim.tick;
   victim.action = null;
   victim.pose = 'idle';
   victim.causeOfDeath = null;
@@ -422,4 +428,67 @@ export function reviveSummary(sim) {
     foodShared: s.foodShared || 0,
     downCauses: s.downCauses || {}
   };
+}
+
+const CARE_FOODS = ['meat_cooked', 'fish_cooked', 'meat_dried', 'berries', 'meat_raw', 'fish_raw'];
+
+function foodCount(h) {
+  return CARE_FOODS.reduce((s, f) => s + (h.inventory[f] || 0), 0);
+}
+
+function giveFood(sim, from, to) {
+  for (const f of CARE_FOODS) {
+    if ((from.inventory[f] || 0) > 0) {
+      from.inventory[f] -= 1;
+      to.inventory[f] = (to.inventory[f] || 0) + 1;
+      return f;
+    }
+  }
+  return null;
+}
+
+function giveWater(sim, from, to) {
+  if ((from.inventory.waterskin || 0) > 0 && (from.waterskinWater || 0) > 0 && (to.inventory.waterskin || 0) > 0) {
+    from.waterskinWater -= 1;
+    to.waterskinWater = Math.min(sim.tuning.tools?.waterskinCapacity ?? 3, (to.waterskinWater || 0) + 1);
+    return true;
+  }
+  if ((from.inventory.waterskin || 0) > 0 && (from.waterskinWater || 0) > 0) {
+    from.waterskinWater -= 1;
+    to.needs.thirst = clamp(to.needs.thirst + (sim.tuning.tools?.waterskinDrink ?? 28), 0, 100);
+    return true;
+  }
+  return false;
+}
+
+// After a revive, a hunter who is still hungry or thirsty does not sleep through it,
+// eats or drinks what he carries, and a partner standing next to him shares food or water.
+export function applyPostReviveCare(sim, h, hooks) {
+  if (!reviveActive(sim) || !isStanding(h)) return;
+  const R = reviveConfig(sim.tuning);
+  if (!(h.lastReviveTick != null && sim.tick - h.lastReviveTick <= R.careWindowTicks)) return;
+  const hungry = h.needs.hunger < R.careHunger;
+  const thirsty = h.needs.thirst < R.careThirst;
+  if (!hungry && !thirsty) return;
+  if (h.action?.type === 'sleep' || h.action?.type === 'rest') {
+    h.action = null;
+    if (h.pose === 'sleep') h.pose = 'idle';
+  }
+  if (hungry && foodCount(h) === 0) {
+    const partner = sim.agents.find(o => o !== h && isStanding(o) && dist(o, h) <= R.careShareRadius && foodCount(o) >= 2 && o.needs.hunger > 25);
+    if (partner) {
+      const f = giveFood(sim, partner, h);
+      if (f) {
+        stats(sim).foodShared++;
+        hooks.log(sim, `${partner.name} shared some ${(sim.tuning.items[f]?.label || f).toLowerCase()} with ${h.name}, who is still recovering.`, 'info');
+      }
+    }
+  }
+  if (thirsty && !((h.inventory.waterskin || 0) > 0 && (h.waterskinWater || 0) > 0)) {
+    const partner = sim.agents.find(o => o !== h && isStanding(o) && dist(o, h) <= R.careShareRadius && (o.waterskinWater || 0) >= 1 && o.needs.thirst > 30);
+    if (partner && giveWater(sim, partner, h)) {
+      stats(sim).waterShared++;
+      hooks.log(sim, `${partner.name} shared water with ${h.name}, who is still recovering.`, 'info');
+    }
+  }
 }
