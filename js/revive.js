@@ -44,7 +44,9 @@ export const REVIVE_DEFAULTS = {
   reviveMinTemp: 40,
   recoveryTicks: 900,
   recoverySpeedMult: 0.7,
-  trustBoost: 0.2
+  trustBoost: 0.2,
+  treatThroughDangerHealthFraction: 0.45,
+  rescuerDrinkFirstThirst: 12
 };
 
 const FOODS = ['meat_cooked', 'fish_cooked', 'meat_dried', 'meat_raw', 'fish_raw'];
@@ -224,13 +226,21 @@ export function applyRescueDecision(sim, h) {
     if (h.rescuing) h.rescuing = null;
     return;
   }
-  if (rescuerInDanger(sim, h)) {
+  const beside = dist(h, ally) <= R.rescueReach + 0.3;
+  // Beside his partner and part-way through treatment, a healthy rescuer keeps working
+  // through a nearby threat instead of dropping the rescue and losing the progress.
+  const treating = beside && (ally.treatProgress || 0) > 0 && h.needs.health >= h.stats.maxHealth * R.treatThroughDangerHealthFraction;
+  if (rescuerInDanger(sim, h) && !treating) {
     if (h.action?.type === 'rescue') h.action = null;
+    return;
+  }
+  // Critical thirst: drink first unless he is already beside his partner.
+  if (h.needs.thirst < R.rescuerDrinkFirstThirst && !beside && h.action && (h.action.type === 'drink' || h.action.type === 'drink_waterskin')) {
     return;
   }
   // Don't die on the way: a rescuer who is himself critical first drinks, eats or warms up,
   // unless he is already beside his partner.
-  if (rescuerCritical(sim, h) && dist(h, ally) > R.rescueReach) {
+  if (rescuerCritical(sim, h) && !beside) {
     if (h.action?.type === 'rescue') h.action = null;
     return;
   }
@@ -306,6 +316,8 @@ function finishRevive(sim, rescuer, victim, method, hooks) {
   victim.bleedOutLeft = 0;
   victim.rescuerId = null;
   victim.reviveProgress = 0;
+  victim.treatProgress = 0;
+  victim.treatShared = false;
   victim.needs.health = Math.max(R.minReviveHealth, Math.round(victim.stats.maxHealth * R.reviveHealthFraction));
   victim.needs.hunger = Math.max(victim.needs.hunger, R.reviveMinNeed);
   victim.needs.thirst = Math.max(victim.needs.thirst, R.reviveMinNeed);
@@ -340,7 +352,9 @@ export function executeRescue(sim, dt, h, hooks) {
   }
   if (!h.reviveWork || h.reviveWork.victimId !== victim.id) {
     const m = rescueMethod(h, victim);
-    h.reviveWork = { victimId: victim.id, method: m.method, ticks: 0, shared: false, attempt: 1 };
+    // Treatment progress lives on the downed hunter, so a rescue interrupted by a
+    // threat (or a drink) resumes where it stopped instead of starting over.
+    h.reviveWork = { victimId: victim.id, method: m.method, ticks: 0, shared: Boolean(victim.treatShared), attempt: 1 };
   }
   const w = h.reviveWork;
   // Re-evaluate method if supplies changed (e.g. he picked up fibre).
@@ -350,12 +364,14 @@ export function executeRescue(sim, dt, h, hooks) {
     shareSupplies(sim, h, victim, hooks);
   }
   w.ticks++;
+  victim.treatProgress = (victim.treatProgress || 0) + 1;
+  victim.treatShared = true;
   h.pose = w.method === 'needle' ? 'sew' : 'skin';
   h.facing = victim.x < h.x ? 'left' : 'side';
   const need = methodTicks(w.method, R);
-  victim.reviveProgress = clamp(w.ticks / need, 0, 1);
+  victim.reviveProgress = clamp(victim.treatProgress / need, 0, 1);
+  if (victim.treatProgress < need) return;
   victim.reviveMethod = w.method;
-  if (w.ticks < need) return;
 
   const m = rescueMethod(h, victim);
   const method = m.method === w.method ? w.method : m.method;
@@ -369,6 +385,7 @@ export function executeRescue(sim, dt, h, hooks) {
     hooks.log(sim, `${h.name}'s ${method === 'needle' ? 'stitches' : method === 'bandage' ? 'bandage' : 'efforts'} failed to revive ${victim.name}. He tries again.`, 'info');
     h.reviveWork = { victimId: victim.id, method: rescueMethod(h, victim).method, ticks: 0, shared: true, attempt: w.attempt + 1 };
     victim.reviveProgress = 0;
+    victim.treatProgress = 0;
   }
 }
 
