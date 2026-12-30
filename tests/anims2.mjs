@@ -121,7 +121,7 @@ export function registerAnims2Tests(test, tuning) {
     const tx = 14, ty = 18, idx = ty * w.width + tx;
     w.tiles[idx] = TILE.TREE;
     let felled = null;
-    for (let n = 0; n < 4 && !felled; n++) {
+    for (let n = 0; n < 10 && !felled; n++) {
       h.actionCooldown = 0;
       const act = { type: 'chop', treeTx: tx, treeTy: ty, targetPos: { x: tx + 0.5, y: ty + 0.5 }, label: 'Chop' };
       let checked = false;

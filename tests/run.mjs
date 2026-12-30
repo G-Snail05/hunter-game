@@ -1,3 +1,4 @@
+import { registerTreeHealthTests } from './tree-health.mjs';
 import { registerReviveTests } from './revive.mjs';
 import { registerAiFixTests } from './ai-fixes.mjs';
 import { registerSocialTests } from './social.mjs';
@@ -1111,6 +1112,7 @@ registerLabTests(test, tuning);
 registerAiFixTests(test, tuning);
 registerSocialTests(test, tuning);
 registerReviveTests(test, tuning);
+registerTreeHealthTests(test, tuning);
 
 console.log(`\nResults: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
