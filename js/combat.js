@@ -1,4 +1,4 @@
-import { isMultiAgent, findAllyThreat } from './coop.js';
+import { isMultiAgent, findAllyThreat, reservationKey, isReservedByOther } from './coop.js';
 // Combat, defensive decisions, fleeing and projectile recovery. Knobs: tuning.combat.
 import { emitSound } from './audio.js';
 import { dist, isWalkable, spawnGroundItem } from './world.js';
@@ -441,13 +441,18 @@ function endCombat(sim, agent = sim.human) {
   const c = h.committed;
   if (c && c.act && sim.tick - c.tick <= (sim.tuning.ai.fleeHysteresis?.goalCommitTicks ?? 150)) {
     const a = c.act;
-    const valid = a.type === 'hunt' ? sim.world.animals.some(x => x.id === a.targetId && x.alive)
+    let valid = a.type === 'hunt' ? sim.world.animals.some(x => x.id === a.targetId && x.alive)
       : a.type === 'gather' ? sim.world.items.some(x => x.id === a.targetId)
       : a.type === 'forage' ? sim.world.plants.some(x => x.id === a.targetId && x.available)
       : a.type === 'skin' ? sim.world.animals.some(x => x.id === a.targetId && x.carcass && !x.skinned)
       : (a.type === 'craft' || a.type === 'experiment')
         ? !duplicateCraft(sim, a, h)
       : a.type !== 'fight' && a.type !== 'flee';
+    // Don't resume a goal another hunter has since claimed.
+    if (valid && isMultiAgent(sim)) {
+      const rk = reservationKey(a);
+      if (rk && isReservedByOther(sim, rk, h)) valid = false;
+    }
     if (valid) h.action = { ...a };
   }
 }
