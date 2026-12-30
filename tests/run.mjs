@@ -1,4 +1,5 @@
 import { registerReviveTests } from './revive.mjs';
+import { registerAiFixTests } from './ai-fixes.mjs';
 import { registerSocialTests } from './social.mjs';
 import { registerLabTests } from './lab.mjs';
 import { registerNightFuelTests } from './night-fuel.mjs';
@@ -1107,6 +1108,7 @@ registerCaveTests(test, tuning);
 registerAudioTests(test, tuning);
 await registerNightFuelTests(test, tuning);
 registerLabTests(test, tuning);
+registerAiFixTests(test, tuning);
 registerSocialTests(test, tuning);
 registerReviveTests(test, tuning);
 

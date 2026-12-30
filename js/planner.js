@@ -356,6 +356,18 @@ function generatePlanCore(sim, reason = "day start", agent = sim.human) {
     add(wallTask(sim, stageLevel(sim, false, h) === 3 ? (abundant ? 82 : 70) : abundant ? 74 : 57));
   }
 
+  // Standing fibre stockpile for the Stage 3 perimeter: one fibre per remaining fence
+  // segment (plus a spare), so fibre is gathered ahead of time like sticks are.
+  if (c && stagesEnabled(T) && stageLevel(sim) >= 3 && allowed(sim, 'fence', h)) {
+    const pp = perimeterProgress(sim);
+    if (pp.remaining > 0) {
+      const target = pp.remaining + 1;
+      if ((s.stock.fibre || 0) < target) {
+        add(gatherTask(sim, 'fibre', target, 'Stockpile fibre for camp walls (' + (s.stock.fibre || 0) + '/' + target + ')', 58,  {}, h));
+      }
+    }
+  }
+
   // Torches
   if (c) {
     const torches = c.torches || [];

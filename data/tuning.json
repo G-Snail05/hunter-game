@@ -3128,7 +3128,7 @@
     "foodShareBelow": 60,
     "reviveHealthFraction": 0.3,
     "minReviveHealth": 15,
-    "reviveMinNeed": 30,
+    "reviveMinNeed": 45,
     "reviveMinTemp": 40,
     "recoveryTicks": 900,
     "recoverySpeedMult": 0.7,
