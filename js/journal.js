@@ -787,6 +787,26 @@ export function createJournal({ art, tuning, onClose, onSound, onSelectAgent }) 
     return '<div class="j-list">' + rows + '</div>';
   }
 
+  // Campfire talk (Lab): how much the selected hunter trusts each companion, per domain.
+  function renderTrustReadout(sim) {
+    if (!sim.agents || sim.agents.length < 2) return '';
+    const me = selectedAgent(sim);
+    const labels = { food: 'Foraging', hunting: 'Hunting', crafting: 'Crafting', fire: 'Fire & camp', caves: 'Caves', other: 'Other' };
+    const order = ['food', 'hunting', 'crafting', 'fire', 'caves', 'other'];
+    const start = sim.tuning.social?.trustStart ?? 0.5;
+    const rows = sim.agents.filter(a => a.id !== me.id).map(other => {
+      const t = me.trust?.[other.id] || {};
+      const chips = order.map(d => {
+        const v = typeof t[d] === 'number' ? t[d] : start;
+        const cls = v >= 0.6 ? ' hi' : (v <= 0.4 ? ' lo' : '');
+        return '<span class="j-trust-chip' + cls + '"><i>' + labels[d] + '</i> ' + v.toFixed(2) + '</span>';
+      }).join('');
+      const dot = '<span class="agent-dot" style="background:' + esc(other.badgeColor || '#f4d35e') + '"></span>';
+      return '<div class="j-trust-row"><div class="j-trust-name">' + dot + 'Trust in ' + esc(other.name) + '</div><div class="j-trust-chips">' + chips + '</div></div>';
+    }).join('');
+    return '<div class="j-subhead">Campfire Trust</div><div class="j-list j-trust-list">' + rows + '</div>';
+  }
+
   function renderDiscoveriesTab(sim) {
     const tpd = sim.tuning.sim.dayLengthTicks;
     const discs = Object.entries(selectedAgent(sim).memory.discoveries || {})
@@ -803,6 +823,7 @@ export function createJournal({ art, tuning, onClose, onSound, onSelectAgent }) 
             + '<div class="j-disc-top">'
             +   '<span class="j-disc-name">' + esc(d.label) + (isNew ? imgTag(art, 'journal_stamp_new', 'j-new-badge', 'New') : '') + '</span>'
             +   '<span class="j-disc-day">Day ' + d.day + '</span>'
+            + (d.heardFrom ? '<span class="j-heard-tag">Heard from ' + esc(d.heardFrom.name) + '</span>' : '')
             + '</div>'
             + renderConfidencePips(art, conf, fading, 'star')
             + '</div>';
@@ -816,8 +837,9 @@ export function createJournal({ art, tuning, onClose, onSound, onSelectAgent }) 
       ? learned.map(b => {
           const fading = isBeliefFading(b, sim.tick, sim.tuning);
           const mastered = Boolean(b.mastered);
-          return '<div class="j-belief-row' + (mastered ? ' is-mastered' : '') + '">'
-            + '<div class="j-belief-text">' + esc(formatBelief(b)) + '</div>'
+          const heard = b.secondhand && !(b.trials > 0) ? '<span class="j-heard-tag">Heard from ' + esc(b.secondhand.fromName) + '</span>' : '';
+          return '<div class="j-belief-row' + (mastered ? ' is-mastered' : '') + (heard ? ' is-heard' : '') + '">'
+            + '<div class="j-belief-text">' + esc(heard && b.trials === 0 ? formatBelief(b).replace(/ \(seen 0 times\)$/, '') : formatBelief(b)) + heard + '</div>'
             + '<div class="j-belief-meta">'
             +   renderConfidencePips(art, b.confidence, fading, 'star')
             +   '<span class="j-belief-lbl">' + (mastered
@@ -833,7 +855,8 @@ export function createJournal({ art, tuning, onClose, onSound, onSelectAgent }) 
         + notes.slice(0, 10).map(n => '<div class="j-belief-row"><div class="j-belief-text">Day ' + n.day + ': ' + esc(n.text) + '</div></div>').join('')
         + '</div>'
       : '';
-    return notesHtml + '<div class="j-subhead"' + (notes.length ? ' style="margin-top:8px;"' : '') + '>Discoveries</div><div class="j-list">' + discHtml + '</div>'
+    const trustHtml = renderTrustReadout(sim);
+    return trustHtml + notesHtml + '<div class="j-subhead"' + (notes.length ? ' style="margin-top:8px;"' : '') + '>Discoveries</div><div class="j-list">' + discHtml + '</div>'
       + '<div class="j-subhead j-subhead-row" style="margin-top:8px;"><span>Learned Beliefs</span>'
       +   '<button type="button" class="j-records-link" data-jact="records" aria-label="Open Need Records">★ Records</button></div>'
       + '<div class="j-list">' + beliefsHtml + '</div>';

@@ -656,7 +656,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
           return `
             <div class="belief-card">
               <div class="belief-top">
-                <span class="belief-text">${escapeHtml(formatBelief(b))}</span>
+                <span class="belief-text">${escapeHtml(b.secondhand && !(b.trials > 0) ? formatBelief(b).replace(/ \(seen 0 times\)$/, '') : formatBelief(b))}${b.secondhand && !(b.trials > 0) ? ' <span class="j-heard-tag">Heard from ' + escapeHtml(b.secondhand.fromName) + '</span>' : ''}</span>
                 <span class="belief-conf-lbl">${confidenceLabel(b.confidence)} · ${pct}%</span>
               </div>
               <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div>

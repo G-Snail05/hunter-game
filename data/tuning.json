@@ -3077,5 +3077,31 @@
     "furnace": {
       "smeltTicks": 30
     }
+  },
+  "social": {
+    "enabled": true,
+    "shareChancePerEvening": 0.65,
+    "recipeShareChance": 0.15,
+    "chatRadius": 3.6,
+    "threatRadius": 7,
+    "minHunger": 40,
+    "minThirst": 40,
+    "minTemp": 36,
+    "minHealthFraction": 0.6,
+    "chatHoldTicks": 150,
+    "tellerMinConfidence": 0.45,
+    "listenerKnowsLittleConfidence": 0.35,
+    "firmConfidence": 0.6,
+    "firmTrials": 3,
+    "baseSecondhandConfidence": 0.8,
+    "masteryBonus": 1.3,
+    "minSecondhandConfidence": 0.05,
+    "maxSecondhandConfidence": 0.7,
+    "trustStart": 0.5,
+    "trustRightDelta": 0.08,
+    "trustWrongDelta": 0.1,
+    "trustTrackNudge": 0.05,
+    "trustMin": 0.05,
+    "trustMax": 0.95
   }
 }

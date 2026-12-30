@@ -2228,3 +2228,14 @@ input[type="number"] { font-family: var(--font-mono); }
   .assign-btn { flex: 1; padding: 6px 4px; }
   .brief-footer button { flex: 1; }
 }
+
+/* Campfire talk (Lab): secondhand belief tag and trust readout */
+.j-heard-tag { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 6px; font-size: 9px; line-height: 14px; background: #e9ddff; color: #4c2f86; border: 1px solid #b9a3e6; white-space: nowrap; vertical-align: middle; }
+.j-trust-row { padding: 3px 2px; }
+.j-trust-name { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #4a2f1c; margin-bottom: 3px; }
+.j-trust-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.j-trust-chip { font-size: 10px; padding: 1px 5px; border-radius: 6px; background: #efe3c8; border: 1px solid #c9b48a; color: #3b2a1a; }
+.j-trust-chip i { font-style: normal; opacity: 0.75; margin-right: 2px; }
+.j-trust-chip.hi { background: #d9f2d0; border-color: #8cc27a; }
+.j-trust-chip.lo { background: #f6d6cf; border-color: #d08a7a; }
+.log-item.social { color: #5b3fa0; }

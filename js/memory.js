@@ -263,6 +263,16 @@ export function recordObservation(mem, { subject, relation, object = '-', succes
 
   const masteryChange = updateMastery(mem, b, tick, intelligence, tuning);
 
+  // Campfire talk (Lab only): a belief first heard from another hunter gets judged
+  // the first time its owner tests it firsthand. No-op unless the belief is secondhand.
+  if (b.secondhand && !b.secondhand.judged && !b.secondhand.queued && b.trials >= 1) {
+    b.secondhand.queued = true;
+    const claimed = b.secondhand.tellerOutcome ?? 0;
+    const right = claimed < -0.1 ? !success : Boolean(success);
+    if (!Array.isArray(mem.socialVerdicts)) mem.socialVerdicts = [];
+    mem.socialVerdicts.push({ key: b.key, right });
+  }
+
   return {
     belief: b,
     isNew,
@@ -505,7 +515,7 @@ export function formatBelief(b) {
 
 export function listLearnedBeliefs(mem) {
   return Object.values(mem.beliefs)
-    .filter(b => !b.instinct && b.trials > 0)
+    .filter(b => !b.instinct && (b.trials > 0 || (b.secondhand && !b.secondhand.judged)))
     .sort((a, b) => b.confidence - a.confidence || b.lastSeenTick - a.lastSeenTick);
 }
 

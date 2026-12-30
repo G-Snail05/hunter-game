@@ -1,3 +1,4 @@
+import { registerSocialTests } from './social.mjs';
 import { registerLabTests } from './lab.mjs';
 import { registerNightFuelTests } from './night-fuel.mjs';
 import { registerAudioTests } from './audio.mjs';
@@ -1105,6 +1106,7 @@ registerCaveTests(test, tuning);
 registerAudioTests(test, tuning);
 await registerNightFuelTests(test, tuning);
 registerLabTests(test, tuning);
+registerSocialTests(test, tuning);
 
 console.log(`\nResults: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

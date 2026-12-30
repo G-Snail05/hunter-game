@@ -566,6 +566,40 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
   drawCombatFx(ctx, art, sim, step, scale);
   drawCaveFx(ctx, sim, art, step, scale);
 
+  // Campfire talk (Lab): speech bubbles with animated dots over hunters chatting by the fire.
+  if (sim.agents.length > 1 && sim.agents.some(h => h.socializing)) {
+    for (const h of sim.agents) {
+      if (!h.socializing || !h.alive || h.inTent || h.caveIndex != null) continue;
+      const bx = h.x * step + 12;
+      const by = h.y * step - 52;
+      const bw = 22, bh = 13;
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 250, 235, 0.95)';
+      ctx.strokeStyle = h.badgeColor || '#f4d35e';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx - bw / 2, by - bh / 2, bw, bh, 4);
+      else ctx.rect(bx - bw / 2, by - bh / 2, bw, bh);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bx - 5, by + bh / 2 - 0.5);
+      ctx.lineTo(bx - 8, by + bh / 2 + 5);
+      ctx.lineTo(bx - 1, by + bh / 2 - 0.5);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255, 250, 235, 0.95)';
+      ctx.fill();
+      const phase = Math.floor(timeSec * 3 + h.id) % 3;
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = i === phase ? '#3b2a1a' : 'rgba(59, 42, 26, 0.4)';
+        ctx.beginPath();
+        ctx.arc(bx - 6 + i * 6, by, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
   // 4. Floating belief/thought popups
   ctx.font = 'bold 12px "Pixelify Sans", ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = 'center';

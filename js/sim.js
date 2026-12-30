@@ -18,6 +18,7 @@ import { decideAction, bestHeldWeapon, goalKeyOf } from './ai.js';
 import { prepareFuelRun, applyFuelRun, refuelCampFire } from './fuel.js';
 import { generatePlan } from './planner.js';
 import { boardActive, briefingBlocks, initBriefing, onNewDay, applyRoleBias } from './board.js';
+import { updateSocial } from './social.js';
 import { isMultiAgent, reservationKey, pruneReservations, isReservedByOther, syncReservation, perceivePeers } from './coop.js';
 import { updatePlanner, computeStock, applyPlannerDecision, recordPlanWork, planThought, plannerEnabled, plannerTier, isUrgent, recordPlanRouteFailure } from './planner.js';
 export { suggestTask } from './planner.js';
@@ -508,6 +509,8 @@ export function stepSim(sim) {
     if (!h.alive) continue;
     stepAgent(sim, h, dt);
   }
+  // Campfire talk and trust (no-op unless more than one hunter).
+  if (sim.agents.length > 1) updateSocial(sim);
 }
 
 function stepAgent(sim, h, dt) {

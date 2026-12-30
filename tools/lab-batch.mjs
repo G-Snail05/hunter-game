@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createSim, stepSim } from '../js/sim.js';
 import { reservationKey } from '../js/coop.js';
+import { socialSummary } from '../js/social.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const tuning = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'tuning.json'), 'utf8'));
@@ -153,7 +154,30 @@ export function runLabSeed({ seed, biome, agents = 2, ticks = 6000 }) {
     doubleFuelRuns,
     totalIdleStuckTicks: agentMetrics.reduce((s, x) => s + x.idleStuckTicks, 0),
     totalFlipFlops: agentMetrics.reduce((s, x) => s + x.flipFlops, 0),
+    social: socialSummary(sim),
     agents: agentMetrics
+  };
+}
+
+// Campfire talk metrics (Lab only; null when social is inactive).
+function socialTotals(runs) {
+  const withSocial = runs.filter(r => r.social);
+  if (!withSocial.length) return null;
+  const sum = (k) => withSocial.reduce((s, r) => s + (r.social[k] || 0), 0);
+  const n = withSocial.length;
+  const trustRuns = withSocial.filter(r => r.social.avgFinalTrust != null);
+  const r2 = (v) => Number(v.toFixed(2));
+  return {
+    totalShares: sum('shares'),
+    avgSharesPerRun: r2(sum('shares') / n),
+    totalBeliefShares: sum('beliefShares'),
+    totalRecipeShares: sum('recipeShares'),
+    tipsProvedRight: sum('tipsRight'),
+    tipsProvedWrong: sum('tipsWrong'),
+    eveningsTogether: sum('eveningsTogether'),
+    avgChatTicksPerRun: r2(sum('chatTicks') / n),
+    avgFinalTrust: trustRuns.length ? Number((trustRuns.reduce((s, r) => s + r.social.avgFinalTrust, 0) / trustRuns.length).toFixed(3)) : null,
+    runsWithTrust: trustRuns.length
   };
 }
 
@@ -177,7 +201,8 @@ function summarize(runs) {
     totalDoubleFuelRuns: runs.reduce((s, r) => s + r.doubleFuelRuns, 0),
     avgIdleStuckTicksPerRun: avg(r => r.totalIdleStuckTicks),
     avgFlipFlopsPerRun: avg(r => r.totalFlipFlops),
-    deathCauses: deaths
+    deathCauses: deaths,
+    social: socialTotals(runs)
   };
 }
 
