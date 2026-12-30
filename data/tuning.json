@@ -2376,6 +2376,9 @@
     "spoilageBufferStep": 0.15,
     "coldStart": 38,
     "coldEnd": 50,
+    "labPredatorAggroByBiome": {
+      "meadow": 1.39
+    },
     "predatorAggroByBiome": {
       "meadow": 1.5,
       "woodland": 1.25,

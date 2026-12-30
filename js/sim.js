@@ -384,16 +384,6 @@ export function tempAtTile(sim, x, y) {
 }
 
 export function stepSim(sim) {
-  // Lab: a team that walked away from a dangerous camp reclaims it once a hunter comes back to it.
-  if (sim.abandonedLabCamp && !sim.world.camp) {
-    const ac = sim.abandonedLabCamp;
-    const r = (sim.tuning.camp?.radius ?? 3.4) + 1;
-    if (sim.agents.some(a => a.alive && !a.downed && Math.hypot(a.x - ac.x, a.y - ac.y) <= r)) {
-      sim.world.camp = ac;
-      sim.abandonedLabCamp = null;
-      pushLog(sim, 'The hunters returned to their old camp and settled there again.', 'camp');
-    }
-  }
   // Lab: a partner who died some other way can leave only downed hunters behind.
   if (sim.agents.length > 1 && sim.agents.some(a => a.alive && a.downed) && !runOngoing(sim)) endIfNobodyStanding(sim, REVIVE_HOOKS);
   if (!runOngoing(sim) || sim.activeEvent) return;
@@ -2394,7 +2384,7 @@ function updateAnimals(sim, dt) {
       const fleeStep = def.fleeStepDist || 4;
       a.targetX = clamp(a.x + (dx / len) * fleeStep, 1.5, sim.world.width - 1.5);
       a.targetY = clamp(a.y + (dy / len) * fleeStep, 1.5, sim.world.height - 1.5);
-    } else if (!deterredWolf && (((def.behavior === 'predator' || def.behavior === 'territorial') && (dToHuman < def.aggroDist * rampMult(sim, def, 'aggro') * (plannerEnabled(T) ? (T.planner.predatorAggroByBiome?.[sim.spawnBiome] ?? 1) : 1) * (combat ? ((a.kind === 'bear' ? T.combat.pressure?.bearAggroByBiome : T.combat.pressure?.aggroByBiome)?.[sim.spawnBiome] ?? 1) : 1)
+    } else if (!deterredWolf && (((def.behavior === 'predator' || def.behavior === 'territorial') && (dToHuman < def.aggroDist * rampMult(sim, def, 'aggro') * (plannerEnabled(T) ? (sim.mode === 'lab' && sim.agents.length > 1 ? (T.planner.labPredatorAggroByBiome?.[sim.spawnBiome] ?? T.planner.predatorAggroByBiome?.[sim.spawnBiome]) : T.planner.predatorAggroByBiome?.[sim.spawnBiome]) ?? 1 : 1) * (combat ? ((a.kind === 'bear' ? T.combat.pressure?.bearAggroByBiome : T.combat.pressure?.aggroByBiome)?.[sim.spawnBiome] ?? 1) : 1)
       || (combat && a.pursueUntil > sim.tick && dToHuman < (T.combat.pressure?.pursuitRadius ?? 0))))
       || (combat && a.chargeUntil > sim.tick && dToHuman < (def.combat?.charge?.giveUpDistance ?? 7)))) {
       a.state = 'hunt';
@@ -2432,8 +2422,6 @@ function updateAnimals(sim, dt) {
             const established = builtFrac >= (T.camp?.abandonKeepWallsFraction ?? 0.5);
             if (!established && cb.avgOutcome < (T.camp?.abandonOutcomeThreshold ?? -0.15) && cb.confidence >= (T.camp?.abandonMinConfidence ?? 0.35)) {
               pushLog(sim, 'The old camp proved too dangerous — abandoning it.', 'camp');
-              // Lab: remember the abandoned shared camp so the team can reclaim it on returning.
-              if (sim.mode === 'lab' && sim.agents.length > 1) sim.abandonedLabCamp = sim.world.camp;
               sim.world.camp = null;
             }
           }
