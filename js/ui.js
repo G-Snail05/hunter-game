@@ -465,13 +465,13 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     if (pickerEl) {
       if (sim.agents && sim.agents.length > 1) {
         pickerEl.classList.remove('hidden');
-        const sig = sim.agents.map((a, i) => `${i}:${a.name}:${a.alive ? 1 : 0}:${Math.round(a.needs.health)}:${i === (sim.selectedAgentIndex || 0) ? 1 : 0}`).join('|');
+        const sig = sim.agents.map((a, i) => `${i}:${a.name}:${a.alive ? 1 : 0}:${a.downed ? 'D' + Math.ceil(a.bleedOutLeft || 0) : ''}:${Math.round(a.needs.health)}:${i === (sim.selectedAgentIndex || 0) ? 1 : 0}`).join('|');
         if (pickerEl.dataset.sig !== sig) {
           pickerEl.dataset.sig = sig;
           pickerEl.innerHTML = '<span class="agent-picker-label">Lab · Team</span>' + sim.agents.map((a, idx) => {
             const act = idx === (sim.selectedAgentIndex || 0);
             const hp = Math.max(0, Math.round(a.needs.health));
-            return `<button type="button" class="agent-pill ${act ? 'active' : ''}${a.alive ? '' : ' dead'}" data-agent-idx="${idx}" role="tab" aria-selected="${act}"><span class="agent-dot" style="background:${a.badgeColor || '#f4d35e'}"></span><span>${a.name}</span><small>${a.alive ? hp + ' HP' : 'Dead'}</small></button>`;
+            return `<button type="button" class="agent-pill ${act ? 'active' : ''}${a.alive ? '' : ' dead'}${a.alive && a.downed ? ' down' : ''}" data-agent-idx="${idx}" role="tab" aria-selected="${act}"><span class="agent-dot" style="background:${a.badgeColor || '#f4d35e'}"></span><span>${a.name}</span><small>${a.alive ? (a.downed ? 'DOWN' : hp + ' HP') : 'Dead'}</small></button>`;
           }).join('');
           if (boardActive(sim)) {
             pickerEl.insertAdjacentHTML('beforeend', '<button type="button" class="agent-pill board-open-btn" data-act="board" title="Open the camp job board">📋 Board</button>');
@@ -517,7 +517,7 @@ export function createUI(root, { tuning, art, onStart, onSpeed, onNudge, onEvent
     // Thought pill
     const pill = root.querySelector('#thought-pill');
     if (pill) {
-      pill.textContent = h.alive ? `Thinking: ${h.thought}` : `Deceased: ${h.causeOfDeath}`;
+      pill.textContent = h.alive ? (h.downed ? `DOWN: bleeding out (${Math.ceil((h.bleedOutLeft || 0) / 10)}s)` : `Thinking: ${h.thought}`) : `Deceased: ${h.causeOfDeath}`;
     }
 
     // Needs

@@ -147,6 +147,7 @@ export function threatNearCamp(sim, radius) {
 // Why an agent cannot socialize right now (null = can).
 export function agentSocialBlock(sim, h, fire, S = socialConfig(sim.tuning)) {
   if (!h || !h.alive) return 'dead';
+  if (h.downed) return 'downed';
   if (h.caveIndex != null) return 'underground';
   if (!fire) return 'no lit fire';
   if (dist(h, fire) > S.chatRadius) return 'not by the fire';
@@ -178,6 +179,15 @@ export function chatPairs(sim) {
 export function getTrust(listener, tellerId, domain, S = SOCIAL_DEFAULTS) {
   const v = listener?.trust?.[tellerId]?.[domain];
   return typeof v === 'number' ? v : (S.trustStart ?? 0.5);
+}
+
+// Being rescued: a solid trust boost toward the rescuer in every domain.
+export function boostTrustAllDomains(listener, tellerId, delta, T = null) {
+  const S = socialConfig(T);
+  if (!listener || tellerId == null || !(delta > 0)) return;
+  for (const d of Object.keys(DOMAIN_LABELS)) {
+    setTrust(listener, tellerId, d, getTrust(listener, tellerId, d, S) + delta, S);
+  }
 }
 
 function setTrust(listener, tellerId, domain, v, S) {

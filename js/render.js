@@ -468,7 +468,7 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
           if (multi) {
             ctx.save();
             ctx.font = 'bold 10px "Inter", system-ui, sans-serif';
-            const label = h.alive ? h.name : (h.name + ' ✕');
+            const label = h.alive ? (h.downed ? h.name + ' DOWN' : h.name) : (h.name + ' ✕');
             const tw = ctx.measureText(label).width;
             const px = h.x * step;
             const py = h.y * step - 34;
@@ -484,6 +484,41 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
             ctx.fillStyle = h.alive ? '#f7efe0' : '#fca5a5';
             ctx.textAlign = 'center';
             ctx.fillText(label, px + 3, py + 1.5);
+            ctx.restore();
+          }
+
+          // Lab downed-and-revive: red marker, DOWN tag and bleed-out bar over a downed hunter.
+          if (multi && h.alive && h.downed) {
+            const px = h.x * step;
+            const py = h.y * step;
+            const pulse = 0.55 + 0.45 * Math.sin(sim.tick * 0.25);
+            ctx.save();
+            ctx.strokeStyle = `rgba(255, 70, 70, ${pulse.toFixed(3)})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(px, py + 3, 15, 6.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            // small red cross marker
+            ctx.fillStyle = '#ff4d4d';
+            ctx.fillRect(px + 9, py - 14, 7, 2.4);
+            ctx.fillRect(px + 11.3, py - 16.3, 2.4, 7);
+            // bleed-out bar
+            const frac = h.bleedOutTotal > 0 ? Math.max(0, Math.min(1, h.bleedOutLeft / h.bleedOutTotal)) : 0;
+            const bw = 30, bh = 5;
+            const bx = px - bw / 2;
+            const by = py - 50;
+            ctx.fillStyle = 'rgba(15, 8, 8, 0.85)';
+            ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+            ctx.fillStyle = frac > 0.35 ? '#ff5a4d' : '#ff2a2a';
+            ctx.fillRect(bx, by, bw * frac, bh);
+            ctx.strokeStyle = '#ffd6d6';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(bx - 1, by - 1, bw + 2, bh + 2);
+            // rescue progress (green) while a partner treats him
+            if (h.reviveProgress > 0) {
+              ctx.fillStyle = '#7ee08a';
+              ctx.fillRect(bx, by + bh + 2, bw * Math.min(1, h.reviveProgress), 3);
+            }
             ctx.restore();
           }
         }

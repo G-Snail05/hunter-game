@@ -3103,5 +3103,31 @@
     "trustTrackNudge": 0.05,
     "trustMin": 0.05,
     "trustMax": 0.95
+  },
+  "revive": {
+    "enabled": true,
+    "bleedOutTicks": 1200,
+    "repeatBleedMultiplier": 0.65,
+    "minBleedOutTicks": 300,
+    "rescueReach": 1.4,
+    "needleTicks": 70,
+    "bandageTicks": 130,
+    "handsTicks": 170,
+    "needleSuccess": 0.92,
+    "bandageSuccess": 0.6,
+    "handsSuccess": 0.35,
+    "needleWear": 6,
+    "bindingCost": 1,
+    "threatRadius": 4.5,
+    "lowThirst": 45,
+    "lowHunger": 45,
+    "foodShareBelow": 60,
+    "reviveHealthFraction": 0.3,
+    "minReviveHealth": 15,
+    "reviveMinNeed": 30,
+    "reviveMinTemp": 40,
+    "recoveryTicks": 900,
+    "recoverySpeedMult": 0.7,
+    "trustBoost": 0.2
   }
 }

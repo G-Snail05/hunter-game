@@ -19,6 +19,10 @@ import { prepareFuelRun, applyFuelRun, refuelCampFire } from './fuel.js';
 import { generatePlan } from './planner.js';
 import { boardActive, briefingBlocks, initBriefing, onNewDay, applyRoleBias } from './board.js';
 import { updateSocial } from './social.js';
+import {
+  canGoDown, downHuman, updateDowned, applyRescueDecision, executeRescue, applyRecovery, recoverySpeed,
+  isDowned, runOngoing
+} from './revive.js';
 import { isMultiAgent, reservationKey, pruneReservations, isReservedByOther, syncReservation, perceivePeers } from './coop.js';
 import { updatePlanner, computeStock, applyPlannerDecision, recordPlanWork, planThought, plannerEnabled, plannerTier, isUrgent, recordPlanRouteFailure } from './planner.js';
 export { suggestTask } from './planner.js';
@@ -379,7 +383,7 @@ export function tempAtTile(sim, x, y) {
 }
 
 export function stepSim(sim) {
-  if (!sim.agents.some(a => a.alive) || sim.activeEvent) return;
+  if (!runOngoing(sim) || sim.activeEvent) return;
   if (briefingBlocks(sim)) return;
   const T = sim.tuning;
   const dt = 1 / T.sim.ticksPerSecond;
@@ -469,11 +473,11 @@ export function stepSim(sim) {
 
   // Memory decay & needs per agent
   for (const h of sim.agents) {
-    if (!h.alive) continue;
+    if (!h.alive || h.downed) continue;
     decayMemory(h.memory, sim.tick, h.stats.intelligence, T);
     updateNeeds(sim, dt, h);
   }
-  if (!sim.agents.some(a => a.alive)) return;
+  if (!runOngoing(sim)) return;
 
   // Track whether any agent spent part of the night near home camp
   if (sim.isNight && sim.world.camp) {
@@ -490,7 +494,7 @@ export function stepSim(sim) {
 
   // Update animals
   updateAnimals(sim, dt);
-  if (!sim.agents.some(a => a.alive)) return;
+  if (!runOngoing(sim)) return;
 
   // Check multiple-choice event trigger
   if (
@@ -506,9 +510,11 @@ export function stepSim(sim) {
 
   pruneReservations(sim);
   for (const h of sim.agents) {
-    if (!h.alive) continue;
+    if (!h.alive || h.downed) continue;
     stepAgent(sim, h, dt);
   }
+  // Downed-and-revive (no-op unless more than one hunter).
+  if (sim.agents.length > 1) updateDowned(sim, REVIVE_HOOKS);
   // Campfire talk and trust (no-op unless more than one hunter).
   if (sim.agents.length > 1) updateSocial(sim);
 }
@@ -613,6 +619,10 @@ function stepAgent(sim, h, dt) {
       const tr = h.decisionTraces[h.decisionTraces.length - 1];
       if (tr && tr.tick === sim.tick) tr.chosen = { type: after.type, label: after.label, total: 1 };
     }
+  }
+  if (sim.agents.length > 1) {
+    applyRescueDecision(sim, h);
+    applyRecovery(sim, h);
   }
   syncReservation(sim, h);
   executeHumanAction(sim, dt, h);
@@ -771,9 +781,23 @@ function updateNeeds(sim, dt, agent = sim.human) {
   }
 }
 
-function killHuman(sim, cause, agent = sim.human) {
+const REVIVE_HOOKS = {
+  log: (sim, text, kind) => pushLog(sim, text, kind),
+  popup: (sim, text, color, h) => pushPopup(sim, text, color, h),
+  sound: (sim, key) => emitSound(sim, key),
+  kill: (sim, cause, h, final) => killHuman(sim, cause, h, final),
+  move: (sim, x, y, dt, mult, h) => moveToward(sim, x, y, dt, mult, h)
+};
+
+function killHuman(sim, cause, agent = sim.human, final = false) {
   const h = agent;
   if (!h.alive) return;
+  // Lab: a lethal blow downs a hunter while a partner is still standing.
+  if (!final && canGoDown(sim, h)) {
+    downHuman(sim, h, cause, REVIVE_HOOKS);
+    return;
+  }
+  h.downed = false;
   h.alive = false;
   h.causeOfDeath = cause;
   h.survivedTicks = sim.tick;
@@ -1072,7 +1096,7 @@ function moveToward(sim, tx, ty, dt, speedMult = 1, agent = sim.human) {
   const dy = ty - h.y;
   const d = Math.hypot(dx, dy);
   if (d < 0.08) { h.path = null; return true; }
-  const step = h.stats.moveSpeed * speedMult * dt;
+  const step = h.stats.moveSpeed * (sim.agents.length > 1 ? recoverySpeed(sim, h, speedMult) : speedMult) * dt;
   h.pose = 'walk';
 
   const act = h.action;
@@ -1256,6 +1280,11 @@ function executeHumanAction(sim, dt, agent = sim.human) {
   const act = h.action;
   if (!act) {
     if (h.poseTimer <= 0) h.pose = 'idle';
+    return;
+  }
+
+  if (act.type === 'rescue') {
+    executeRescue(sim, dt, h, REVIVE_HOOKS);
     return;
   }
 
@@ -2212,7 +2241,7 @@ function updateExtraBears(sim) {
 function nearestSurfaceAgent(sim, x, y) {
   let best = null, bd = Infinity;
   for (const a of sim.agents) {
-    if (!a.alive || a.caveIndex != null) continue;
+    if (!a.alive || a.downed || a.caveIndex != null) continue;
     const d = dist(x, y, a.x, a.y);
     if (d < bd) { bd = d; best = a; }
   }

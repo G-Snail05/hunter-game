@@ -2239,3 +2239,18 @@ input[type="number"] { font-family: var(--font-mono); }
 .j-trust-chip.hi { background: #d9f2d0; border-color: #8cc27a; }
 .j-trust-chip.lo { background: #f6d6cf; border-color: #d08a7a; }
 .log-item.social { color: #5b3fa0; }
+
+/* Lab downed-and-revive: DOWN state in the agent picker */
+.agent-pill.down {
+  border-color: #ff5a5a;
+  box-shadow: 0 0 0 1px #ff5a5a inset;
+  animation: downPulse 1s ease-in-out infinite;
+}
+.agent-pill.down small {
+  color: #ff6b6b;
+  font-weight: 700;
+}
+@keyframes downPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}

@@ -78,6 +78,7 @@ export function toolAnimation(art, h, timeSec) {
       }
       case 'shoot': names = h.shotObsidian ? ['shoot_obsidian', 'shoot'] : ['shoot']; break;
       case 'dig': names = ['dig', 'craft', 'eat']; break;
+      case 'sew': names = ['sew', 'craft']; break;
       case 'mine': {
         const m = toolMaterial(h, 'pickaxe');
         names = m === 'iron' ? ['mine_iron', 'mine', 'hammer'] : ['mine', 'hammer'];
