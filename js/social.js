@@ -309,6 +309,7 @@ export function shareBelief(sim, teller, listener, b) {
   social.stats.beliefShares++;
   log(sim, teller.name + ' told ' + listener.name + ': ' + text + ' (trust in ' + DOMAIN_LABELS[domain] + ' ' + fmtTrust(trust) + ')', 'social');
   sim.popups.push({ x: teller.x, y: teller.y - 1.6, text: 'Shared a tip', color: '#c4b5fd', ttl: 30 });
+  social.moment = { kind: 'share', tellerId: teller.id, listenerId: listener.id, tick: sim.tick };
   return entry;
 }
 
@@ -339,6 +340,7 @@ export function shareRecipe(sim, teller, listener, rec) {
   social.stats.recipeShares++;
   log(sim, teller.name + ' showed ' + listener.name + ' how to make ' + rec.label + ' (trust in ' + DOMAIN_LABELS[domain] + ' ' + fmtTrust(trust) + ')', 'social');
   sim.popups.push({ x: teller.x, y: teller.y - 1.6, text: 'Shared a recipe', color: '#fcd34d', ttl: 30 });
+  social.moment = { kind: 'teach', tellerId: teller.id, listenerId: listener.id, tick: sim.tick };
   return entry;
 }
 
@@ -361,6 +363,7 @@ export function attemptShare(sim, a, b, evening) {
 }
 
 function judge(sim, listener, prov, right, what) {
+  ensureSocial(sim).react = { listenerId: listener.id, tellerId: prov.fromId, right, tick: sim.tick };
   const S = socialConfig(sim.tuning);
   const social = ensureSocial(sim);
   prov.judged = true;
@@ -406,7 +409,8 @@ function markChatting(sim, pairs) {
   if (pairs.length) {
     const ids = new Set();
     for (const [a, b] of pairs) { ids.add(a.id); ids.add(b.id); }
-    social.chat = { ids: [...ids], until: sim.tick + S.chatHoldTicks };
+    const startTick = social.chat && sim.tick <= social.chat.until ? social.chat.startTick : sim.tick;
+    social.chat = { ids: [...ids], until: sim.tick + S.chatHoldTicks, startTick };
   }
   const chatting = Boolean(social.chat && sim.tick <= social.chat.until && sim.isNight);
   for (const h of sim.agents) {
@@ -414,6 +418,68 @@ function markChatting(sim, pairs) {
   }
   if (pairs.length) social.stats.chatTicks++;
   if (social.chat && sim.tick > social.chat.until) social.chat = null;
+  assignSocialPoses(sim, chatting ? social.chat.ids : []);
+}
+
+// Visual/audio cue for each chatting hunter (read by render and audio only):
+// talk/listen while chatting, give/receive when a belief is shared, teach when a
+// recipe is shown, laugh or a doubtful emote when an earlier tip is proven.
+export const SOCIAL_MOMENT_TICKS = 45;
+export const SOCIAL_REACT_TICKS = 30;
+function assignSocialPoses(sim, ids) {
+  const social = sim.social;
+  const group = ids.map(id => sim.agents.find(a => a.id === id)).filter(h => h && h.socializing);
+  for (const h of sim.agents) {
+    if (!group.includes(h) && h.socialPose) h.socialPose = null;
+  }
+  if (group.length < 2) {
+    for (const h of group) h.socialPose = null;
+    // A tip proven away from the fire still gets a small overhead emote.
+    const rc = social.react;
+    if (rc && sim.tick - rc.tick < SOCIAL_REACT_TICKS) {
+      const l = sim.agents.find(a => a.id === rc.listenerId);
+      if (l && l.alive) setPose(l, null, null, rc.tick, rc.right ? 'bond_up' : 'bond_down', rc.tick);
+    }
+    return;
+  }
+  group.sort((a, b) => a.x - b.x || a.id - b.id);
+  const dirOf = (h, partner) => (partner.x >= h.x ? 'side' : 'left');
+  const m = social.moment;
+  const rc = social.react;
+  const chat = social.chat;
+  if (chat.startTick == null) chat.startTick = sim.tick;
+  const momentActive = m && sim.tick - m.tick < SOCIAL_MOMENT_TICKS && group.some(h => h.id === m.tellerId) && group.some(h => h.id === m.listenerId);
+  const reactActive = rc && sim.tick - rc.tick < SOCIAL_REACT_TICKS && group.some(h => h.id === rc.listenerId);
+  // Talker alternates: the sharer talks first, otherwise the lower id.
+  const talkerId = m && group.some(h => h.id === m.tellerId) ? m.tellerId : group[0].id;
+  for (const h of group) {
+    const partner = group.find(o => o.id !== h.id);
+    const dir = dirOf(h, partner);
+    if (momentActive) {
+      if (m.kind === 'teach') {
+        if (h.id === m.tellerId) setPose(h, 'teach', dir, m.tick, 'teach', m.tick);
+        else setPose(h, 'listen', dir, m.tick, 'question', m.tick);
+      } else {
+        if (h.id === m.tellerId) setPose(h, 'give', dir, m.tick, 'share', m.tick);
+        else setPose(h, 'receive', dir, m.tick, null, null);
+      }
+    } else if (reactActive) {
+      if (h.id === rc.listenerId) setPose(h, rc.right ? 'laugh' : 'listen', dir, rc.tick, rc.right ? 'bond_up' : 'bond_down', rc.tick);
+      else setPose(h, rc.right ? 'laugh' : 'talk', dir, rc.tick, null, null);
+    } else {
+      const turn = Math.floor((sim.tick - chat.startTick) / 120) % 2;
+      const talks = (h.id === talkerId) === (turn === 0);
+      const start = chat.startTick + Math.floor((sim.tick - chat.startTick) / 120) * 120;
+      setPose(h, talks ? 'talk' : 'listen', dir, start, talks ? 'talk' : null, start);
+    }
+  }
+}
+
+function setPose(h, action, dir, startTick, emote, emoteTick) {
+  const prev = h.socialPose;
+  const same = prev && prev.action === action && prev.startTick === startTick && prev.emote === emote && prev.emoteTick === emoteTick;
+  if (same) { prev.dir = dir; return; }
+  h.socialPose = { action, dir, startTick, emote, emoteTick };
 }
 
 // Once per tick, after all agents have acted.
@@ -425,7 +491,7 @@ export function updateSocial(sim) {
   const ev = eveningKey(sim);
   if (ev === null) {
     if (social.chat) social.chat = null;
-    for (const h of sim.agents) if (h.socializing) h.socializing = false;
+    for (const h of sim.agents) { if (h.socializing) h.socializing = false; if (h.socialPose) h.socialPose = null; }
     return;
   }
   if (social.evening !== ev) {

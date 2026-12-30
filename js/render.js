@@ -454,12 +454,12 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
             ctx.save();
             ctx.filter = 'hue-rotate(155deg) saturate(1.15)';
             if (!drawCombatHuman(ctx, art, sim, step, scale, h)) {
-              const sp = resolveHumanSprite(art, h, timeSec);
+              const sp = socialSprite(art, sim, h) || resolveHumanSprite(art, h, timeSec);
               if (sp) drawAnchored(ctx, sp, h.x * step, h.y * step + 4, scale);
             }
             ctx.restore();
           } else if (!drawCombatHuman(ctx, art, sim, step, scale, h)) {
-            const sp = resolveHumanSprite(art, h, timeSec);
+            const sp = socialSprite(art, sim, h) || resolveHumanSprite(art, h, timeSec);
             if (sp) drawAnchored(ctx, sp, h.x * step, h.y * step + 4, scale);
           }
           drawHeldTorch(ctx, art, sim, timeSec, step, scale, h);
@@ -566,37 +566,21 @@ export function renderWorld(canvas, sim, art, timeSec, camera = null) {
   drawCombatFx(ctx, art, sim, step, scale);
   drawCaveFx(ctx, sim, art, step, scale);
 
-  // Campfire talk (Lab): speech bubbles with animated dots over hunters chatting by the fire.
-  if (sim.agents.length > 1 && sim.agents.some(h => h.socializing)) {
+  // Campfire talk (Lab): overhead social emotes from Aelfstan's social pack.
+  if (sim.agents.length > 1 && sim.agents.some(h => h.socialPose && h.socialPose.emote)) {
     for (const h of sim.agents) {
-      if (!h.socializing || !h.alive || h.inTent || h.caveIndex != null) continue;
-      const bx = h.x * step + 12;
-      const by = h.y * step - 52;
-      const bw = 22, bh = 13;
-      ctx.save();
-      ctx.fillStyle = 'rgba(255, 250, 235, 0.95)';
-      ctx.strokeStyle = h.badgeColor || '#f4d35e';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(bx - bw / 2, by - bh / 2, bw, bh, 4);
-      else ctx.rect(bx - bw / 2, by - bh / 2, bw, bh);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(bx - 5, by + bh / 2 - 0.5);
-      ctx.lineTo(bx - 8, by + bh / 2 + 5);
-      ctx.lineTo(bx - 1, by + bh / 2 - 0.5);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(255, 250, 235, 0.95)';
-      ctx.fill();
-      const phase = Math.floor(timeSec * 3 + h.id) % 3;
-      for (let i = 0; i < 3; i++) {
-        ctx.fillStyle = i === phase ? '#3b2a1a' : 'rgba(59, 42, 26, 0.4)';
-        ctx.beginPath();
-        ctx.arc(bx - 6 + i * 6, by, 1.7, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
+      const sp0 = h.socialPose;
+      if (!sp0 || !sp0.emote || !h.alive || h.inTent || h.caveIndex != null) continue;
+      const ageMs = Math.max(0, sim.tick - (sp0.emoteTick ?? sim.tick)) * 100;
+      let key;
+      if (ageMs < 250) key = 'emote_' + sp0.emote + '_f' + Math.min(2, Math.floor(ageMs / 83.3));
+      else key = 'emote_' + sp0.emote;
+      const sp = art.getSprite(key);
+      if (!sp || sp.placeholder) continue;
+      // Anchor [8,15] bottom centre, 3-4 native px above the head (head top ~20 px above feet).
+      const ax = h.x * step;
+      const ay = h.y * step + 4 - (20 + 4) * scale - (sim.agents.length > 1 ? 26 : 0);
+      ctx.drawImage(sp.img, ax - sp.anchor[0] * scale, ay - sp.anchor[1] * scale, sp.width * scale, sp.height * scale);
     }
   }
 
@@ -788,6 +772,29 @@ function drawAnchored(ctx, sp, x, y, scale) {
     sp.width * scale,
     sp.height * scale
   );
+}
+
+// Campfire talk (Lab): social animation frame for a chatting hunter, timed from the
+// moment the pose started (sim ticks are 100 ms). Null when not socialising.
+const SOCIAL_ANIM_FPS = { greet: 8, talk: 6, listen: 6, give: 6, receive: 6, teach: 6, laugh: 8, hug: 6, argue: 8, sit_together: 2 };
+const SOCIAL_ANIM_LOOP = { talk: true, listen: true, teach: true, laugh: true, argue: true, sit_together: true };
+function socialSprite(art, sim, h) {
+  const p = h.socialPose;
+  if (!p || !p.action || !h.alive) return null;
+  if (!h.socializing) return null;
+  if (h.pose === 'sleep' || h.inTent) return null;
+  const frames = p.action === 'sit_together' ? 2 : 4;
+  const fps = SOCIAL_ANIM_FPS[p.action] || 6;
+  const elapsed = Math.max(0, sim.tick - (p.startTick ?? sim.tick)) / 10;
+  let f = Math.floor(elapsed * fps);
+  f = SOCIAL_ANIM_LOOP[p.action] ? f % frames : Math.min(frames - 1, f);
+  const base = 'human_social_' + p.action + '_' + (p.dir === 'left' ? 'left' : 'side') + '_f' + f;
+  let sp = art.getSprite(base);
+  if (h.wearingClothing) {
+    const d = art.getSprite(base.replace(/^human_/, 'human_dress_'));
+    if (d && !d.placeholder) sp = d;
+  }
+  return sp && !sp.placeholder ? sp : null;
 }
 
 function resolveHumanSprite(art, h, timeSec) {

@@ -78,14 +78,14 @@ export function registerAudioTests(test, tuning) {
   }
 
   test('Audio: all 28 manifest sounds exist and are referenced by game code', () => {
-    const keys = Object.keys(manifest);
+    const keys = Object.keys(manifest).filter(k => !manifest[k].file.includes('/'));
     assert.equal(keys.length, 28);
     const js = new URL('../js/', import.meta.url);
     const code = fs.readdirSync(js).filter(f => f.endsWith('.js') && f !== 'audio.js')
       .map(f => fs.readFileSync(new URL(f, js), 'utf8')).join('\n');
     const audio = fs.readFileSync(new URL('audio.js', js), 'utf8');
     const craft = audio.slice(audio.indexOf('export function craftSound'), audio.indexOf('const clamp01'));
-    for (const [key, def] of Object.entries(manifest)) {
+    for (const [key, def] of Object.entries(manifest).filter(([k]) => keys.includes(k))) {
       assert.equal(def.file, key + '.mp3');
       const file = new URL(def.file, audioUrl);
       assert.ok(fs.existsSync(file), 'missing ' + def.file);
@@ -361,5 +361,22 @@ export function registerAudioTests(test, tuning) {
       stepSim(sim);
       assert.ok(take(sim).includes('sfx_human_hurt'));
     }
+  });
+
+  test('Audio: social and ambient pack files and loop points are in the game audio folder', () => {
+    const extra = Object.entries(manifest).filter(([, def]) => def.file.includes('/'));
+    assert.equal(extra.filter(([, d]) => d.file.startsWith('social/')).length, 27);
+    assert.equal(extra.filter(([, d]) => d.file.startsWith('ambient/')).length, 24);
+    for (const [, def] of extra) {
+      const file = new URL(def.file, audioUrl);
+      assert.ok(fs.existsSync(file) && fs.statSync(file).size > 0, 'missing ' + def.file);
+    }
+    const sl = JSON.parse(fs.readFileSync(new URL('social/loops.json', audioUrl), 'utf8'));
+    const al = JSON.parse(fs.readFileSync(new URL('ambient/loops.json', audioUrl), 'utf8'));
+    for (const k of ['sfx_talk_loop_a', 'sfx_talk_loop_b', 'sfx_talk_loop_c', 'sfx_teach_loop', 'sfx_laugh_loop', 'sfx_argue_loop', 'amb_fireside']) {
+      assert.equal(manifest[k].loop, true, k);
+      assert.ok(sl[k] && sl[k].loopEnd > 0, 'loop points ' + k);
+    }
+    for (const k of ['amb_day', 'amb_night', 'amb_rain_light', 'amb_snow', 'amb_wind', 'amb_campfire', 'amb_cave', 'amb_water']) assert.ok(al[k] && al[k].loopEnd > 0, 'loop points ' + k);
   });
 }

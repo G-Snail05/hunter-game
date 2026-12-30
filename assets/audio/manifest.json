@@ -166,5 +166,454 @@
     "volume": 0.75,
     "loop": false,
     "category": "ui"
+  },
+  "sfx_greet": {
+    "file": "social/sfx_greet.mp3",
+    "volume": 0.7,
+    "loop": false,
+    "category": "social",
+    "triggerMs": 250,
+    "anim": "greet"
+  },
+  "sfx_talk_loop_a": {
+    "file": "social/sfx_talk_loop_a.mp3",
+    "volume": 0.45,
+    "loop": true,
+    "category": "social",
+    "triggerMs": 0,
+    "anim": "talk"
+  },
+  "sfx_talk_loop_b": {
+    "file": "social/sfx_talk_loop_b.mp3",
+    "volume": 0.42,
+    "loop": true,
+    "category": "social",
+    "triggerMs": 0,
+    "anim": "talk"
+  },
+  "sfx_talk_loop_c": {
+    "file": "social/sfx_talk_loop_c.mp3",
+    "volume": 0.45,
+    "loop": true,
+    "category": "social",
+    "triggerMs": 0,
+    "anim": "talk"
+  },
+  "sfx_listen_hmm": {
+    "file": "social/sfx_listen_hmm.mp3",
+    "volume": 0.55,
+    "loop": false,
+    "category": "social",
+    "triggerMs": 333,
+    "anim": "listen"
+  },
+  "sfx_give": {
+    "file": "social/sfx_give.mp3",
+    "volume": 0.65,
+    "loop": false,
+    "category": "social",
+    "triggerMs": 333,
+    "anim": "give"
+  },
+  "sfx_receive": {
+    "file": "social/sfx_receive.mp3",
+    "volume": 0.55,
+    "loop": false,
+    "category": "social",
+    "triggerMs": 333,
+    "anim": "receive"
+  },
+  "sfx_teach_loop": {
+    "file": "social/sfx_teach_loop.mp3",
+    "volume": 0.45,
+    "loop": true,
+    "category": "social",
+    "triggerMs": 0,
+    "anim": "teach"
+  },
+  "sfx_laugh_loop": {
+    "file": "social/sfx_laugh_loop.mp3",
+    "volume": 0.45,
+    "loop": true,
+    "category": "social",
+    "triggerMs": 0,
+    "anim": "laugh"
+  },
+  "sfx_hug": {
+    "file": "social/sfx_hug.mp3",
+    "volume": 0.6,
+    "loop": false,
+    "category": "social",
+    "triggerMs": 167,
+    "anim": "hug"
+  },
+  "sfx_argue_loop": {
+    "file": "social/sfx_argue_loop.mp3",
+    "volume": 0.45,
+    "loop": true,
+    "category": "social",
+    "triggerMs": 0,
+    "anim": "argue"
+  },
+  "sfx_argue_stomp": {
+    "file": "social/sfx_argue_stomp.mp3",
+    "volume": 0.7,
+    "loop": false,
+    "category": "social",
+    "triggerMs": 250,
+    "anim": "argue"
+  },
+  "amb_fireside": {
+    "file": "social/amb_fireside.mp3",
+    "volume": 0.4,
+    "loop": true,
+    "category": "ambient",
+    "triggerMs": 0,
+    "anim": "sit_together"
+  },
+  "sfx_emote_talk": {
+    "file": "social/sfx_emote_talk.mp3",
+    "volume": 0.4,
+    "loop": false,
+    "category": "emote",
+    "triggerMs": 167,
+    "anim": "emote_talk"
+  },
+  "sfx_emote_greet": {
+    "file": "social/sfx_emote_greet.mp3",
+    "volume": 0.4,
+    "loop": false,
+    "category": "emote",
+    "triggerMs": 167,
+    "anim": "emote_greet"
+  },
+  "sfx_emote_share": {
+    "file": "social/sfx_emote_share.mp3",
+    "volume": 0.4,
+    "loop": false,
+    "category": "emote",
+    "triggerMs": 167,
+    "anim": "emote_share"
+  },
+  "sfx_emote_teach": {
+    "file": "social/sfx_emote_teach.mp3",
+    "volume": 0.4,
+    "loop": false,
+    "category": "emote",
+    "triggerMs": 167,
+    "anim": "emote_teach"
+  },
+  "sfx_emote_laugh": {
+    "file": "social/sfx_emote_laugh.mp3",
+    "volume": 0.4,
+    "loop": false,
+    "category": "emote",
+    "triggerMs": 167,
+    "anim": "emote_laugh"
+  },
+  "sfx_emote_heart": {
+    "file": "social/sfx_emote_heart.mp3",
+    "volume": 0.4,
+    "loop": false,
+    "category": "emote",
+    "triggerMs": 167,
+    "anim": "emote_heart"
+  },
+  "sfx_emote_anger": {
+    "file": "social/sfx_emote_anger.mp3",
+    "volume": 0.4,
+    "loop": false,
+    "category": "emote",
+    "triggerMs": 167,
+    "anim": "emote_anger"
+  },
+  "sfx_emote_trade": {
+    "file": "social/sfx_emote_trade.mp3",
+    "volume": 0.4,
+    "loop": false,
+    "category": "emote",
+    "triggerMs": 167,
+    "anim": "emote_trade"
+  },
+  "sfx_emote_question": {
+    "file": "social/sfx_emote_question.mp3",
+    "volume": 0.4,
+    "loop": false,
+    "category": "emote",
+    "triggerMs": 167,
+    "anim": "emote_question"
+  },
+  "sfx_emote_bond_up": {
+    "file": "social/sfx_emote_bond_up.mp3",
+    "volume": 0.4,
+    "loop": false,
+    "category": "emote",
+    "triggerMs": 167,
+    "anim": "emote_bond_up"
+  },
+  "sfx_emote_bond_down": {
+    "file": "social/sfx_emote_bond_down.mp3",
+    "volume": 0.4,
+    "loop": false,
+    "category": "emote",
+    "triggerMs": 167,
+    "anim": "emote_bond_down"
+  },
+  "sfx_emote_sleep": {
+    "file": "social/sfx_emote_sleep.mp3",
+    "volume": 0.35,
+    "loop": false,
+    "category": "emote",
+    "triggerMs": 167,
+    "anim": "emote_sleep"
+  },
+  "sfx_bond_sparkle": {
+    "file": "social/sfx_bond_sparkle.mp3",
+    "volume": 0.6,
+    "loop": false,
+    "category": "social",
+    "triggerMs": 100,
+    "anim": "fx_social_sparkle"
+  },
+  "sfx_anger_puff": {
+    "file": "social/sfx_anger_puff.mp3",
+    "volume": 0.55,
+    "loop": false,
+    "category": "social",
+    "triggerMs": 100,
+    "anim": "fx_social_puff"
+  },
+  "amb_rain_light": {
+    "file": "ambient/amb_rain_light.mp3",
+    "volume": 0.32,
+    "loop": true,
+    "category": "ambient",
+    "layer": "weather",
+    "time": "any",
+    "weather": "rain",
+    "intensity": "light"
+  },
+  "amb_rain_heavy": {
+    "file": "ambient/amb_rain_heavy.mp3",
+    "volume": 0.36,
+    "loop": true,
+    "category": "ambient",
+    "layer": "weather",
+    "time": "any",
+    "weather": "rain",
+    "intensity": "heavy"
+  },
+  "amb_snow": {
+    "file": "ambient/amb_snow.mp3",
+    "volume": 0.28,
+    "loop": true,
+    "category": "ambient",
+    "layer": "weather",
+    "time": "any",
+    "weather": "snow"
+  },
+  "amb_wind": {
+    "file": "ambient/amb_wind.mp3",
+    "volume": 0.3,
+    "loop": true,
+    "category": "ambient",
+    "layer": "weather",
+    "time": "any",
+    "weather": "wind"
+  },
+  "amb_night": {
+    "file": "ambient/amb_night.mp3",
+    "volume": 0.26,
+    "loop": true,
+    "category": "ambient",
+    "layer": "bed",
+    "time": "night"
+  },
+  "amb_day": {
+    "file": "ambient/amb_day.mp3",
+    "volume": 0.28,
+    "loop": true,
+    "category": "ambient",
+    "layer": "bed",
+    "time": "day"
+  },
+  "amb_campfire": {
+    "file": "ambient/amb_campfire.mp3",
+    "volume": 0.34,
+    "loop": true,
+    "category": "ambient",
+    "layer": "bed",
+    "time": "any",
+    "proximity": "near lit campfire"
+  },
+  "amb_cave": {
+    "file": "ambient/amb_cave.mp3",
+    "volume": 0.3,
+    "loop": true,
+    "category": "ambient",
+    "layer": "bed",
+    "time": "any",
+    "location": "cave"
+  },
+  "amb_water": {
+    "file": "ambient/amb_water.mp3",
+    "volume": 0.28,
+    "loop": true,
+    "category": "ambient",
+    "layer": "bed",
+    "time": "any",
+    "proximity": "near water edge or tarn"
+  },
+  "sfx_thunder_far": {
+    "file": "ambient/sfx_thunder_far.mp3",
+    "volume": 0.35,
+    "loop": false,
+    "category": "weather",
+    "layer": "weather",
+    "time": "any",
+    "minGapS": 25,
+    "maxGapS": 70,
+    "weather": "rain"
+  },
+  "sfx_thunder_near": {
+    "file": "ambient/sfx_thunder_near.mp3",
+    "volume": 0.45,
+    "loop": false,
+    "category": "weather",
+    "layer": "weather",
+    "time": "any",
+    "minGapS": 40,
+    "maxGapS": 110,
+    "weather": "rain"
+  },
+  "sfx_wolf_howl_a": {
+    "file": "ambient/sfx_wolf_howl_a.mp3",
+    "volume": 0.32,
+    "loop": false,
+    "category": "wildlife",
+    "layer": "wildlife",
+    "time": "night",
+    "minGapS": 35,
+    "maxGapS": 120
+  },
+  "sfx_wolf_howl_b": {
+    "file": "ambient/sfx_wolf_howl_b.mp3",
+    "volume": 0.32,
+    "loop": false,
+    "category": "wildlife",
+    "layer": "wildlife",
+    "time": "night",
+    "minGapS": 35,
+    "maxGapS": 120
+  },
+  "sfx_wolf_howl_c": {
+    "file": "ambient/sfx_wolf_howl_c.mp3",
+    "volume": 0.3,
+    "loop": false,
+    "category": "wildlife",
+    "layer": "wildlife",
+    "time": "night",
+    "minGapS": 35,
+    "maxGapS": 120
+  },
+  "sfx_owl_hoot": {
+    "file": "ambient/sfx_owl_hoot.mp3",
+    "volume": 0.28,
+    "loop": false,
+    "category": "wildlife",
+    "layer": "wildlife",
+    "time": "night",
+    "minGapS": 20,
+    "maxGapS": 60
+  },
+  "sfx_bird_chirp_a": {
+    "file": "ambient/sfx_bird_chirp_a.mp3",
+    "volume": 0.26,
+    "loop": false,
+    "category": "wildlife",
+    "layer": "wildlife",
+    "time": "day",
+    "minGapS": 4,
+    "maxGapS": 14
+  },
+  "sfx_bird_chirp_b": {
+    "file": "ambient/sfx_bird_chirp_b.mp3",
+    "volume": 0.26,
+    "loop": false,
+    "category": "wildlife",
+    "layer": "wildlife",
+    "time": "day",
+    "minGapS": 4,
+    "maxGapS": 14
+  },
+  "sfx_bird_chirp_c": {
+    "file": "ambient/sfx_bird_chirp_c.mp3",
+    "volume": 0.26,
+    "loop": false,
+    "category": "wildlife",
+    "layer": "wildlife",
+    "time": "day",
+    "minGapS": 4,
+    "maxGapS": 14
+  },
+  "sfx_chicken_cluck": {
+    "file": "ambient/sfx_chicken_cluck.mp3",
+    "volume": 0.26,
+    "loop": false,
+    "category": "wildlife",
+    "layer": "wildlife",
+    "time": "day",
+    "minGapS": 12,
+    "maxGapS": 35
+  },
+  "sfx_boar_grunt_far": {
+    "file": "ambient/sfx_boar_grunt_far.mp3",
+    "volume": 0.28,
+    "loop": false,
+    "category": "wildlife",
+    "layer": "wildlife",
+    "time": "any",
+    "minGapS": 25,
+    "maxGapS": 70
+  },
+  "sfx_deer_call_far": {
+    "file": "ambient/sfx_deer_call_far.mp3",
+    "volume": 0.26,
+    "loop": false,
+    "category": "wildlife",
+    "layer": "wildlife",
+    "time": "day",
+    "minGapS": 30,
+    "maxGapS": 90
+  },
+  "sfx_bear_growl_far": {
+    "file": "ambient/sfx_bear_growl_far.mp3",
+    "volume": 0.28,
+    "loop": false,
+    "category": "wildlife",
+    "layer": "wildlife",
+    "time": "any",
+    "minGapS": 45,
+    "maxGapS": 140
+  },
+  "sfx_branch_creak": {
+    "file": "ambient/sfx_branch_creak.mp3",
+    "volume": 0.24,
+    "loop": false,
+    "category": "ambient",
+    "layer": "bed",
+    "time": "any",
+    "minGapS": 20,
+    "maxGapS": 60
+  },
+  "sfx_frog": {
+    "file": "ambient/sfx_frog.mp3",
+    "volume": 0.24,
+    "loop": false,
+    "category": "wildlife",
+    "layer": "wildlife",
+    "time": "night",
+    "minGapS": 8,
+    "maxGapS": 25
   }
 }

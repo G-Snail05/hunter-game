@@ -1,0 +1,74 @@
+{
+  "amb_rain_light": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 705600,
+    "loopStart": 0.0,
+    "loopEnd": 16.0,
+    "decodedSamples": 705600
+  },
+  "amb_rain_heavy": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 705600,
+    "loopStart": 0.0,
+    "loopEnd": 16.0,
+    "decodedSamples": 705600
+  },
+  "amb_snow": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 793800,
+    "loopStart": 0.0,
+    "loopEnd": 18.0,
+    "decodedSamples": 793800
+  },
+  "amb_wind": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 705600,
+    "loopStart": 0.0,
+    "loopEnd": 16.0,
+    "decodedSamples": 705600
+  },
+  "amb_night": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 705600,
+    "loopStart": 0.0,
+    "loopEnd": 16.0,
+    "decodedSamples": 705600
+  },
+  "amb_day": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 793800,
+    "loopStart": 0.0,
+    "loopEnd": 18.0,
+    "decodedSamples": 793800
+  },
+  "amb_campfire": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 529200,
+    "loopStart": 0.0,
+    "loopEnd": 12.0,
+    "decodedSamples": 529200
+  },
+  "amb_cave": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 705600,
+    "loopStart": 0.0,
+    "loopEnd": 16.0,
+    "decodedSamples": 705600
+  },
+  "amb_water": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 705600,
+    "loopStart": 0.0,
+    "loopEnd": 16.0,
+    "decodedSamples": 705600
+  }
+}

@@ -268,6 +268,7 @@ function frame(now) {
   if (sim) {
     if (audio.speed !== speed) audio.setSpeed(speed);
     audio.drain(sim);
+    audio.updateSoundscape(sim, camera, dtSec);
   }
 
   // Auto snap-back to following human a few seconds after panning ends

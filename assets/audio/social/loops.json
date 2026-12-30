@@ -1,0 +1,108 @@
+{
+  "sfx_talk_loop_a": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 117600,
+    "loopStart": 0.0,
+    "loopEnd": 2.6666666666666665,
+    "decodedSamples": 117600,
+    "cycleSamples": 29400,
+    "cycles": 4,
+    "accentsMs": [
+      333.333333
+    ],
+    "anim": "talk",
+    "triggerMs": 0
+  },
+  "sfx_talk_loop_b": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 117600,
+    "loopStart": 0.0,
+    "loopEnd": 2.6666666666666665,
+    "decodedSamples": 117600,
+    "cycleSamples": 29400,
+    "cycles": 4,
+    "accentsMs": [
+      333.333333
+    ],
+    "anim": "talk",
+    "triggerMs": 0
+  },
+  "sfx_talk_loop_c": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 117600,
+    "loopStart": 0.0,
+    "loopEnd": 2.6666666666666665,
+    "decodedSamples": 117600,
+    "cycleSamples": 29400,
+    "cycles": 4,
+    "accentsMs": [
+      333.333333
+    ],
+    "anim": "talk",
+    "triggerMs": 0
+  },
+  "sfx_teach_loop": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 147000,
+    "loopStart": 0.0,
+    "loopEnd": 3.3333333333333335,
+    "decodedSamples": 147000,
+    "cycleSamples": 29400,
+    "cycles": 5,
+    "accentsMs": [
+      333.333333
+    ],
+    "anim": "teach",
+    "triggerMs": 0
+  },
+  "sfx_laugh_loop": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 88200,
+    "loopStart": 0.0,
+    "loopEnd": 2.0,
+    "decodedSamples": 88200,
+    "cycleSamples": 22050,
+    "cycles": 4,
+    "accentsMs": [
+      125.0,
+      375.0
+    ],
+    "anim": "laugh",
+    "triggerMs": 0
+  },
+  "sfx_argue_loop": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 88200,
+    "loopStart": 0.0,
+    "loopEnd": 2.0,
+    "decodedSamples": 88200,
+    "cycleSamples": 22050,
+    "cycles": 4,
+    "accentsMs": [
+      250.0
+    ],
+    "anim": "argue",
+    "triggerMs": 0
+  },
+  "amb_fireside": {
+    "sampleRate": 44100,
+    "loopStartSample": 0,
+    "loopEndSample": 308700,
+    "loopStart": 0.0,
+    "loopEnd": 7.0,
+    "decodedSamples": 308700,
+    "cycleSamples": 44100,
+    "cycles": 7,
+    "accentsMs": [
+      500.0
+    ],
+    "anim": "sit_together",
+    "triggerMs": 0
+  }
+}
