@@ -3132,6 +3132,13 @@
     "reviveMinTemp": 40,
     "recoveryTicks": 900,
     "recoverySpeedMult": 0.7,
-    "trustBoost": 0.2
+    "trustBoost": 0.2,
+    "treatThroughDangerHealthFraction": 0.45,
+    "rescuerDrinkFirstThirst": 12,
+    "rescueFleeRadius": 2.2,
+    "careHunger": 35,
+    "careThirst": 30,
+    "careShareRadius": 3.5,
+    "careWindowTicks": 2400
   }
 }
