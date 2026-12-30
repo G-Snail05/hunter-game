@@ -630,7 +630,7 @@ function stepAgent(sim, h, dt) {
   executeHumanAction(sim, dt, h);
   if (h.delveAction !== undefined) h.delveAction = h.action?.type === 'delve' ? h.action : null;
   recordPlanWork(sim, dt, h);
-  const plannedRoute = plannerEnabled(T) && h.action && (h.action.planTaskId || (h.plan && h.action.type !== 'flee'));
+  const plannedRoute = plannerEnabled(T) && h.action && h.action.type !== 'rescue' && (h.action.planTaskId || (h.plan && h.action.type !== 'flee'));
   if (h.noRoute && h.noRoute.tick === sim.tick && h.action && (GOAL_TYPES.has(h.action.type) || plannedRoute) && !isCampRouteGoal(sim, h.action)) {
     const act = h.action;
     if (act.type === 'delve') {
@@ -1081,6 +1081,7 @@ function isCampRouteGoal(sim, act) {
   const camp = sim.world.camp;
   if (!act || !camp) return false;
   if (act.type === 'return_camp') return true;
+  if (act.type === 'rescue') return true; // Lab rescue: brave the soft-avoid zone to reach a downed partner
   if (act.type !== 'sleep' && act.type !== 'warm') return false;
   const tp = act.targetPos;
   if (!tp) return false;
@@ -1156,6 +1157,9 @@ function moveToward(sim, tx, ty, dt, speedMult = 1, agent = sim.human) {
           h.thought = 'Waiting for a way back to camp';
           return false;
         }
+      } else if (plainBlocked && act && act.type === 'rescue' && plain) {
+        // Lab rescue: a partner's life is worth a risky route.
+        res.path = plain;
       } else if (plainBlocked) {
         h.path = null;
         h.noRoute = { tx, ty, tick: sim.tick };

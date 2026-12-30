@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createSim, stepSim } from '../js/sim.js';
 import { reservationKey } from '../js/coop.js';
 import { socialSummary } from '../js/social.js';
+import { reviveSummary, runOngoing } from '../js/revive.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const tuning = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'tuning.json'), 'utf8'));
@@ -79,7 +80,7 @@ export function runLabSeed({ seed, biome, agents = 2, ticks = 6000 }) {
   let contestedTargetCollisions = 0;
   let doubleFuelRuns = 0;
 
-  for (let t = 0; t < ticks && sim.agents.some(a => a.alive); t++) {
+  for (let t = 0; t < ticks && runOngoing(sim); t++) {
     stepSim(sim);
 
     // Check simultaneous target reservation collisions & double fuel runs
@@ -155,6 +156,8 @@ export function runLabSeed({ seed, biome, agents = 2, ticks = 6000 }) {
     totalIdleStuckTicks: agentMetrics.reduce((s, x) => s + x.idleStuckTicks, 0),
     totalFlipFlops: agentMetrics.reduce((s, x) => s + x.flipFlops, 0),
     social: socialSummary(sim),
+    revive: reviveSummary(sim),
+    stage4: (sim.stage?.level || 0) >= 4,
     agents: agentMetrics
   };
 }
@@ -181,6 +184,29 @@ function socialTotals(runs) {
   };
 }
 
+// Downed-and-revive metrics (Lab only).
+function reviveTotals(runs) {
+  const withR = runs.filter(r => r.revive);
+  if (!withR.length) return null;
+  const sum = (k) => withR.reduce((s, r) => s + (r.revive[k] || 0), 0);
+  const causes = {};
+  for (const r of withR) for (const [c, n] of Object.entries(r.revive.downCauses || {})) causes[c] = (causes[c] || 0) + n;
+  return {
+    downs: sum('downs'),
+    revives: sum('revives'),
+    needleRevives: sum('needleRevives'),
+    bandageRevives: sum('bandageRevives'),
+    handsRevives: sum('handsRevives'),
+    failedAttempts: sum('failedAttempts'),
+    bleedOuts: sum('bleedOuts'),
+    gameOvers: sum('gameOvers'),
+    waterShared: sum('waterShared'),
+    foodShared: sum('foodShared'),
+    runsWithRevive: withR.filter(r => r.revive.revives > 0).length,
+    downCauses: causes
+  };
+}
+
 function summarize(runs) {
   const n = runs.length || 1;
   const avg = (fn) => Number((runs.reduce((s, r) => s + fn(r), 0) / n).toFixed(2));
@@ -202,7 +228,9 @@ function summarize(runs) {
     avgIdleStuckTicksPerRun: avg(r => r.totalIdleStuckTicks),
     avgFlipFlopsPerRun: avg(r => r.totalFlipFlops),
     deathCauses: deaths,
-    social: socialTotals(runs)
+    social: socialTotals(runs),
+    stage4Pct: Number((100 * runs.filter(r => r.stage4).length / n).toFixed(1)),
+    revive: reviveTotals(runs)
   };
 }
 

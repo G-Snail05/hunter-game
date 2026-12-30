@@ -31,6 +31,10 @@ export const REVIVE_DEFAULTS = {
   needleWear: 6,
   bindingCost: 1,
   threatRadius: 4.5,
+  rescuerCriticalThirst: 15,
+  rescuerCriticalHunger: 10,
+  rescuerCriticalTemp: 22,
+  rescuerCriticalHealthFraction: 0.25,
   lowThirst: 45,
   lowHunger: 45,
   foodShareBelow: 60,
@@ -170,6 +174,13 @@ export function rescuerInDanger(sim, h) {
   return dangerNear(sim, h, R.threatRadius);
 }
 
+export function rescuerCritical(sim, h) {
+  const R = reviveConfig(sim.tuning);
+  const n = h.needs;
+  return n.thirst < R.rescuerCriticalThirst || n.hunger < R.rescuerCriticalHunger
+    || n.temp < R.rescuerCriticalTemp || n.health < h.stats.maxHealth * R.rescuerCriticalHealthFraction;
+}
+
 function findDownedAlly(sim, h) {
   let best = null, bd = Infinity;
   for (const o of sim.agents) {
@@ -213,6 +224,12 @@ export function applyRescueDecision(sim, h) {
     return;
   }
   if (rescuerInDanger(sim, h)) {
+    if (h.action?.type === 'rescue') h.action = null;
+    return;
+  }
+  // Don't die on the way: a rescuer who is himself critical first drinks, eats or warms up,
+  // unless he is already beside his partner.
+  if (rescuerCritical(sim, h) && dist(h, ally) > R.rescueReach) {
     if (h.action?.type === 'rescue') h.action = null;
     return;
   }
