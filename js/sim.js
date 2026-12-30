@@ -555,6 +555,8 @@ function stepAgent(sim, h, dt) {
     // Legacy commitment must not restore an action locked by the current stage.
     if (stagesEnabled(T) && decided && !actionUnlocked(T, stageLevel(sim), decided)) decided = chosen;
     decided = applyFuelRun(sim, decision, decided, trace, h);
+    // Critical thirst beats every other goal except fleeing or fighting a close threat.
+    decided = applyCriticalThirst(sim, decided, candidates, trace, h);
     if (isMultiAgent(sim)) {
       const rk = reservationKey(decided);
       if (rk && isReservedByOther(sim, rk, h)) {
@@ -589,7 +591,7 @@ function stepAgent(sim, h, dt) {
     if (continuingCombat) {
       // The combat controller reassesses this action immediately below.
       h.action = prevCraft;
-    } else if (craftingNow && decided.type !== 'flee' && decided.type !== 'fight') {
+    } else if (craftingNow && decided.type !== 'flee' && decided.type !== 'fight' && !decided.criticalThirst) {
       h.action = prevCraft;
     } else {
       if (h.crafting && decided.type === 'flee') h.crafting = null;
@@ -1059,6 +1061,32 @@ function makeAnimalCost(sim, act, gx, gy, softenHard = false, agent = sim.human)
   };
 }
 
+// Critical thirst: below this, drinking wins over sleep, the night camp pull, crafting,
+// fuel runs, board jobs and planner tasks. Only flee/fight (handled by combat) come first.
+const CRITICAL_THIRST = 30;
+
+function applyCriticalThirst(sim, decided, candidates, trace, h) {
+  if (!h || h.downed || h.caveIndex != null) return decided;
+  if (!(h.needs.thirst < CRITICAL_THIRST)) return decided;
+  if (decided && (decided.type === 'flee' || decided.type === 'fight')) return decided;
+  if (decided && (decided.type === 'drink' || decided.type === 'drink_waterskin')) return decided;
+  const list = candidates || [];
+  const skin = (h.inventory.waterskin || 0) > 0 && (h.waterskinWater || 0) > 0;
+  let pick = null;
+  if (skin) {
+    pick = list.find(c => c.type === 'drink_waterskin') || { type: 'drink_waterskin', label: 'Drink from waterskin' };
+  } else {
+    pick = list.filter(c => c.type === 'drink').sort((a, b) => b.total - a.total)[0] || null;
+  }
+  if (!pick) return decided;
+  const out = { ...pick, criticalThirst: true };
+  if (h.crafting) h.crafting = null;
+  if (h.fuelRun) h.fuelRun = null;
+  if (trace) trace.criticalThirst = { picked: out.label || out.type, insteadOf: decided?.label || decided?.type || null };
+  h.thought = 'Desperate for water';
+  return out;
+}
+
 function goalOnCooldown(sim, key, agent = sim.human) {
   const h = agent;
   return Boolean(key && h.goalCooldowns && h.goalCooldowns[key] > sim.tick);
@@ -1159,6 +1187,9 @@ function moveToward(sim, tx, ty, dt, speedMult = 1, agent = sim.human) {
         }
       } else if (plainBlocked && act && act.type === 'rescue' && plain) {
         // Lab rescue: a partner's life is worth a risky route.
+        res.path = plain;
+      } else if (plainBlocked && act && act.type === 'drink' && h.needs.thirst < CRITICAL_THIRST && plain) {
+        // Dying of thirst: take the risky route to water rather than stand still.
         res.path = plain;
       } else if (plainBlocked) {
         h.path = null;
