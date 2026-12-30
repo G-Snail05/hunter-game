@@ -217,6 +217,7 @@ function methodTicks(m, R) {
 // Called after combat control so flee/fight decisions are respected.
 export function applyRescueDecision(sim, h) {
   if (!reviveActive(sim) || !isStanding(h)) return;
+  const R = reviveConfig(sim.tuning);
   const ally = findDownedAlly(sim, h);
   if (!ally) {
     if (h.action?.type === 'rescue') h.action = null;
