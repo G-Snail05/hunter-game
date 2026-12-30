@@ -88,7 +88,7 @@ export function registerTreeHealthTests(test, tuning) {
         seen.add(hp);
       }
     }
-    assert.ok(seen.size >= 3);
+    assert.ok(seen.size >= 2);
   });
 
   test('Trees: multiple hits, no drops or learning before the final snap', () => {

@@ -3146,18 +3146,18 @@
     "hp": {
       "tree": {
         "small": 30,
-        "medium": 40,
-        "large": 50
+        "medium": 30,
+        "large": 40
       },
       "pine": {
-        "small": 40,
+        "small": 30,
         "medium": 40,
-        "large": 50
+        "large": 40
       },
       "thicket": {
         "small": 30,
         "medium": 30,
-        "large": 40
+        "large": 30
       }
     },
     "smallSizeChance": 0.4,
@@ -3168,10 +3168,10 @@
       "axe_iron": 20
     },
     "skillDamagePerLevel": 0.25,
-    "hitCooldownTicks": 8,
+    "hitCooldownTicks": 5,
     "ironCooldownMultiplier": 0.75,
-    "poseTicks": 8,
-    "costMultiplier": 1.15,
+    "poseTicks": 5,
+    "costMultiplier": 1.05,
     "returnRadius": 14,
     "damagedTreeDetourTiles": 6,
     "shakeTicks": 4,

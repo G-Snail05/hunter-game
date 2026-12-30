@@ -218,7 +218,7 @@ export function itemStats(sim, item) {
   if (id === 'obsidian_shards') add('Use', 'Make obsidian knives and arrows');
   if (id === 'spear_tip_iron') add('Use', 'Attach to a stick at an anvil');
   if (d.sharpness != null && id !== 'arrow_obsidian') add('Sharpness', num(d.sharpness));
-  if (id === 'axe_iron') add('Chopping', 'Faster; +1 stick per chop');
+  if (id === 'axe_iron') add('Chopping', 'Faster, more damage; +1 stick per tree');
 
   if (w) {
     add('Damage', 'Base attack +' + num(w.damage));
