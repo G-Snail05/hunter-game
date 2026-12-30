@@ -2377,7 +2377,7 @@
     "coldStart": 38,
     "coldEnd": 50,
     "predatorAggroByBiome": {
-      "meadow": 1.39,
+      "meadow": 1.5,
       "woodland": 1.25,
       "shore": 1.3,
       "uplands": 1.41
